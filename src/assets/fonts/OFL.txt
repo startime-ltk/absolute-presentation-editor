@@ -1,0 +1,135 @@
+SIL OPEN FONT LICENSE 1.1 —— APE 内嵌字体（Noto Sans SC 子集）
+
+==========================================================================
+0. 这份文件覆盖什么
+==========================================================================
+
+src/assets/fonts/ 下的两个文件是本项目从 Noto Sans SC 子集化得到的字体：
+
+  noto-sans-sc-subset-regular.woff2   font-weight 400
+  noto-sans-sc-subset-bold.woff2      font-weight 700
+
+  字体名（font family）：Noto Sans SC
+  字重：Regular / Bold
+  版本：Version 2.004;hotconv 1.0.118;makeotfexe 2.5.65603
+  版权：© 2014-2021 Adobe (http://www.adobe.com/)
+  商标声明：Noto is a trademark of Google Inc.
+  许可：SIL Open Font License, Version 1.1（全文见下）
+  许可原文：http://scripts.sil.org/OFL
+
+  上游源文件（未子集的单文件 OTF）：
+    https://github.com/googlefonts/noto-cjk
+    Sans/SubsetOTF/SC/NotoSansSC-Regular.otf
+    Sans/SubsetOTF/SC/NotoSansSC-Bold.otf
+    下载镜像（构建脚本实际使用）：
+    https://cdn.jsdelivr.net/gh/googlefonts/noto-cjk@main/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf
+    https://cdn.jsdelivr.net/gh/googlefonts/noto-cjk@main/Sans/SubsetOTF/SC/NotoSansSC-Bold.otf
+
+  子集化方式：scripts/build-font.mjs（harfbuzz 的 WASM 版 hb-subset，经 subset-font 调用），
+  只保留 GB2312 汉字 + 基本拉丁 + 拉丁补充 + 通用标点 + CJK 标点 + 全角字符。
+  这是「修改版本（Modified Version）」：删除了字集以外的字形，未改动保留字形的轮廓。
+
+  关于 Reserved Font Name：本字体的 name 表里**没有** Reserved Font Name 声明
+  （nameID 0 只写 "© 2014-2021 Adobe (http://www.adobe.com/)."），因此 OFL 第 3 条
+  对改名没有强制要求。产物里使用的 CSS family 名是自定义的 "APE Embed"，
+  name 表原样保留（仍为 Noto Sans SC），没有借用、也没有篡改任何名称或商标。
+
+  分发方式：导出的 HTML 以 data URL 形式内嵌这两份 woff2，产物本身仍受 OFL 约束；
+  但用该字体**排出来的文档内容**不受 OFL 约束（见许可正文第 5 条）。
+
+==========================================================================
+1. 许可全文（上游 LICENSE，逐字保留）
+==========================================================================
+
+This Font Software is licensed under the SIL Open Font License,
+Version 1.1.
+
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font
+creation efforts of academic and linguistic communities, and to
+provide a free and open framework in which fonts may be shared and
+improved in partnership with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply to
+any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software
+components as distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to,
+deleting, or substituting -- in part or in whole -- any of the
+components of the Original Version, by changing formats or by porting
+the Font Software to a new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed,
+modify, redistribute, and sell modified and unmodified copies of the
+Font Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components, in
+Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the
+corresponding Copyright Holder. This restriction only applies to the
+primary font name as presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created using
+the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.

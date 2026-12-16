@@ -55,8 +55,19 @@ HTML 能同时解决前两条：字体可以随文件走，坐标可以写死在
 | S4 | 组合、表格基础编辑 | 完成 |
 | S5 | 撤销 / 重做（50 步，连续输入合并） | 完成 |
 | S6 | 导出单文件 HTML + 放映 | 完成 |
+| v1.1 | 字体嵌入：产物里内嵌 Noto Sans SC 子集（400 / 700 两个真字重） | 完成 |
 
-**v1 功能已闭环。** 详细进度与踩坑记录见 [PROGRESS.md](PROGRESS.md)。
+**v1 功能已闭环；v1.1 补齐「字体随文件走」。** 详细进度与踩坑记录见 [PROGRESS.md](PROGRESS.md)。
+
+### 导出的文件有多大
+
+| 内容 | 体积 |
+|---|---|
+| 纯形状 / 图片页（无文本） | 几十 KB（不嵌字体） |
+| 含中文文本的 1 页 | **约 3.6 MB**（两个字重的子集字体以 base64 内嵌） |
+
+字体**不参与 app 打包**：编辑器首屏只加载 ~225 KB JS，字体在你点「导出」的那一刻才 `fetch`
+（Network 面板能看到 2 个 `.woff2` 请求）。
 
 ---
 
@@ -77,6 +88,7 @@ Windows 下也可以直接双击项目根目录的 `启动.bat`。
 npm run typecheck   # tsc --noEmit
 npm run build       # 类型检查 + 打包到 dist/
 npm run preview     # 预览打包产物
+node scripts/build-font.mjs   # 重新生成内嵌字体子集（需要联网，见「第三方字体」）
 ```
 
 ---
@@ -94,6 +106,7 @@ npm run preview     # 预览打包产物
 | `Ctrl+G` / `Ctrl+Shift+G` | 编组 / 解组 |
 | 右键对象 | 置顶 / 上移 / 下移 / 置底 / 删除 |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | 撤销 / 重做（输入框内不拦截，交给浏览器） |
+| 导出 | 顶栏「导出」：先读字体（懒加载）再落盘，成功后在顶栏显示实际体积 |
 
 数据存在浏览器 `localStorage`（键 `ape.doc.v1`），刷新不丢，200ms 防抖落盘。
 
@@ -110,7 +123,8 @@ src/
 │   └── serialize.ts  JSON 存取 + 逐层归一（坏数据不崩溃）
 ├── store/        Zustand：文档状态 + 界面状态
 ├── components/   视图层，只做渲染与事件绑定
-├── export/       导出单文件 HTML
+├── export/       导出单文件 HTML（含字体内嵌）
+├── assets/fonts/ 内嵌字体子集（woff2）+ OFL 许可全文
 └── utils/        几何、ID、图片压缩、键盘判定
 ```
 
@@ -124,10 +138,41 @@ src/
 - 组合只支持单层，不能嵌套，不能双击进组内
 - 缩放手柄只画不可拖，改尺寸走属性面板
 - 撤销历史不持久化，刷新即清空
-- 导出暂不嵌入字体，只有运行时字体自检
+- **内嵌字体的汉字覆盖是 GB2312（6,763 字）+ 基本拉丁 + 拉丁补充 + 通用标点 + CJK 标点 + 全角字符**。
+  GB2312 以外的生僻字（含 GB18030 扩展区、繁体专有字）会回退到系统字体，那部分字仍然可能因机器不同而变宽。
+  要收满 U+4E00-9FFF 整块：`node scripts/build-font.mjs --full-cjk`，代价是产物约 8.8 MB（超出单页 6 MB 预算）
+- 只实测过 Chromium（Edge）+ `file://`；Safari / Firefox 未实测
+
+---
+
+## 第三方字体
+
+产物里内嵌的字体是 **Noto Sans SC** 的子集，来源与许可见下（全文在
+[`src/assets/fonts/OFL.txt`](src/assets/fonts/OFL.txt)）。
+
+| 项 | 值 |
+|---|---|
+| 字体名 | Noto Sans SC（CSS 里的 family 名是自定义的 `"APE Embed"`，避免与用户机器上的同名旧版本混排） |
+| 字重 | Regular（400）/ Bold（700），各一个 woff2 子集文件 |
+| 版本 | `Version 2.004;hotconv 1.0.118;makeotfexe 2.5.65603` |
+| 版权 | © 2014-2021 Adobe (http://www.adobe.com/)。"Noto" 是 Google Inc. 的商标 |
+| 许可 | **SIL Open Font License 1.1**，无 Reserved Font Name（允许子集化与随产物再分发） |
+| 上游来源 | <https://github.com/googlefonts/noto-cjk> · `Sans/SubsetOTF/SC/NotoSansSC-{Regular,Bold}.otf`（构建脚本实际通过 jsDelivr 镜像下载） |
+| 子集脚本 | `scripts/build-font.mjs`（依赖 `subset-font`，即 harfbuzz 的 WASM 版 `hb-subset`；仅 devDependency，不参与运行时） |
+| 生成物 | `src/assets/fonts/noto-sans-sc-subset-regular.woff2`（1.34 MB）/ `...-bold.woff2`（1.39 MB） |
+
+重新生成：
+
+```bash
+npm install                 # 装 subset-font
+node scripts/build-font.mjs # 下载 → 子集化 → 写 src/assets/fonts/
+```
+
+`subset-font` 是**构建期工具**，只在重新生成字体时用到；导出的 HTML 里不含任何运行时代码。
 
 ---
 
 ## 许可
 
 [MIT](LICENSE)。可自由使用、修改、商用。
+内嵌字体的许可是独立的 OFL-1.1，见上。

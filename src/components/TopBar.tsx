@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
 import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H } from '../model/factory';
 import { centeredBox, fileToDataUrl } from '../utils/image';
-import { exportFileName, renderDocHTML } from '../export/renderHTML';
+import { exportFileName, fontsUsedBy, loadFontFaceCss, renderDocHTML } from '../export/renderHTML';
 
 const TEXT_W = 420;
 const TEXT_H = 120;
@@ -17,6 +17,12 @@ const TABLE_ROWS = 3;
 const TABLE_COLS = 3;
 const TABLE_W = TABLE_COLS * DEFAULT_TABLE_COL_W;
 const TABLE_H = TABLE_ROWS * DEFAULT_TABLE_ROW_H;
+
+/** 导出体积提示的展示时长（毫秒）。 */
+const NOTICE_MS = 8000;
+
+/** 导出按钮的 title：让用户在点之前就知道代价（TASK-V11 第 5 节）。 */
+const EXPORT_TITLE = '导出单文件 HTML（双击即可放映）· 将内嵌字体，文件约 3.6 MB';
 
 const EPS = 1e-4;
 
@@ -48,6 +54,25 @@ export default function TopBar({ onPresent }: TopBarProps) {
 
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  /** 导出结果提示（实际体积）。空 = 不显示。 */
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    };
+  }, []);
+
+  const showNotice = (text: string) => {
+    setNotice(text);
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => {
+      noticeTimer.current = null;
+      setNotice(null);
+    }, NOTICE_MS);
+  };
 
   const insertText = () => {
     const id = addText({
@@ -122,10 +147,28 @@ export default function TopBar({ onPresent }: TopBarProps) {
    * 只读操作：从 store 里取当前文档的快照，交给纯函数 renderDocHTML 生成字符串，
    * 再用 Blob + 临时 <a download> 落盘 —— 不写 store、不改文档、不动撤销栈。
    * 用 getState() 而不是订阅 doc：否则每敲一个字都会让顶栏重渲染一次。
+   *
+   * v1.1：导出前先 await loadFontFaceCss() —— 这是**唯一**读 woff2 的地方（懒加载）。
+   * 字体读不到就报错停下，绝不「悄悄导出一个不带字体的文件」：那种文件到了别人机器上照样变形，
+   * 比失败更难排查。成功后把实际体积提示出来（约 3.6MB 的增量来自两个字重）。
    */
-  const onExport = () => {
+  const onExport = async () => {
+    if (exporting) return;
     const doc = useDocStore.getState().doc;
-    const html = renderDocHTML(doc);
+    const needsFonts = fontsUsedBy(doc).length > 0;
+    setExporting(true);
+    let html: string;
+    try {
+      if (needsFonts) await loadFontFaceCss();
+      html = renderDocHTML(doc);
+    } catch (err) {
+      setExporting(false);
+      const message = err instanceof Error ? err.message : String(err);
+      window.alert(`导出失败：${message}\n\n没有生成文件。字体未内嵌时导出的 HTML 在别人机器上会换行错位。`);
+      return;
+    }
+    setExporting(false);
+
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -137,6 +180,8 @@ export default function TopBar({ onPresent }: TopBarProps) {
     document.body.removeChild(a);
     // 立刻 revoke 会让部分浏览器的下载中断，给足时间再回收。
     window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const mb = blob.size / (1024 * 1024);
+    showNotice(`已导出 ${mb.toFixed(2)} MB${needsFonts ? '（内嵌字体）' : '（无文本，未嵌字体）'}`);
   };
 
   const zoomInStep = ZOOM_STEPS.find((s) => s > zoom + EPS);
@@ -237,8 +282,14 @@ export default function TopBar({ onPresent }: TopBarProps) {
       <span className="tb-sep" />
 
       <div className="tb-group">
-        <button type="button" className="tb-btn" onClick={onExport} title="导出单文件 HTML（双击即可放映）">
-          导出
+        <button
+          type="button"
+          className="tb-btn"
+          onClick={onExport}
+          disabled={exporting}
+          title={EXPORT_TITLE}
+        >
+          {exporting ? '导出中…' : '导出'}
         </button>
         <button type="button" className="tb-btn" onClick={onPresent} title="放映 (F5)">
           放映
@@ -256,7 +307,28 @@ export default function TopBar({ onPresent }: TopBarProps) {
         JSON
       </button>
 
-      <div className="tb-title" title={title}>
+      {notice === null ? null : (
+        <span
+          role="status"
+          style={{
+            marginLeft: 'auto',
+            marginRight: 10,
+            padding: '2px 8px',
+            borderRadius: 4,
+            background: 'rgba(120, 200, 150, 0.16)',
+            color: '#9fe0b5',
+            fontSize: 12,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: 320,
+          }}
+        >
+          {notice}
+        </span>
+      )}
+
+      <div className="tb-title" title={title} style={notice === null ? undefined : { marginLeft: 0 }}>
         {title}
       </div>
     </header>

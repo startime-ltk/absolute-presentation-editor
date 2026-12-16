@@ -20,8 +20,15 @@
  * 2. 选中环 / 8 个手柄 / 旋转点 / 框选矩形 / 单元格 hover：全部不渲染（那是 Canvas 的叠加层）。
  * 3. 根元素的 user-select：编辑器是 none（拖拽不要选中文字），导出是 text
  *    （A4：文字必须可选中、可搜索）。
+ *
+ * ── v1.1：字体嵌入（TASK-V11 第 4 节）────────────────────────────────────────
+ * 产物里内嵌 Noto Sans SC 的两个子集（Regular 400 / Bold 700），CSS family 用自定义名
+ * "APE Embed"（不复用 "Noto Sans SC"，避免和用户机器上的同名旧版本混排）。
+ *
+ * 关键约束：字体 base64 **不许**写进 TS 常量。`import … ?url` 只把资源地址编进 bundle，
+ * 真正的字节要等用户点「导出」时由 loadFontFaceCss() fetch 才读进内存，再转 data URL。
+ * 这样 app bundle 不会因为 2.7MB 字体而变胖，编辑器首屏也不用下载字体。
  */
-
 import type { CSSProperties } from 'react';
 import type {
   Doc,
@@ -37,8 +44,12 @@ import type {
   Theme,
 } from '../model/types';
 import { alignToFlex, resolveColor, textBoxStyle, valignToFlex } from '../components/NodeView';
-import { buildStyleSheet } from './styleSheet';
+import { EMBED_FONT_FAMILY, buildStyleSheet } from './styleSheet';
 import { buildRuntimeScript } from './runtime';
+// `?url` 只把「资源地址」编进 bundle（vite 把 woff2 复制进 dist/assets 并返回带 hash 的路径），
+// 字体本体不进 JS。
+import regularFontUrl from '../assets/fonts/noto-sans-sc-subset-regular.woff2?url';
+import boldFontUrl from '../assets/fonts/noto-sans-sc-subset-bold.woff2?url';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CSSProperties → inline style 字符串
@@ -115,6 +126,94 @@ export const styleToCss = (style: CSSProperties | undefined): string => {
 const styleAttr = (style: CSSProperties | undefined): string => {
   const css = styleToCss(style);
   return css.length > 0 ? ` style="${escapeAttr(css)}"` : '';
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// v1.1 字体：懒加载 + data URL 内嵌
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 两个字重的子集字体。
+ *
+ * `weight` 同时决定 CSS 的 `font-weight` 与「嵌谁」：textBoxStyle / runStyle / 表格格子里
+ * 只有 400 与 700 两种字重，所以两段 @font-face 就够，不需要 font-synthesis 合成粗体
+ * （合成粗体各浏览器算法不同，会把「跨环境一致」这个卖点直接毁掉）。
+ */
+const FONT_FACES: ReadonlyArray<{ url: string; weight: 400 | 700; file: string }> = [
+  { url: regularFontUrl, weight: 400, file: 'noto-sans-sc-subset-regular.woff2' },
+  { url: boldFontUrl, weight: 700, file: 'noto-sans-sc-subset-bold.woff2' },
+];
+
+/**
+ * Uint8Array → base64。
+ *
+ * 分块 + `String.fromCharCode(...)`：1.4MB 的数据一次性展开成参数会直接
+ * `RangeError: Maximum call stack size exceeded`（参数个数上限约 65535）。
+ */
+const toBase64 = (bytes: Uint8Array): string => {
+  const CHUNK = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    const chunk = bytes.subarray(i, i + CHUNK);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
+};
+
+/** 拼一段 @font-face（src 是 data URL，产物里零外部请求）。 */
+const fontFaceBlock = (weight: 400 | 700, base64: string): string =>
+  `@font-face {
+  font-family: "${EMBED_FONT_FAMILY}";
+  src: url(data:font/woff2;base64,${base64}) format("woff2");
+  font-weight: ${weight};
+  font-style: normal;
+  font-display: block;
+}`;
+
+/** 已经算好的 @font-face 块；null = 还没拉过（进程级缓存，一次导出后 4MB 不再重读）。 */
+let fontCssCache: string | null = null;
+/** 正在拉取中的 Promise；并发导出（连点两次）只触发一次文件读取。 */
+let fontCssPending: Promise<string> | null = null;
+
+/**
+ * 当前已嵌入的 @font-face 块。冷启动时是空串 —— `renderDocHTML` 是同步纯函数，
+ * 它在「还没拉过字体」的那一刻只能产出不含字体的 HTML（编辑器内放映层就是这样用的）。
+ */
+export const embeddedFontCss = (): string => fontCssCache ?? '';
+
+/**
+ * 读取两个 woff2 → base64 → @font-face。**只在点「导出」时调用。**
+ *
+ * 失败会 reject（网络 / 404 / 空文件），调用方必须把错误原文显示给用户：导出的产物如果没有字体，
+ * 用户拿到的是「在别人机器上会变形」的文件，静默降级比报错危险得多。
+ */
+export const loadFontFaceCss = (): Promise<string> => {
+  if (fontCssCache !== null) return Promise.resolve(fontCssCache);
+  if (fontCssPending) return fontCssPending;
+
+  const pending = (async (): Promise<string> => {
+    const blocks: string[] = [];
+    for (const face of FONT_FACES) {
+      const res = await fetch(face.url);
+      if (!res.ok) {
+        throw new Error(`字体读取失败：${face.file}（HTTP ${res.status} ${res.statusText}）`);
+      }
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length < 1024) {
+        throw new Error(`字体文件异常：${face.file} 只有 ${bytes.length} 字节（可能没被复制进构建产物）`);
+      }
+      blocks.push(fontFaceBlock(face.weight, toBase64(bytes)));
+    }
+    fontCssCache = blocks.join('\n');
+    return fontCssCache;
+  })();
+
+  fontCssPending = pending;
+  // 失败后清掉 pending，让用户再点一次「导出」能重试（缓存只在成功时才落）。
+  pending.catch(() => {
+    if (fontCssPending === pending) fontCssPending = null;
+  });
+  return pending;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -353,7 +452,7 @@ const renderSlide = (slide: Slide, doc: Doc, index: number): string => {
 
 /**
  * 文档里「实际用到」的字体：只有出现文本 / 表格时字体才影响排版，
- * 否则纯形状的册子不该弹出缺字提示。
+ * 否则纯形状的册子不该嵌字体（会白白多出 3.6MB），也不该弹出缺字提示。
  */
 export const fontsUsedBy = (doc: Doc): string[] => {
   const hasText = doc.slides.some((slide) =>
@@ -389,7 +488,7 @@ export const exportFileName = (doc: Doc): string => {
   return `ape-${safeTitle(doc)}-${stamp}.html`;
 };
 
-/** 缺字提示条骨架（默认隐藏，由放映脚本按 document.fonts.check 的结果决定是否露出）。 */
+/** 缺字提示条骨架（默认隐藏，由放映脚本按内嵌字体是否就绪决定是否露出）。 */
 const WARN_MARKUP =
   '<div class="ape-warn" id="ape-warn" hidden><span class="ape-warn-text"></span>' +
   '<button class="ape-warn-close" type="button" aria-label="关闭">×</button></div>';
@@ -397,18 +496,23 @@ const WARN_MARKUP =
 /**
  * 唯一入口：Doc → 单文件 HTML。
  *
- * 产物是自洽的：一个 `<style>`、一个内联 `<script>`、图片全是 data URL。
+ * 产物是自洽的：一个 `<style>`、一个内联 `<script>`、图片全是 data URL、字体也内嵌。
  * 零 `<link>`、零 `<script src>`、零 `url(http…)` —— `file://` 双击即可放映。
+ *
+ * 同步函数：字体 CSS 取的是「当前已拉到的」（embeddedFontCss()）。
+ * 需要「保证带字体」的调用方（顶栏的导出）先 `await loadFontFaceCss()` 再调本函数。
  */
 export const renderDocHTML = (doc: Doc): string => {
   const title = doc.meta.title.trim().length > 0 ? doc.meta.title.trim() : '未命名';
   const slides = doc.slides.length > 0 ? doc.slides.map((slide, i) => renderSlide(slide, doc, i)) : [renderSlide({ id: 'empty', nodes: [], bg: null }, doc, 0)];
   const pageStyle: CSSProperties = { width: doc.page.w, height: doc.page.h };
+  const needsFonts = fontsUsedBy(doc).length > 0;
+  const fontCss = needsFonts ? embeddedFontCss() : '';
   const runtime = buildRuntimeScript({
     w: doc.page.w,
     h: doc.page.h,
     count: doc.slides.length,
-    fonts: fontsUsedBy(doc),
+    embedded: fontCss.length > 0,
   });
 
   return `<!doctype html>
@@ -418,7 +522,7 @@ export const renderDocHTML = (doc: Doc): string => {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <style>
-${buildStyleSheet(doc)}</style>
+${buildStyleSheet(doc, fontCss)}</style>
 </head>
 <body>
 <div id="ape-deck" data-w="${doc.page.w}" data-h="${doc.page.h}"${styleAttr(pageStyle)}>

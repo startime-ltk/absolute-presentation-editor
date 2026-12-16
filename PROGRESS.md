@@ -1,9 +1,10 @@
 # PROGRESS · APE
 
 > 最后更新：2026-12-16
-> 当前版本：**S1—S6 完成，v1 功能闭环**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片/线条/形状 + 组合 + 表格编辑 + 撤销重做 + 导出单文件 HTML + 放映）
+> 当前版本：**v1.1（S1—S6 + 字体嵌入）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片/线条/形状 + 组合 + 表格编辑 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走）
 > 状态：可运行、可编辑、可持久化、可撤销重做，**并且可交付** —— 一键导出一个双击就能放映的单文件 HTML，
 > 编辑器内可放映预览（放映层加载的就是导出那一份 HTML，两份天然同源）。
+> v1.1 起字体是**导出时**才读进内存的，所以「同源」的前提是**本会话导出过一次**（详见「已知限制」）。
 
 ---
 
@@ -151,8 +152,13 @@
   「撤销」按钮变灰，但文档内容照常保留。上限 50 步，更早的操作永久丢弃。
 - 撤销不会同步清理选择集：撤销后若选中的对象已不存在，`uiStore.selectedIds` 里会留一个失效 id
   （渲染与命中判定对不存在的 id 是安全的；编辑态由 `Canvas` 的兜底 `useEffect` 清掉）
-- **导出不嵌字体**：产物只带字体栈，不带字体文件。缺字靠运行时自检（`document.fonts.check` + canvas 字宽探针）
-  弹右下角提示条，不会自动换字体、不会记录缺字清单（见 `HANDOFF-S6.md` 第 3 节第 18 条）
+- **内嵌字体只覆盖 GB2312 汉字**：产物内嵌 Noto Sans SC 子集（GB2312 6,763 字 + 基本拉丁 + 拉丁补充 +
+  通用标点 + CJK 标点 + 全角字符，400/700 两个真字重）。GB2312 以外的生僻字回退到系统字体，
+  那部分字仍然可能因机器不同而变宽。收满 U+4E00-9FFF 整块：`node scripts/build-font.mjs --full-cjk`
+  （代价：产物约 8.8 MB，超出单页 6 MB 预算；且必须砍 hinting 与竖排度量表才塞得进 harfbuzzjs 的 65 MB WASM 堆）
+- **编辑器内放映层在「第一次导出之前」不含内嵌字体**：`renderDocHTML` 是同步纯函数，字体要等
+  `loadFontFaceCss()` 拉过才有；顶栏导出会先 await，放映层（`App.openPresent`）没有 await 的位置，
+  所以**本会话导出过一次之后**放映层与产物才逐字相同。冷启动直接按 F5 时预览用系统字体
 - **无静态降级版**：`项目方案.md` 9.2 的第二档（无动画、给老旧浏览器 / 内网用）没做，
   导出的只有含脚本的完整版；PDF 也不做（排在 v1.2）
 - 只支持单页增删，无排序
@@ -263,8 +269,68 @@ localStorage 上限约 5MB，一张手机照片 3—6MB，转 base64 再涨 33%�
 
 ### 剩余未做（v1.1+）
 
-- 字体嵌入（子集字体文件随产物走，约 +2—3MB）
 - 静态降级版（无动画）；PDF 导出（v1.2）
 - 表格合并单元格（rowspan / colspan）、拖拽调列宽
 - 组合嵌套、双击进组内编辑
 - 多页排序
+
+---
+
+## 九、v1.1 已完成：字体嵌入（2026-12-16）
+
+| # | 能力 | 实现位置 | 验证 |
+|---|---|---|---|
+| 38 | 字体子集化脚本：下载 Noto Sans SC（OFL-1.1）→ hb-subset → 两个 woff2（1.34 MB / 1.39 MB） | `scripts/build-font.mjs` + `src/assets/fonts/` | `node scripts/build-font.mjs` 直接跑通，见 `HANDOFF-V11.md` 第 1 节 |
+| 39 | 导出时把字体以 `data:font/woff2;base64` 内嵌进两段 `@font-face`，family 名 `"APE Embed"` | `export/renderHTML.ts`（`loadFontFaceCss`）+ `export/styleSheet.ts`（`buildStyleSheet(doc, fontCss)`） | 产物 2 段 `@font-face`、2 个 data URL、0 个 `http(s)://`；3.64 MB |
+| 40 | 字体懒加载：`?url` 只进口地址，点「导出」才 `fetch` | `renderHTML.ts` 的 `import … ?url` + `loadFontFaceCss()` | 编辑器加载阶段 0 个 woff2 请求，导出阶段 2 个；`dist/assets/index-*.js` **225 KB**（字体没有进 bundle） |
+| 41 | 真 Bold：两个字重各嵌一份，禁用 `font-synthesis` 合成 | 同上（`font-weight: 400 / 700` 两段） | `file://` 下同一段文字 400 宽 505.80、700 宽 510.59 → 不是合成（合成粗体字宽不变） |
+| 42 | 字体栈：`"APE Embed", Inter, "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif` | `styleSheet.ts` 的 `fontStack` | 产物 `body` 与文本盒计算样式逐字相同；子集里没有的字仍能回退 |
+| 43 | 缺字自检改为「只看内嵌字体」：`document.fonts.check('16px "APE Embed"')` | `export/runtime.ts` | `file://` 下 `true`、两个 FontFace `status: loaded`、右下角提示条 `hidden=true`、Console 0 条 |
+| 44 | 导出体积提示：按钮 title + 导出成功后顶栏提示实际体积 | `components/TopBar.tsx` | title = 「…· 将内嵌字体，文件约 3.6 MB」；导出后提示「已导出 3.64 MB（内嵌字体）」 |
+| 45 | 放映层仍与产物逐字相同（导出过一次之后） | `export/renderHTML.ts` 的字体缓存 | `iframe.srcdoc ===` 导出 Blob，3,816,250 字符逐字相等（`temp/v11/verify3.mjs`） |
+| 46 | 授权：OFL-1.1 全文 + README 第三方字体声明 | `src/assets/fonts/OFL.txt`、`README.md` | 无 Reserved Font Name（nameID 0 只有 Adobe 版权行），CSS family 用自定义名 `"APE Embed"` |
+
+### 字体供应链（怎么重新生成）
+
+```bash
+npm install                    # subset-font 是 devDependency（harfbuzz wasm，只构建期用）
+node scripts/build-font.mjs    # 下载 → 子集化 → 写 src/assets/fonts/*.woff2
+```
+
+- 源：<https://github.com/googlefonts/noto-cjk> 的 `Sans/SubsetOTF/SC/NotoSansSC-{Regular,Bold}.otf`（单文件，非 Google Fonts 的 100+ 分片）
+- 脚本先下到 `temp/v11/`（缓存，二次运行不再联网），再子集化；产物带 sha256 打印
+- 子集字符集写在 `BASE_RANGES` + `gb2312Hanzi()`：**不用外部字表**，把 GB2312 双字节区交给 Node 自带 gbk 解码器即可，结果可复现
+
+### 新踩的坑
+
+**坑 15：harfbuzzjs 的 WASM 堆是固定 65 MB，整块 CJK 子集必然失败，而且失败得极快**
+
+```
+hb_subset_or_fail (harfbuzz) returned zero, indicating failure. Maybe the input file is corrupted?
+```
+
+数字看起来像「字体坏了」，其实不是：
+- `harfbuzz-subset.wasm` 的 memory section 是 `min == max == 1040 页`（65 MB），`memory.grow()` 抛
+  `Maximum memory size exceeded`；
+- 21,599 码位（U+4E00-9FFF 整块）实测 50—100 ms 就返回 0（分配失败），而 10,000 码位要 6 秒才跑完 —— **失败快 = OOM，不是数据问题**；
+- 唯一能跑通整块的办法是砍开销：`keepFeatures: []` + `noHinting` + `dropTables: ['vhea','vmtx','VORG','MATH']`
+  （单丢 `GSUB/GPOS` 或只丢 hinting 都不够，必须把竖排度量表一起丢掉），产物 3.32 MB/字重。
+→ 所以默认字集取 GB2312（7,370 码位，单字重 1.34/1.39 MB），脚本里加了「默认参数失败自动降级到低内存档」的兜底。
+
+**坑 16：在这台机器的 F: 盘上，覆盖写已有文件会报 `ReplaceFileW EIO (Win32 32)`**
+
+`edit` / `write` 这类走「临时文件 + 原子替换」的写入方式，对项目里已存在的文件一律失败
+（新建文件正常，独占打开也正常，就是 rename 覆盖失败）。可行写法：先 `Remove-Item` 再写，
+或写临时文件后 `Copy-Item -Force`。
+
+**坑 17：`?url` 导入在 tsc 下会 TS2307**
+
+项目没有 `vite-env.d.ts`、tsconfig 也没 `types: ["vite/client"]`，所以
+`import url from '../assets/fonts/x.woff2?url'` 直接报 `Cannot find module`。
+补一条最小 ambient 声明即可（`src/assets/fonts/fonts.d.ts`，只声明 `*.woff2?url`），不要为此引入整套 vite/client 类型。
+
+**坑 18：模板字符串里的注释会被打进产物**
+
+`runtime.ts` 的脚本是一整个模板字符串，写在「里面」的中文注释不是源码注释，而是产物的一部分
+（每个导出文件多 ~1.2 KB）。解释性注释要放在模板字符串**外面**（函数上方），里面只留极短说明。
+这条和坑 13（注释里的反引号会提前闭合字符串）是同一类问题的两面。
