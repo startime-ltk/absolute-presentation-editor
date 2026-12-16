@@ -1,0 +1,676 @@
+/**
+ * 模型层操作：增删改节点 / 增删页面。
+ *
+ * 硬约束：
+ * - 全部是纯函数、不可变：只返回新对象，绝不 push、绝不原地改传入的 slide / doc。
+ * - 不 import react，不碰 DOM（见项目方案 5.2「模型层是纯函数」）。
+ * - 语义未命中（如 id 不存在）时原样返回入参，保证引用不变，便于上层用 `!==` 判断是否有变化。
+ * - 结构性错误（破坏运行时不变量）直接抛错，不做静默修复：这是 bug，必须当场暴露。
+ *   唯一的例外是「加载外部 JSON」——那条路径的修复责任在 serialize.ts，不在 ops。
+ */
+
+import type {
+  BaseNode,
+  Box,
+  Doc,
+  GroupNode,
+  ID,
+  LineNode,
+  ImageNode,
+  Node,
+  ShapeNode,
+  Slide,
+  TableCell,
+  TableNode,
+  TextNode,
+} from './types';
+import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, createSlide, nowIso } from './factory';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 对外类型
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 相对位移：把 `id` 对应节点的 box 平移 (dx, dy)。 */
+export interface NodeMove {
+  id: ID;
+  dx: number;
+  dy: number;
+}
+
+type PatchOf<T> = Partial<Omit<T, 'id' | 'type'>>;
+
+/**
+ * 节点局部更新。故意做成六种节点 patch 的交集：
+ * 调用方可以只给 `{ box }`、只给 `{ style }`，也可以给 `{ shape, fill }`；
+ * `id` 与 `type` 被排除，不允许通过 patch 改身份与种类。
+ *
+ * 注意：交集写法会让同名字段取交集，`type` 已被排除，因此 `{ type: 'text' }` 在类型层不可写。
+ */
+export type NodePatch = PatchOf<TextNode> &
+  PatchOf<ImageNode> &
+  PatchOf<ShapeNode> &
+  PatchOf<LineNode> &
+  PatchOf<GroupNode> &
+  PatchOf<TableNode>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 运行时断言（不变量守卫）
+// ─────────────────────────────────────────────────────────────────────────────
+
+const fail = (msg: string): never => {
+  throw new Error(`[ops] ${msg}`);
+};
+
+const isFiniteNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+const assertBox = (box: Box, where: string): void => {
+  if (
+    box === null ||
+    typeof box !== 'object' ||
+    !isFiniteNum(box.x) ||
+    !isFiniteNum(box.y) ||
+    !isFiniteNum(box.w) ||
+    !isFiniteNum(box.h)
+  ) {
+    fail(`${where}: box 必须是四个有限数字 {x,y,w,h}，实际收到 ${JSON.stringify(box)}`);
+  }
+  if (box.w < 1 || box.h < 1) {
+    fail(`${where}: 盒子宽高下限为 1，实际收到 w=${box.w} h=${box.h}`);
+  }
+};
+
+/**
+ * 表格不变量（见 types.ts 备注 3、项目方案 7 的表格一行）：
+ * - cells.length === rows * cols（行优先）
+ * - colWidths.length === cols
+ * - rowHeights.length === rows
+ */
+const assertTable = (n: TableNode, where: string): void => {
+  if (!Number.isInteger(n.rows) || n.rows < 1) {
+    fail(`${where}: 表格 rows 必须是 >= 1 的整数，实际 ${String(n.rows)}`);
+  }
+  if (!Number.isInteger(n.cols) || n.cols < 1) {
+    fail(`${where}: 表格 cols 必须是 >= 1 的整数，实际 ${String(n.cols)}`);
+  }
+  const expected = n.rows * n.cols;
+  if (!Array.isArray(n.cells) || n.cells.length !== expected) {
+    fail(
+      `${where}: 表格不变量被破坏，cells.length 必须等于 rows*cols = ${String(n.rows)}*${String(n.cols)} = ${expected}，` +
+        `实际 ${Array.isArray(n.cells) ? n.cells.length : String(n.cells)}`,
+    );
+  }
+  if (!Array.isArray(n.colWidths) || n.colWidths.length !== n.cols) {
+    fail(
+      `${where}: 表格不变量被破坏，colWidths.length 必须等于 cols = ${n.cols}，` +
+        `实际 ${Array.isArray(n.colWidths) ? n.colWidths.length : String(n.colWidths)}`,
+    );
+  }
+  if (!Array.isArray(n.rowHeights) || n.rowHeights.length !== n.rows) {
+    fail(
+      `${where}: 表格不变量被破坏，rowHeights.length 必须等于 rows = ${n.rows}，` +
+        `实际 ${Array.isArray(n.rowHeights) ? n.rowHeights.length : String(n.rowHeights)}`,
+    );
+  }
+};
+
+/** 节点不变量总守卫。任何进入模型的节点都必须先过这一关。 */
+const assertNode = (n: Node, where: string): void => {
+  if (n === null || typeof n !== 'object') {
+    fail(`${where}: 节点必须是对象`);
+  }
+  if (typeof n.id !== 'string' || n.id.length === 0) {
+    fail(`${where}: 节点缺少非空 id`);
+  }
+  if (n.parentId === n.id) {
+    fail(`${where}(${n.id}): 节点的 parentId 不能指向自己`);
+  }
+  assertBox(n.box, `${where}(${n.id})`);
+  if (n.opacity !== undefined && (!isFiniteNum(n.opacity) || n.opacity < 0 || n.opacity > 1)) {
+    fail(`${where}(${n.id}): opacity 必须在 [0,1]，实际 ${String(n.opacity)}`);
+  }
+  if (n.rotate !== undefined && !isFiniteNum(n.rotate)) {
+    fail(`${where}(${n.id}): rotate 必须是有限数字，实际 ${String(n.rotate)}`);
+  }
+
+  switch (n.type) {
+    case 'text': {
+      if (!Array.isArray(n.runs) || n.runs.length === 0) {
+        fail(`${where}(${n.id}): 文本节点 runs 必须是非空数组（空文本也要至少一个 {t:''}）`);
+      }
+      if (!isFiniteNum(n.style.size) || n.style.size <= 0) {
+        fail(`${where}(${n.id}): 文本节点 style.size 必须 > 0，实际 ${String(n.style.size)}`);
+      }
+      if (!isFiniteNum(n.style.lineHeight) || n.style.lineHeight <= 0) {
+        fail(`${where}(${n.id}): 文本节点 style.lineHeight 必须是 > 0 的倍数（如 1.4），实际 ${String(n.style.lineHeight)}`);
+      }
+      if (n.style.align !== 'left' && n.style.align !== 'center' && n.style.align !== 'right') {
+        fail(`${where}(${n.id}): 文本节点 style.align 只能是 left/center/right，实际 ${String(n.style.align)}`);
+      }
+      if (n.style.valign !== 'top' && n.style.valign !== 'middle' && n.style.valign !== 'bottom') {
+        fail(`${where}(${n.id}): 文本节点 style.valign 只能是 top/middle/bottom，实际 ${String(n.style.valign)}`);
+      }
+      break;
+    }
+    case 'table':
+      assertTable(n, `${where}(${n.id})`);
+      break;
+    case 'group': {
+      if (!Array.isArray(n.children)) {
+        fail(`${where}(${n.id}): 组合节点 children 必须是数组`);
+      }
+      if (n.children.some((c) => c === n.id)) {
+        fail(`${where}(${n.id}): 组合节点不能把自己作为子节点`);
+      }
+      break;
+    }
+    case 'image':
+    case 'shape':
+    case 'line':
+      break;
+    default: {
+      // 走到这里说明 type 是契约外的值（外部数据 / 手写对象）。n 已被收窄成 never，
+      // 所以先还原成 BaseNode 再取字段，只为把错误信息说清楚。
+      const alien = n as BaseNode;
+      fail(`${where}(${String(alien.id)}): 未知节点类型 ${String(alien.type)}`);
+    }
+  }
+};
+
+/** 盒子归一：断言合法后把宽高夹到下限 1（缩放时可能出现 0 或负数）。 */
+const normalizeBox = (box: Box): Box => {
+  assertBox({ ...box, w: Math.max(box.w, 1), h: Math.max(box.h, 1) }, 'box');
+  return { x: box.x, y: box.y, w: Math.max(box.w, 1), h: Math.max(box.h, 1) };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 内部工具
+// ─────────────────────────────────────────────────────────────────────────────
+
+const mapNode = (slide: Slide, id: ID, fn: (n: Node) => Node): Slide => {
+  let changed = false;
+  const nodes = slide.nodes.map((n) => {
+    if (n.id !== id) return n;
+    const next = fn(n);
+    if (next !== n) changed = true;
+    return next;
+  });
+  return changed ? { ...slide, nodes } : slide;
+};
+
+/** 组合子节点被删掉后，把 group.children 里已不存在的 id 摘掉。 */
+const pruneGroupChildren = (nodes: Node[]): Node[] => {
+  const alive = new Set<ID>(nodes.map((n) => n.id));
+  let dirty = false;
+  const next = nodes.map((n) => {
+    if (n.type !== 'group') return n;
+    if (n.children.every((c) => alive.has(c))) return n;
+    dirty = true;
+    return { ...n, children: n.children.filter((c) => alive.has(c)) };
+  });
+  return dirty ? next : nodes;
+};
+
+const touchDoc = (doc: Doc): Doc => ({ ...doc, meta: { ...doc.meta, modified: nowIso() } });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 节点级操作
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 读节点。找不到返回 undefined，不抛错。 */
+export const getNode = (slide: Slide, id: ID): Node | undefined =>
+  slide.nodes.find((n) => n.id === id);
+
+/** 追加节点到扁平列表末尾。id 冲突直接抛错（不得产生两个同 id 节点）。 */
+export const addNode = (slide: Slide, node: Node): Slide => {
+  assertNode(node, 'addNode');
+  if (slide.nodes.some((n) => n.id === node.id)) {
+    fail(`addNode: 节点 id 已存在，不能重复插入: ${node.id}`);
+  }
+  return { ...slide, nodes: [...slide.nodes, node] };
+};
+
+/**
+ * 删除节点。
+ *
+ * 级联规则（项目方案 6.4：组合用扁平 + parentId 存）：
+ * 删除一个组合节点时，所有 parentId 指向它的子节点一并删除；
+ * 用不动点循环处理多层引用，避免依赖「只允许单层组合」这条 v1 限制。
+ * 删除子节点本身时不会反向删除父节点（父节点只是少一个孩子，children 会被同步摘除）。
+ */
+export const removeNodes = (slide: Slide, ids: ID[]): Slide => {
+  if (!Array.isArray(ids) || ids.length === 0) return slide;
+
+  const doomed = new Set<ID>();
+  for (const id of ids) {
+    if (typeof id === 'string' && id.length > 0) doomed.add(id);
+  }
+  if (doomed.size === 0) return slide;
+
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const n of slide.nodes) {
+      const parent = n.parentId;
+      if (typeof parent === 'string' && doomed.has(parent) && !doomed.has(n.id)) {
+        doomed.add(n.id);
+        grew = true;
+      }
+    }
+  }
+
+  const kept = slide.nodes.filter((n) => !doomed.has(n.id));
+  if (kept.length === slide.nodes.length) return slide;
+  return { ...slide, nodes: pruneGroupChildren(kept) };
+};
+
+/**
+ * 批量相对位移。
+ *
+ * 只改 `moves` 里列出的节点的 box.x / box.y：
+ * - 同一个 id 出现多次时，位移先求和，最终只应用一次；
+ * - 不存在的 id 直接忽略（拖拽过程中选择集可能已过期），不抛错；
+ * - 不级联移动子节点：组合的框由其自身 box 承载，需要整体移动时请把子 id 一并传进来。
+ */
+export const moveNodes = (slide: Slide, moves: NodeMove[]): Slide => {
+  if (!Array.isArray(moves) || moves.length === 0) return slide;
+
+  const delta = new Map<ID, NodeMove>();
+  for (const m of moves) {
+    if (!m || typeof m.id !== 'string' || m.id.length === 0) continue;
+    if (!isFiniteNum(m.dx) || !isFiniteNum(m.dy)) {
+      fail(`moveNodes: 位移必须是有限数字，收到 id=${m.id} dx=${String(m.dx)} dy=${String(m.dy)}`);
+    }
+    const prev = delta.get(m.id);
+    delta.set(m.id, prev ? { id: m.id, dx: prev.dx + m.dx, dy: prev.dy + m.dy } : { id: m.id, dx: m.dx, dy: m.dy });
+  }
+  if (delta.size === 0) return slide;
+
+  let changed = false;
+  const nodes = slide.nodes.map((n) => {
+    const d = delta.get(n.id);
+    if (!d || (d.dx === 0 && d.dy === 0)) return n;
+    changed = true;
+    return { ...n, box: { ...n.box, x: n.box.x + d.dx, y: n.box.y + d.dy } };
+  });
+  return changed ? { ...slide, nodes } : slide;
+};
+
+/** 直接设置盒子（属性面板输入、缩放手柄落点）。宽高会被夹到下限 1。 */
+export const setNodeBox = (slide: Slide, id: ID, box: Box): Slide => {
+  const next = normalizeBox(box);
+  return mapNode(slide, id, (n) => ({ ...n, box: next }));
+};
+
+/**
+ * 局部更新节点。
+ *
+ * - `box` 走归一（宽高下限 1）；
+ * - 文本节点的 `style` 与既有样式浅合并，调用方可以只给 `{ size: 32 }`；
+ * - 合并结果必须重新通过 assertNode，表格不变量在每次写入时都会再校验一次；
+ * - id 与 type 不可改：即使 patch 里塞了也会被入参覆盖回去。
+ */
+export const updateNode = (slide: Slide, id: ID, patch: NodePatch): Slide => {
+  const target = getNode(slide, id);
+  if (!target) return slide;
+
+  let merged = { ...target, ...patch, id: target.id, type: target.type } as Node;
+
+  if (patch.box !== undefined) {
+    merged = { ...merged, box: normalizeBox(patch.box) } as Node;
+  }
+  if (target.type === 'text' && patch.style !== undefined) {
+    merged = { ...merged, style: { ...target.style, ...patch.style } } as Node;
+  }
+
+  assertNode(merged, 'updateNode');
+  return mapNode(slide, id, () => merged);
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 页面级操作
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 新增一页。
+ * - 给了 afterId 且存在：插在它后面；
+ * - 没给 / 找不到：追加到末尾。
+ */
+export const addSlide = (doc: Doc, afterId?: ID): Doc => {
+  const slide = createSlide();
+  const index = afterId === undefined ? -1 : doc.slides.findIndex((s) => s.id === afterId);
+  const slides =
+    index < 0
+      ? [...doc.slides, slide]
+      : [...doc.slides.slice(0, index + 1), slide, ...doc.slides.slice(index + 1)];
+  return touchDoc({ ...doc, slides });
+};
+
+/**
+ * 删除一页。
+ * 不变量：文档至少保留 1 页，删最后一页直接抛错（项目方案不是「可以变空的画布」）。
+ * id 不存在时原样返回（双击 / 重复派发不报错）。
+ */
+export const removeSlide = (doc: Doc, id: ID): Doc => {
+  const index = doc.slides.findIndex((s) => s.id === id);
+  if (index < 0) return doc;
+  if (doc.slides.length <= 1) {
+    fail('removeSlide: 至少保留 1 页，不能删除文档的最后一个页面');
+  }
+  const slides = doc.slides.filter((s) => s.id !== id);
+  return touchDoc({ ...doc, slides });
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 层级
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 层级调整方向。数组顺序即绘制顺序：越靠后越在上层。 */
+export type ZMove = 'forward' | 'backward' | 'front' | 'back';
+
+/**
+ * 调整节点层级（改的是 nodes 数组顺序，节点本身不带层级字段）。
+ *
+ * - forward / backward：与相邻的一个节点交换，已在端点时原样返回；
+ * - front / back：整块移动到末尾 / 开头（多选时保持彼此的相对顺序）；
+ * - id 不存在时原样返回。
+ */
+export const reorderNode = (slide: Slide, id: ID, dir: ZMove): Slide => {
+  const from = slide.nodes.findIndex((n) => n.id === id);
+  if (from < 0) return slide;
+
+  const nodes = slide.nodes.slice();
+  const last = nodes.length - 1;
+
+  if (dir === 'forward') {
+    if (from === last) return slide;
+    [nodes[from], nodes[from + 1]] = [nodes[from + 1], nodes[from]];
+  } else if (dir === 'backward') {
+    if (from === 0) return slide;
+    [nodes[from], nodes[from - 1]] = [nodes[from - 1], nodes[from]];
+  } else {
+    const [moved] = nodes.splice(from, 1);
+    if (dir === 'front') nodes.push(moved);
+    else nodes.unshift(moved);
+  }
+
+  return { ...slide, nodes };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 组合（扁平结构：子节点 parentId 指向组合，组合 children 列出子 id）
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 顶层节点判定：parentId 未定义 / 为 null / 空串都算顶层。 */
+const isTopLevel = (n: Node): boolean => typeof n.parentId !== 'string' || n.parentId.length === 0;
+
+/** 最小外接矩形。子节点全部重合时宽高取 1，避免违反 box 的下限不变量。 */
+const bboxOf = (nodes: Node[]): Box | null => {
+  if (nodes.length === 0) return null;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const n of nodes) {
+    x0 = Math.min(x0, n.box.x);
+    y0 = Math.min(y0, n.box.y);
+    x1 = Math.max(x1, n.box.x + n.box.w);
+    y1 = Math.max(y1, n.box.y + n.box.h);
+  }
+  return { x: x0, y: y0, w: Math.max(x1 - x0, 1), h: Math.max(y1 - y0, 1) };
+};
+
+/**
+ * 选中集里真正可以参与编组的 id：
+ * - 必须存在；
+ * - 必须是顶层节点（已在别的组合里就不能再编）；
+ * - 不能是组合自己（v1 只允许单层，不做组合套组合）。
+ */
+export const groupableIds = (slide: Slide, ids: ID[]): ID[] => {
+  if (!Array.isArray(ids)) return [];
+  const out: ID[] = [];
+  for (const id of ids) {
+    if (typeof id !== 'string' || id.length === 0 || out.includes(id)) continue;
+    const node = slide.nodes.find((n) => n.id === id);
+    if (!node) continue;
+    if (node.type === 'group') continue;
+    if (!isTopLevel(node)) continue;
+    out.push(id);
+  }
+  return out;
+};
+
+/**
+ * 编组：把 `ids` 里的顶层节点收进 `group`。
+ *
+ * - `group.box` 在这里现算成子节点最小外接矩形（任务书 A3），调用方传进来的 box 会被覆盖；
+ * - 子节点的 box 保持画布坐标不变，只写 parentId（任务书：“不要转成相对坐标”）；
+ * - 组合节点追加到 nodes 末尾，保证它画在子节点之上；
+ * - 可用子节点少于 2 个时原样返回（不产生只有一个孩子的组合）。
+ */
+export const groupNodes = (slide: Slide, group: GroupNode, ids: ID[]): Slide => {
+  const picked = groupableIds(slide, ids);
+  if (picked.length < 2) return slide;
+
+  const members = slide.nodes.filter((n) => picked.includes(n.id));
+  const box = bboxOf(members);
+  if (box === null) return slide;
+
+  const node: GroupNode = { ...group, box, children: picked };
+  assertNode(node, 'groupNodes');
+
+  const nodes: Node[] = slide.nodes.map((n) =>
+    picked.includes(n.id) ? ({ ...n, parentId: node.id } as Node) : n,
+  );
+  nodes.push(node);
+  return { ...slide, nodes };
+};
+
+/**
+ * 解组：把子节点的 parentId 清成 null，并删掉组合节点本身。
+ * 子节点在 nodes 数组里的相对顺序不变（层级不动）。
+ * `groupId` 不是组合时原样返回。
+ */
+export const ungroupNode = (slide: Slide, groupId: ID): Slide => {
+  const group = slide.nodes.find((n) => n.id === groupId);
+  if (!group || group.type !== 'group') return slide;
+
+  const kids = new Set<ID>(group.children);
+  const nodes: Node[] = [];
+  for (const n of slide.nodes) {
+    if (n.id === groupId) continue;
+    if (kids.has(n.id) && n.parentId === groupId) {
+      nodes.push({ ...n, parentId: null } as Node);
+    } else {
+      nodes.push(n);
+    }
+  }
+  if (nodes.length === slide.nodes.length) return slide;
+  return { ...slide, nodes };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 表格
+//
+// 每次改行列都必须同步维护 cells / colWidths / rowHeights 三个数组，
+// 否则 assertTable() 会抛错（这是故意的：宁可当场崩，也不要写进一份坏文档）。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 单元格可改字段。rowspan / colspan 属于 S5 的合并单元格，这里不给入口。 */
+export type TableCellPatch = Partial<Pick<TableCell, 't' | 'align' | 'valign' | 'bold'>>;
+
+/** 表格单元格目标：`'all'` 表示全表，数字数组表示按下标挑选。 */
+export type TableCellTarget = number[] | 'all';
+
+const clampIndex = (v: number, min: number, max: number): number => {
+  if (!isFiniteNum(v)) return max;
+  const i = Math.trunc(v);
+  if (i < min) return min;
+  if (i > max) return max;
+  return i;
+};
+
+const asTable = (slide: Slide, id: ID): TableNode | undefined => {
+  const node = getNode(slide, id);
+  return node && node.type === 'table' ? node : undefined;
+};
+
+/** 写回一张校验过的表格。 */
+const writeTable = (slide: Slide, id: ID, next: TableNode, where: string): Slide => {
+  assertTable(next, where);
+  assertBox(next.box, `${where}(${id}).box`);
+  return mapNode(slide, id, () => next);
+};
+
+/**
+ * 加一行。`at` 是插入位置（0..rows），省略则加到末尾。
+ * 新行高固定取 DEFAULT_TABLE_ROW_H，box.h 同步增高同样的值。
+ */
+export const tableAddRow = (slide: Slide, id: ID, at?: number): Slide => {
+  const n = asTable(slide, id);
+  if (!n) return slide;
+  const index = clampIndex(at === undefined ? n.rows : at, 0, n.rows);
+
+  const cells: TableCell[] = [];
+  for (let r = 0; r < n.rows + 1; r += 1) {
+    if (r === index) {
+      for (let c = 0; c < n.cols; c += 1) cells.push({ t: '' });
+    } else {
+      const src = r < index ? r : r - 1;
+      for (let c = 0; c < n.cols; c += 1) cells.push({ ...n.cells[src * n.cols + c] });
+    }
+  }
+
+  const rowHeights = n.rowHeights.slice();
+  rowHeights.splice(index, 0, DEFAULT_TABLE_ROW_H);
+
+  return writeTable(
+    slide,
+    id,
+    {
+      ...n,
+      rows: n.rows + 1,
+      cells,
+      rowHeights,
+      box: { ...n.box, h: n.box.h + DEFAULT_TABLE_ROW_H },
+    },
+    'tableAddRow',
+  );
+};
+
+/** 删一行。`at` 省略则删最后一行；只剩一行时不动作（assertTable 要求 rows >= 1）。 */
+export const tableRemoveRow = (slide: Slide, id: ID, at?: number): Slide => {
+  const n = asTable(slide, id);
+  if (!n || n.rows <= 1) return slide;
+  const index = clampIndex(at === undefined ? n.rows - 1 : at, 0, n.rows - 1);
+
+  const cells = n.cells.filter((_, i) => Math.floor(i / n.cols) !== index);
+  const rowHeights = n.rowHeights.filter((_, i) => i !== index);
+  const lost = n.rowHeights[index];
+
+  return writeTable(
+    slide,
+    id,
+    {
+      ...n,
+      rows: n.rows - 1,
+      cells,
+      rowHeights,
+      box: { ...n.box, h: Math.max(n.box.h - lost, 1) },
+    },
+    'tableRemoveRow',
+  );
+};
+
+/**
+ * 加一列。`at` 是插入位置（0..cols），省略则加到末尾。
+ * 每行都要插一个空格子（不能只插一次），否则行优先下标会整体错位。
+ */
+export const tableAddCol = (slide: Slide, id: ID, at?: number): Slide => {
+  const n = asTable(slide, id);
+  if (!n) return slide;
+  const index = clampIndex(at === undefined ? n.cols : at, 0, n.cols);
+
+  const cells: TableCell[] = [];
+  for (let r = 0; r < n.rows; r += 1) {
+    for (let c = 0; c < n.cols + 1; c += 1) {
+      if (c === index) {
+        cells.push({ t: '' });
+      } else {
+        const src = r * n.cols + (c < index ? c : c - 1);
+        cells.push({ ...n.cells[src] });
+      }
+    }
+  }
+
+  const colWidths = n.colWidths.slice();
+  colWidths.splice(index, 0, DEFAULT_TABLE_COL_W);
+
+  return writeTable(
+    slide,
+    id,
+    {
+      ...n,
+      cols: n.cols + 1,
+      cells,
+      colWidths,
+      box: { ...n.box, w: n.box.w + DEFAULT_TABLE_COL_W },
+    },
+    'tableAddCol',
+  );
+};
+
+/** 删一列。`at` 省略则删最后一列；只剩一列时不动作。 */
+export const tableRemoveCol = (slide: Slide, id: ID, at?: number): Slide => {
+  const n = asTable(slide, id);
+  if (!n || n.cols <= 1) return slide;
+  const index = clampIndex(at === undefined ? n.cols - 1 : at, 0, n.cols - 1);
+
+  const cells = n.cells.filter((_, i) => i % n.cols !== index);
+  const colWidths = n.colWidths.filter((_, i) => i !== index);
+  const lost = n.colWidths[index];
+
+  return writeTable(
+    slide,
+    id,
+    {
+      ...n,
+      cols: n.cols - 1,
+      cells,
+      colWidths,
+      box: { ...n.box, w: Math.max(n.box.w - lost, 1) },
+    },
+    'tableRemoveCol',
+  );
+};
+
+/**
+ * 批量改单元格。`target` 为 `'all'` 时作用于全表（对齐 / 字号这类“整表设置”），
+ * 为数字数组时只改命中的下标。越界下标直接忽略；一个都没命中时原样返回。
+ */
+export const updateTableCells = (
+  slide: Slide,
+  id: ID,
+  target: TableCellTarget,
+  patch: TableCellPatch,
+): Slide => {
+  const n = asTable(slide, id);
+  if (!n) return slide;
+
+  const wanted = target === 'all' ? null : new Set(target.filter((i) => Number.isInteger(i) && i >= 0 && i < n.cells.length));
+  if (wanted !== null && wanted.size === 0) return slide;
+
+  let changed = false;
+  const cells = n.cells.map((cell, i) => {
+    if (wanted !== null && !wanted.has(i)) return cell;
+    changed = true;
+    const next: TableCell = { ...cell };
+    if (patch.t !== undefined) next.t = patch.t;
+    if (patch.align !== undefined) next.align = patch.align;
+    if (patch.valign !== undefined) next.valign = patch.valign;
+    if (patch.bold !== undefined) next.bold = patch.bold;
+    return next;
+  });
+  if (!changed) return slide;
+
+  return writeTable(slide, id, { ...n, cells }, 'updateTableCells');
+};;

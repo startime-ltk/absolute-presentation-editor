@@ -1,0 +1,122 @@
+export type ID = string;
+
+export interface Box { x: number; y: number; w: number; h: number; }
+
+export interface Theme {
+  colors: { bg: string; text: string; accent: string; muted: string };
+  fonts: { latin: string; cjk: string };
+  scale: [number, number, number, number, number]; // 48/32/24/18/14
+}
+
+export interface TextRun {
+  t: string;           // 文本内容
+  b?: boolean;         // 粗体
+  i?: boolean;         // 斜体
+  color?: string;      // 颜色，可为主题引用 "@text"
+}
+
+export interface BaseNode {
+  id: ID;
+  type: string;
+  box: Box;
+  rotate?: number;
+  parentId?: ID | null;  // 组合用扁平结构
+  locked?: boolean;
+  opacity?: number;
+}
+
+export interface TextNode extends BaseNode {
+  type: 'text';
+  runs: TextRun[];
+  style: {
+    size: number;              // 字号，像素
+    lineHeight: number;        // 倍数，如 1.4
+    color: string;             // 可为主题引用
+    align: 'left' | 'center' | 'right';
+    valign: 'top' | 'middle' | 'bottom';
+    bold?: boolean;
+    italic?: boolean;
+  };
+}
+
+export interface ImageNode extends BaseNode {
+  type: 'image';
+  src: string;                       // data URL 或 http URL
+  fit: 'cover' | 'contain';
+  radius?: number;
+}
+
+export interface ShapeNode extends BaseNode {
+  type: 'shape';
+  shape: 'rect' | 'ellipse' | 'triangle';
+  fill: string;
+  stroke?: string;
+  strokeWidth?: number;
+  radius?: number;
+}
+
+export interface LineNode extends BaseNode {
+  type: 'line';
+  x1: number; y1: number; x2: number; y2: number;  // 相对 box 的坐标
+  stroke: string;
+  strokeWidth: number;
+  arrow: boolean;
+}
+
+export interface GroupNode extends BaseNode {
+  type: 'group';
+  children: ID[];
+}
+
+export interface TableCell {
+  t: string;            // 纯文本
+  rowspan?: number;
+  colspan?: number;
+  align?: 'left' | 'center' | 'right';
+  valign?: 'top' | 'middle' | 'bottom';
+  bold?: boolean;
+}
+
+export interface TableNode extends BaseNode {
+  type: 'table';
+  rows: number;
+  cols: number;
+  colWidths: number[];   // 像素，长度 = cols
+  rowHeights: number[];  // 像素，长度 = rows
+  cells: TableCell[];    // 长度 = rows * cols，按行优先
+  borderColor: string;
+  borderWidth: number;
+  fontSize: number;
+}
+
+export type Node = TextNode | ImageNode | ShapeNode | LineNode | GroupNode | TableNode;
+
+export interface Slide {
+  id: ID;
+  nodes: Node[];   // 扁平列表，子节点用 parentId 指向父节点
+  bg?: string | null;
+}
+
+export interface Doc {
+  schema: 1;
+  meta: { title: string; created: string; modified: string };
+  page: { w: number; h: number };
+  theme: Theme;
+  slides: Slide[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 以下只是备注，不是代码，也不属于契约。上面的定义一个字都没有改。
+//
+// 1. 上面 `LineNode` 的 `x1: number; y1: number; x2: number; y2: number;` 写在一行、
+//    `Box` 与 `Doc.meta` / `Doc.page` 用内联对象类型，与 6.2 节原文一致，故保留。
+// 2. 若要更细的语义，可以在将来引入 `type TextAlign = 'left' | 'center' | 'right'`
+//    之类的别名供 `style.align` / `TableCell.align` 共用。但那会改变本文件的导出面，
+//    属于契约变更，必须由契约负责人统一改并通知所有会话重读，不能由实现方自行加。
+// 3. `TableCell.cells` 长度恒为 rows * cols、`colWidths` 长度恒为 cols，这类约束
+//    是运行时不变量，不适合塞进类型层；应在 factory.ts / ops.ts 里用断言守住。
+// 4. `BaseNode.type: string` 与各子接口的字面量 `type` 是冗余的，但这是"宽基类 + 窄子类"
+//    的常见写法：基类 `type: string` 让 `BaseNode` 可独立使用，子接口再收窄成字面量。
+//    不要为"消除冗余"把 `BaseNode.type` 改成联合类型。
+// 5. `Doc.schema: 1` 是字面量版本号，不是 `number`。迁移代码里判断版本时必须先窄化类型。
+// ─────────────────────────────────────────────────────────────────────────────

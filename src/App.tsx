@@ -1,0 +1,88 @@
+import { useCallback, useEffect, useState } from 'react';
+import TopBar from './components/TopBar';
+import Thumbnails from './components/Thumbnails';
+import Canvas from './components/Canvas';
+import Inspector from './components/Inspector';
+import JsonPanel from './components/JsonPanel';
+import Present from './components/Present';
+import { flushSave, useDocStore } from './store/docStore';
+import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
+import { useUiStore } from './store/uiStore';
+import { renderDocHTML } from './export/renderHTML';
+
+export default function App() {
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y（输入态自动让路给浏览器）。
+  useHistoryShortcuts();
+
+  const slides = useDocStore((s) => s.doc.slides);
+  const page = useDocStore((s) => s.doc.page);
+  const currentSlideId = useDocStore((s) => s.currentSlideId);
+  const zoom = useUiStore((s) => s.zoom);
+  const showJson = useUiStore((s) => s.showJson);
+
+  /**
+   * 放映层的 HTML 在「打开那一刻」冻结成字符串：
+   * - 交给 Present 的 iframe srcdoc，与导出产物逐字相同（同源，不存在预览 / 导出的分叉）；
+   * - 冻结成 string 而不是每次渲染现算，是为了避免编辑器里任何一个状态变化
+   *   都重设 srcdoc 把放映打回第一页。
+   * null = 未在放映。
+   */
+  const [presentHTML, setPresentHTML] = useState<string | null>(null);
+
+  const openPresent = useCallback(() => {
+    setPresentHTML(renderDocHTML(useDocStore.getState().doc));
+  }, []);
+
+  const closePresent = useCallback(() => {
+    setPresentHTML(null);
+  }, []);
+
+  // F5 打开放映。用捕获阶段拦：浏览器把 F5 当刷新，必须在冒泡之前吃掉。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'F5') return;
+      event.preventDefault();
+      if (presentHTML === null) openPresent();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [openPresent, presentHTML]);
+
+  // 关页面前强制落盘：防抖窗口内的编辑（最后 200ms）否则会丢。
+  useEffect(() => {
+    const h = () => flushSave();
+    window.addEventListener('beforeunload', h);
+    return () => window.removeEventListener('beforeunload', h);
+  }, []);
+
+  const index = slides.findIndex((s) => s.id === currentSlideId);
+  const pageNo = index < 0 ? 1 : index + 1;
+
+  return (
+    <div className="ape-app">
+      <TopBar onPresent={openPresent} />
+      <div className="ape-body">
+        <Thumbnails />
+        <main className="ape-canvas-area">
+          <Canvas />
+        </main>
+        <aside className={showJson ? 'ape-rail ape-rail--split' : 'ape-rail'}>
+          <Inspector />
+          {showJson ? <JsonPanel /> : null}
+        </aside>
+      </div>
+      <footer className="ape-status">
+        <span>
+          第 {pageNo} / {slides.length} 页
+        </span>
+        <span className="ape-status-dot">·</span>
+        <span>
+          {page.w} × {page.h}
+        </span>
+        <span className="ape-status-dot">·</span>
+        <span>缩放 {Math.round(zoom * 100)}%</span>
+      </footer>
+      {presentHTML === null ? null : <Present html={presentHTML} onClose={closePresent} />}
+    </div>
+  );
+}

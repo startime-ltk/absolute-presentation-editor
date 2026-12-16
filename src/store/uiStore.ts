@@ -1,0 +1,112 @@
+/**
+ * 交互状态（Zustand）：选择、编辑态、缩放、JSON 面板开关。
+ *
+ * 与 docStore 的分工：这里只放「不属于文档数据、也不该进撤销栈」的状态。
+ * 不变量：
+ * - 编辑态必然有且仅有一个选中对象（editingId !== null ⇒ selectedIds = [editingId]）；
+ * - 选择变化一律退出编辑态，避免出现「选中 A 却在编辑 B」。
+ */
+
+import { create } from 'zustand';
+import type { ID } from '../model/types';
+
+/** 缩放下限 / 上限。低于 0.1 画布无法辨认，高于 4 没有实用意义。 */
+export const ZOOM_MIN = 0.1;
+export const ZOOM_MAX = 4;
+export const ZOOM_DEFAULT = 1;
+
+/** 缩放档位：10% 至 400%，步进 10%（顺带对齐常用档）。 */
+export const ZOOM_STEPS: readonly number[] = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+
+const clampZoom = (z: number): number => {
+  if (!Number.isFinite(z)) return ZOOM_DEFAULT;
+  if (z < ZOOM_MIN) return ZOOM_MIN;
+  if (z > ZOOM_MAX) return ZOOM_MAX;
+  return z;
+};
+
+const uniq = (ids: ID[]): ID[] => {
+  const out: ID[] = [];
+  for (const id of ids) {
+    if (typeof id === 'string' && id.length > 0 && !out.includes(id)) out.push(id);
+  }
+  return out;
+};
+
+export interface UiStore {
+  /** 当前选中的节点 id（画布上的选择集）。 */
+  selectedIds: ID[];
+  /** 正在进入文本编辑态的节点 id；null 表示不在编辑态。 */
+  editingId: ID | null;
+  /** 画布缩放倍数，1 = 100%。 */
+  zoom: number;
+  /** 是否显示 JSON 面板。 */
+  showJson: boolean;
+
+  /** 单选；传 null 清空选择。 */
+  select: (id: ID | null) => void;
+  /** 多选（框选 / 反选后整体覆盖），自动去重。 */
+  selectMany: (ids: ID[]) => void;
+  /** Shift + 单击：在集合里加选 / 减选。 */
+  toggleSelect: (id: ID) => void;
+  /** 双击进入编辑态，同时把选择收敛到该节点。 */
+  startEdit: (id: ID) => void;
+  /** 退出编辑态（选择保持不变）。 */
+  stopEdit: () => void;
+  /** 设置缩放，自动夹到 [ZOOM_MIN, ZOOM_MAX]。 */
+  setZoom: (zoom: number) => void;
+  /** 切换 JSON 面板。 */
+  toggleJson: () => void;
+}
+
+export const useUiStore = create<UiStore>()((set, get) => ({
+  selectedIds: [],
+  editingId: null,
+  zoom: ZOOM_DEFAULT,
+  showJson: false,
+
+  select: (id) => {
+    const selectedIds = id === null ? [] : [id];
+    const state = get();
+    if (state.editingId === null && state.selectedIds.length === selectedIds.length && state.selectedIds.every((v, i) => v === selectedIds[i])) {
+      return;
+    }
+    set({ selectedIds, editingId: null });
+  },
+
+  selectMany: (ids) => {
+    const selectedIds = uniq(ids);
+    const state = get();
+    const same =
+      state.selectedIds.length === selectedIds.length &&
+      state.selectedIds.every((v, i) => v === selectedIds[i]);
+    if (same && state.editingId === null) return;
+    set({ selectedIds, editingId: null });
+  },
+
+  toggleSelect: (id) => {
+    const state = get();
+    if (state.selectedIds.includes(id)) {
+      const selectedIds = state.selectedIds.filter((v) => v !== id);
+      const editingId = state.editingId === id ? null : state.editingId;
+      set({ selectedIds, editingId });
+      return;
+    }
+    set({ selectedIds: [...state.selectedIds, id], editingId: null });
+  },
+
+  startEdit: (id) => set({ selectedIds: [id], editingId: id }),
+
+  stopEdit: () => {
+    if (get().editingId === null) return;
+    set({ editingId: null });
+  },
+
+  setZoom: (zoom) => {
+    const next = clampZoom(zoom);
+    if (get().zoom === next) return;
+    set({ zoom: next });
+  },
+
+  toggleJson: () => set({ showJson: !get().showJson }),
+}));

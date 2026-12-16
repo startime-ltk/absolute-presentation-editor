@@ -1,0 +1,462 @@
+/**
+ * 文档状态（Zustand）。
+ *
+ * 分层约定（项目方案 5.2）：store 只做「把 UI 意图翻译成 ops 调用 + 落盘」，
+ * 一切数据结构变更都发生在 model/ops.ts 的纯函数里。store 自己不写节点逻辑。
+ *
+ * 落盘：写入后 200ms 防抖调 saveDoc；resetDoc / undo / redo 立即写。
+ *
+ * ── 撤销 / 重做（S5）────────────────────────────────────────────────────────
+ * 用「Doc 引用快照栈」，不是命令模式。
+ *
+ * 依据：ops.ts 全是纯函数、返回新对象（`{...slide, nodes: [...slide.nodes, node]}`），
+ * 新文档与旧文档共享所有未改动的节点对象。所以栈里存一个 Doc 引用，
+ * 内存增量只有「变更路径上的那几个对象 + 一个数组」，不是整份文档的深拷贝。
+ * 好处是不会漏操作：新增一种 ops 操作不需要另写一条反向命令。
+ *
+ * 所有会改 doc / currentSlideId 的动作都统一走 applyDoc()，
+ * 由它决定「是否真变了」「是否与上一步合并」「是否清空 redo」。
+ *
+ * 历史只在内存里（不进 localStorage，也不进 serialize.ts）：刷新 = 历史清空。
+ */
+
+import { create } from 'zustand';
+import type { Box, Doc, ID, Slide } from '../model/types';
+import type { NodeMove, NodePatch, TableCellPatch, TableCellTarget, ZMove } from '../model/ops';
+import {
+  addNode,
+  addSlide as addSlideOp,
+  groupNodes,
+  moveNodes,
+  removeNodes,
+  removeSlide as removeSlideOp,
+  reorderNode,
+  setNodeBox,
+  tableAddCol as tableAddColOp,
+  tableAddRow as tableAddRowOp,
+  tableRemoveCol as tableRemoveColOp,
+  tableRemoveRow as tableRemoveRowOp,
+  ungroupNode,
+  updateNode as updateNodeOp,
+  updateTableCells,
+} from '../model/ops';
+import {
+  createDoc,
+  createGroupNode,
+  createImageNode,
+  createLineNode,
+  createShapeNode,
+  createTableNode,
+  createTextNode,
+} from '../model/factory';
+import { loadDoc, saveDoc } from '../model/serialize';
+
+/** 落盘防抖窗口（毫秒）。 */
+export const SAVE_DEBOUNCE_MS = 200;
+
+/** 撤销栈深度上限。 */
+export const HISTORY_LIMIT = 50;
+
+/** 连续同类操作的合并窗口（毫秒）。超过就另起一步。 */
+export const MERGE_WINDOW_MS = 1000;
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+const scheduleSave = (doc: Doc): void => {
+  if (saveTimer !== null) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    saveDoc(doc);
+  }, SAVE_DEBOUNCE_MS);
+};
+
+/**
+ * 立刻落盘，并取消挂起的防抖任务。
+ * 撤销 / 重做 / 重置必须走这条：连按撤销时每一步都得落盘，
+ * 走 200ms 防抖的话，两次按键之间没有 flush 机会，中间状态会被后一次覆盖掉。
+ */
+const saveNow = (doc: Doc): void => {
+  if (saveTimer !== null) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  saveDoc(doc);
+};
+
+/** 立刻把当前文档写盘（关页面前、切换文档前调用）。 */
+export const flushSave = (): void => {
+  if (saveTimer !== null) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  saveDoc(useDocStore.getState().doc);
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 历史栈
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 一步历史：变更**前**的文档引用 + 当时的当前页。
+ * 因为 doc 是不可变快照，条目之间天然结构共享，不需要深拷贝。
+ */
+export interface HistoryEntry {
+  doc: Doc;
+  currentSlideId: ID;
+}
+
+export interface History {
+  /** 越靠后越新，最多 HISTORY_LIMIT 条。 */
+  past: HistoryEntry[];
+  future: HistoryEntry[];
+  /** 上一步的合并键（null = 上一步不可合并）。 */
+  lastKey: string | null;
+  /** 上一步入栈的时刻（毫秒时间戳）。 */
+  lastAt: number;
+}
+
+export const createHistory = (): History => ({ past: [], future: [], lastKey: null, lastAt: 0 });
+
+/**
+ * 快照里的 currentSlideId 兜底。
+ * 「重做删页」时快照指向的是被删掉的那一页，这里回退到第一页。
+ */
+const resolveSlideId = (doc: Doc, wanted: ID): ID => {
+  if (doc.slides.some((s) => s.id === wanted)) return wanted;
+  const first = doc.slides[0];
+  return first ? first.id : wanted;
+};
+
+/**
+ * 一次 updateNode 是否等价于「文本连续输入」。
+ *
+ * TextEditor 的 onInput 每次只写 `{ runs }`，patch 里就这一个键；
+ * 属性面板改的是 style / box / fill 等，不会命中，因此不会被误合并。
+ * 不能在 TextEditor 里显式传 mergeKey —— 它不在本次允许改动的文件范围内。
+ */
+const isRunsOnlyPatch = (patch: NodePatch): boolean => {
+  const keys = Object.keys(patch);
+  return keys.length === 1 && keys[0] === 'runs';
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 当前页变换
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface SlideHost {
+  doc: Doc;
+  currentSlideId: ID;
+}
+
+/**
+ * 对当前页做一次纯函数变换，返回可直接粘进 set() 的补丁。
+ * 变换后引用没变（例如 id 找不到）就返回空对象，避免无意义的 re-render 与落盘。
+ */
+const onCurrentSlide = (
+  state: SlideHost,
+  mutate: (slide: Slide) => Slide,
+): { doc?: Doc } => {
+  const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
+  if (!slide) return {};
+  const nextSlide = mutate(slide);
+  if (nextSlide === slide) return {};
+  const slides = state.doc.slides.map((s) => (s.id === slide.id ? nextSlide : s));
+  return {
+    doc: { ...state.doc, meta: { ...state.doc.meta, modified: new Date().toISOString() }, slides },
+  };
+};
+
+export interface DocStore extends SlideHost {
+  /** 撤销 / 重做栈（只在内存里）。 */
+  history: History;
+
+  /** 在当前页追加文本节点，返回新节点 id（调用方可用它去 uiStore.select）。 */
+  addText: (box: Box) => ID | null;
+  /** 在当前页追加形状节点，返回新节点 id。 */
+  addShape: (box: Box) => ID | null;
+  /** 在当前页追加图片节点（src 为 data URL 或 http URL），返回新节点 id。 */
+  addImage: (box: Box, src: string) => ID | null;
+  /** 在当前页追加线条节点，返回新节点 id。 */
+  addLine: (box: Box) => ID | null;
+  /** 在当前页追加表格节点（默认 3×3，列宽均分），返回新节点 id。 */
+  addTable: (box: Box, rows?: number, cols?: number) => ID | null;
+  /** 编组：选中集里可编组的节点 ≥2 个时才生效，返回新组合 id。 */
+  groupSelection: (ids: ID[]) => ID | null;
+  /** 解组：返回被释放的顶层子节点 id（供调用方改选区）。 */
+  ungroup: (groupId: ID) => ID[];
+  /** 加一行；`at` 省略时加到末尾。 */
+  tableAddRow: (id: ID, at?: number) => void;
+  /** 删一行；`at` 省略时删最后一行。 */
+  tableRemoveRow: (id: ID, at?: number) => void;
+  /** 加一列；`at` 省略时加到末尾。 */
+  tableAddCol: (id: ID, at?: number) => void;
+  /** 删一列；`at` 省略时删最后一列。 */
+  tableRemoveCol: (id: ID, at?: number) => void;
+  /** 改一个单元格的文字（单元格编辑态回写）。 */
+  setCellText: (id: ID, index: number, text: string) => void;
+  /** 批量改单元格（对齐等）：target 为 'all' 或下标数组。 */
+  patchCells: (id: ID, target: TableCellTarget, patch: TableCellPatch) => void;
+  /** 调整节点层级。数组顺序即绘制顺序。 */
+  reorder: (id: ID, dir: ZMove) => void;
+  /** 设置单个节点的盒子（属性面板 / 缩放手柄）。 */
+  setBox: (id: ID, box: Box) => void;
+  /** 批量相对位移（拖拽）。 */
+  moveMany: (moves: NodeMove[]) => void;
+  /** 局部更新节点（样式、锁定、层级等）。 */
+  updateNode: (id: ID, patch: NodePatch) => void;
+  /** 删除节点，组合会级联删除子节点。 */
+  deleteNodes: (ids: ID[]) => void;
+  /** 新增一页并切到新页，返回新页 id。afterId 省略时插在当前页之后。 */
+  addSlide: (afterId?: ID) => ID;
+  /** 删除一页；只剩一页时不动作（不变量由 ops 兜底）。 */
+  removeSlide: (id: ID) => void;
+  /** 切换当前页；id 不存在时忽略。 */
+  setCurrentSlide: (id: ID) => void;
+  /** 重置为空白文档并立即落盘。 */
+  resetDoc: () => void;
+
+  /** 撤销一步；栈空时不动作。 */
+  undo: () => void;
+  /** 重做一步；future 为空时不动作。 */
+  redo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
+}
+
+const initialDoc: Doc = loadDoc() ?? createDoc();
+
+export const useDocStore = create<DocStore>()((set, get) => {
+  /**
+   * 统一收口：记录历史 + 应用 + 落盘。
+   *
+   * - 只有 doc 或 currentSlideId 真的变了才记历史（无变化不进栈、不落盘）；
+   * - 记的是**变更前**的 {doc, currentSlideId}；
+   * - mergeKey 相同且距上次不足 MERGE_WINDOW_MS：不新增条目，栈顶保持「这一串操作的起点」
+   *   （否则连打 10 个字会变成 10 步，按一次 Ctrl+Z 只退一个字）；
+   * - 任何一次成功入栈后 future 必须清空。
+   */
+  const applyDoc = (next: Doc, nextSlideId?: ID, mergeKey?: string): void => {
+    const state = get();
+    const slideId = nextSlideId === undefined ? state.currentSlideId : nextSlideId;
+    const docChanged = next !== state.doc;
+    const slideChanged = slideId !== state.currentSlideId;
+    if (!docChanged && !slideChanged) return;
+
+    const now = Date.now();
+    const { past, lastKey, lastAt } = state.history;
+    const mergeable =
+      mergeKey !== undefined &&
+      mergeKey === lastKey &&
+      past.length > 0 &&
+      now - lastAt < MERGE_WINDOW_MS;
+
+    const nextPast = mergeable
+      ? past
+      : [...past, { doc: state.doc, currentSlideId: state.currentSlideId }].slice(-HISTORY_LIMIT);
+
+    set({
+      doc: next,
+      currentSlideId: slideId,
+      history: {
+        past: nextPast,
+        future: [],
+        lastKey: mergeKey === undefined ? null : mergeKey,
+        lastAt: now,
+      },
+    });
+    scheduleSave(next);
+  };
+
+  /** 面板 / 按钮动作的统一入口：先在当前页上跑纯函数，再交给 applyDoc。 */
+  const applySlide = (mutate: (slide: Slide) => Slide, mergeKey?: string): Doc | null => {
+    const state = get();
+    const patch = onCurrentSlide(state, mutate);
+    if (!patch.doc) return null;
+    applyDoc(patch.doc, state.currentSlideId, mergeKey);
+    return patch.doc;
+  };
+
+  return {
+    doc: initialDoc,
+    currentSlideId: initialDoc.slides[0].id,
+    history: createHistory(),
+
+    addText: (box) => {
+      const node = createTextNode(box);
+      return applySlide((slide) => addNode(slide, node)) ? node.id : null;
+    },
+
+    addShape: (box) => {
+      const node = createShapeNode(box);
+      return applySlide((slide) => addNode(slide, node)) ? node.id : null;
+    },
+
+    setBox: (id, box) => {
+      applySlide((slide) => setNodeBox(slide, id, box));
+    },
+
+    addImage: (box, src) => {
+      const node = createImageNode(box, src);
+      return applySlide((slide) => addNode(slide, node)) ? node.id : null;
+    },
+
+    addLine: (box) => {
+      const node = createLineNode(box);
+      return applySlide((slide) => addNode(slide, node)) ? node.id : null;
+    },
+
+    addTable: (box, rows, cols) => {
+      const node = createTableNode(box, rows, cols);
+      return applySlide((slide) => addNode(slide, node)) ? node.id : null;
+    },
+
+    groupSelection: (ids) => {
+      // 先造一个空壳：包围盒由 ops.groupNodes 从子节点现算，这里的 box 只是占位。
+      const group = createGroupNode();
+      return applySlide((slide) => groupNodes(slide, group, ids)) ? group.id : null;
+    },
+
+    ungroup: (groupId) => {
+      const state = get();
+      const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
+      const node = slide ? slide.nodes.find((n) => n.id === groupId) : undefined;
+      const freed = node && node.type === 'group' ? node.children.slice() : [];
+      return applySlide((s) => ungroupNode(s, groupId)) ? freed : [];
+    },
+
+    tableAddRow: (id, at) => {
+      applySlide((slide) => tableAddRowOp(slide, id, at));
+    },
+
+    tableRemoveRow: (id, at) => {
+      applySlide((slide) => tableRemoveRowOp(slide, id, at));
+    },
+
+    tableAddCol: (id, at) => {
+      applySlide((slide) => tableAddColOp(slide, id, at));
+    },
+
+    tableRemoveCol: (id, at) => {
+      applySlide((slide) => tableRemoveColOp(slide, id, at));
+    },
+
+    setCellText: (id, index, text) => {
+      applySlide((slide) => updateTableCells(slide, id, [index], { t: text }), `cell:${id}:${index}`);
+    },
+
+    patchCells: (id, target, patch) => {
+      applySlide((slide) => updateTableCells(slide, id, target, patch));
+    },
+
+    reorder: (id, dir) => {
+      applySlide((slide) => reorderNode(slide, id, dir));
+    },
+
+    moveMany: (moves) => {
+      const mergeKey = `move:${moves.map((m) => m.id).join(',')}`;
+      applySlide((slide) => moveNodes(slide, moves), mergeKey);
+    },
+
+    updateNode: (id, patch) => {
+      // 文本连续输入合并成一步：TextEditor 每次 onInput 只写 runs。
+      const mergeKey = isRunsOnlyPatch(patch) ? `text:${id}` : undefined;
+      applySlide((slide) => updateNodeOp(slide, id, patch), mergeKey);
+    },
+
+    deleteNodes: (ids) => {
+      if (ids.length === 0) return;
+      applySlide((slide) => removeNodes(slide, ids));
+    },
+
+    addSlide: (afterId) => {
+      const state = get();
+      const next = addSlideOp(state.doc, afterId ?? state.currentSlideId);
+      const known = new Set<ID>(state.doc.slides.map((s) => s.id));
+      const created = next.slides.find((s) => !known.has(s.id));
+      const currentSlideId = created ? created.id : state.currentSlideId;
+      applyDoc(next, currentSlideId);
+      return currentSlideId;
+    },
+
+    removeSlide: (id) => {
+      const state = get();
+      if (state.doc.slides.length <= 1) return; // 文档至少保留 1 页
+      const index = state.doc.slides.findIndex((s) => s.id === id);
+      if (index < 0) return;
+
+      const next = removeSlideOp(state.doc, id);
+      let currentSlideId = state.currentSlideId;
+      if (currentSlideId === id) {
+        const fallback = next.slides[Math.min(index, next.slides.length - 1)];
+        currentSlideId = fallback ? fallback.id : next.slides[0].id;
+      }
+      applyDoc(next, currentSlideId);
+    },
+
+    setCurrentSlide: (id) => {
+      const state = get();
+      if (!state.doc.slides.some((s) => s.id === id)) return;
+      if (state.currentSlideId === id) return;
+      // 换页属于「视图位置」，不是文档变更：不进撤销栈。
+      set({ currentSlideId: id });
+    },
+
+    resetDoc: () => {
+      const doc = createDoc();
+      applyDoc(doc, doc.slides[0].id);
+      // 重置仍然立即落盘（说的是文档本身，与「历史不持久化」是两件事）。
+      saveNow(doc);
+    },
+
+    undo: () => {
+      const state = get();
+      const { past, future } = state.history;
+      const entry = past[past.length - 1];
+      if (!entry) return;
+
+      const doc = entry.doc;
+      const currentSlideId = resolveSlideId(doc, entry.currentSlideId);
+      set({
+        doc,
+        currentSlideId,
+        history: {
+          past: past.slice(0, -1),
+          future: [...future, { doc: state.doc, currentSlideId: state.currentSlideId }].slice(-HISTORY_LIMIT),
+          lastKey: null,
+          lastAt: 0,
+        },
+      });
+      // 立即落盘：走 200ms 防抖会丢掉连按撤销之间的中间状态。
+      saveNow(doc);
+    },
+
+    redo: () => {
+      const state = get();
+      const { past, future } = state.history;
+      const entry = future[future.length - 1];
+      if (!entry) return;
+
+      const doc = entry.doc;
+      const currentSlideId = resolveSlideId(doc, entry.currentSlideId);
+      set({
+        doc,
+        currentSlideId,
+        history: {
+          past: [...past, { doc: state.doc, currentSlideId: state.currentSlideId }].slice(-HISTORY_LIMIT),
+          future: future.slice(0, -1),
+          lastKey: null,
+          lastAt: 0,
+        },
+      });
+      saveNow(doc);
+    },
+
+    canUndo: () => get().history.past.length > 0,
+
+    canRedo: () => get().history.future.length > 0,
+  };
+});
+
+/** 选择器：当前页。当前页 id 失效时返回 undefined，由 UI 兜底。 */
+export const selectCurrentSlide = (state: SlideHost) =>
+  state.doc.slides.find((s) => s.id === state.currentSlideId);
