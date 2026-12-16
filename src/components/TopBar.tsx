@@ -34,6 +34,7 @@ export interface TopBarProps {
 export default function TopBar({ onPresent }: TopBarProps) {
   const page = useDocStore((s) => s.doc.page);
   const title = useDocStore((s) => s.doc.meta.title);
+  const setTitle = useDocStore((s) => s.setTitle);
   const addText = useDocStore((s) => s.addText);
   const addShape = useDocStore((s) => s.addShape);
   const addImage = useDocStore((s) => s.addImage);
@@ -58,6 +59,24 @@ export default function TopBar({ onPresent }: TopBarProps) {
   /** 导出结果提示（实际体积）。空 = 不显示。 */
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
+
+  /** 顶栏标题原地编辑（P3）：编辑态 + 草稿 + 输入框引用。 */
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
+  const titleRef = useRef<HTMLInputElement | null>(null);
+  /** Esc 取消之后浏览器可能还会补一个 blur：用这个标记让那一次 blur 不提交。 */
+  const skipTitleCommit = useRef(false);
+
+  // 进入编辑态后自己 focus + 全选。
+  // 放在 effect 里而不是 autoFocus：进入编辑是 click（不是 pointerdown）触发的，
+  // 默认动作已经结束，不存在坑 5 那种「焦点被同一个 mousedown 夺走」的问题，一次 focus 就够。
+  useEffect(() => {
+    if (!editingTitle) return;
+    const el = titleRef.current;
+    if (el === null) return;
+    el.focus();
+    el.select();
+  }, [editingTitle]);
 
   useEffect(() => {
     return () => {
@@ -182,6 +201,31 @@ export default function TopBar({ onPresent }: TopBarProps) {
     window.setTimeout(() => URL.revokeObjectURL(url), 5000);
     const mb = blob.size / (1024 * 1024);
     showNotice(`已导出 ${mb.toFixed(2)} MB${needsFonts ? '（内嵌字体）' : '（无文本，未嵌字体）'}`);
+  };
+
+  /** 点标题 → 原地换成 input（不弹窗、不模态）。 */
+  const beginTitleEdit = () => {
+    skipTitleCommit.current = false;
+    setDraftTitle(title);
+    setEditingTitle(true);
+  };
+
+  /** 回车 / 失焦提交。空标题由 store 视为取消（保持原样）。 */
+  const commitTitle = () => {
+    if (!editingTitle) return;
+    if (skipTitleCommit.current) {
+      skipTitleCommit.current = false;
+      return;
+    }
+    setEditingTitle(false);
+    setTitle(draftTitle);
+  };
+
+  /** Esc 取消：草稿丢弃，标题不动。 */
+  const cancelTitleEdit = () => {
+    skipTitleCommit.current = true;
+    setEditingTitle(false);
+    setDraftTitle(title);
   };
 
   const zoomInStep = ZOOM_STEPS.find((s) => s > zoom + EPS);
@@ -328,9 +372,43 @@ export default function TopBar({ onPresent }: TopBarProps) {
         </span>
       )}
 
-      <div className="tb-title" title={title} style={notice === null ? undefined : { marginLeft: 0 }}>
-        {title}
-      </div>
+      {editingTitle ? (
+        <input
+          ref={titleRef}
+          className="tb-title-input"
+          type="text"
+          value={draftTitle}
+          aria-label="文档标题"
+          onChange={(event) => setDraftTitle(event.target.value)}
+          onBlur={commitTitle}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              commitTitle();
+            } else if (event.key === 'Escape') {
+              event.preventDefault();
+              cancelTitleEdit();
+            }
+          }}
+        />
+      ) : (
+        <div
+          className="tb-title"
+          title={`${title}（点击可改名）`}
+          style={notice === null ? undefined : { marginLeft: 0 }}
+          role="button"
+          tabIndex={0}
+          onClick={beginTitleEdit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              beginTitleEdit();
+            }
+          }}
+        >
+          {title}
+        </div>
+      )}
     </header>
   );
 }

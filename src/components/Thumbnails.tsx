@@ -1,9 +1,13 @@
-import type { CSSProperties } from 'react';
+import { useRef, useState } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { Node, Slide, Theme } from '../model/types';
 import { useDocStore } from '../store/docStore';
 
 /** 缩略图内容区宽度（左侧栏 112px 减去两侧内边距）。 */
 const THUMB_W = 100;
+
+/** 超过这个位移（屏幕像素）才算「拖拽」，否则算「点击切页」（P2-5）。 */
+const DRAG_THRESHOLD = 4;
 
 const THEME_KEYS: Record<string, keyof Theme['colors']> = {
   '@bg': 'bg',
@@ -115,11 +119,25 @@ interface ThumbProps {
   theme: Theme;
   current: boolean;
   deletable: boolean;
-  onSelect: (id: string) => void;
+  dragging: boolean;
   onRemove: (id: string) => void;
+  onPointerDown: (event: ReactPointerEvent<HTMLDivElement>, id: string, index: number) => void;
+  onSelect: (id: string) => void;
 }
 
-function Thumb({ slide, index, pageW, pageH, theme, current, deletable, onSelect, onRemove }: ThumbProps) {
+function Thumb({
+  slide,
+  index,
+  pageW,
+  pageH,
+  theme,
+  current,
+  deletable,
+  dragging,
+  onRemove,
+  onPointerDown,
+  onSelect,
+}: ThumbProps) {
   const scale = THUMB_W / pageW;
   const height = Math.round(pageH * scale);
 
@@ -127,11 +145,16 @@ function Thumb({ slide, index, pageW, pageH, theme, current, deletable, onSelect
     <div className="thumb">
       <div className="thumb-index">{index + 1}</div>
       <div
-        className={current ? 'thumb-frame thumb-frame--on' : 'thumb-frame'}
+        className={
+          'thumb-frame' + (current ? ' thumb-frame--on' : '') + (dragging ? ' thumb-frame--drag' : '')
+        }
         style={{ width: THUMB_W, height }}
-        onClick={() => onSelect(slide.id)}
+        data-thumb-index={index}
         role="button"
         tabIndex={0}
+        // 切页由 pointerup 负责（拖拽阈值内才算点击）；这里不再挂 onClick，
+        // 否则「拖完松手」会额外触发一次切页（P2-5）。
+        onPointerDown={(event) => onPointerDown(event, slide.id, index)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -171,6 +194,26 @@ function Thumb({ slide, index, pageW, pageH, theme, current, deletable, onSelect
   );
 }
 
+/** 拖拽重排的临时状态：只活在 ref 里，松手才写 store（与画布拖拽同一套原则）。 */
+interface ThumbDrag {
+  pointerId: number;
+  slideId: string;
+  fromIndex: number;
+  startX: number;
+  startY: number;
+  /** 是否已经越过 4px 阈值 —— 越过之前一切按「点击」处理。 */
+  active: boolean;
+  /** 当前落点：插到第几个缩略图之前（= frames.length 表示插到末尾）。 */
+  insertAt: number;
+}
+
+/** 插入指示线（视口坐标；position: fixed，不受滚动容器影响）。 */
+interface DropLine {
+  top: number;
+  left: number;
+  width: number;
+}
+
 export default function Thumbnails() {
   const slides = useDocStore((s) => s.doc.slides);
   const page = useDocStore((s) => s.doc.page);
@@ -179,12 +222,114 @@ export default function Thumbnails() {
   const setCurrentSlide = useDocStore((s) => s.setCurrentSlide);
   const addSlide = useDocStore((s) => s.addSlide);
   const removeSlide = useDocStore((s) => s.removeSlide);
+  const moveSlide = useDocStore((s) => s.moveSlide);
+
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<ThumbDrag | null>(null);
+  /** 正在被拖的那一页（只为渲染半透明样式与指示线，所以放 state）。 */
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [line, setLine] = useState<DropLine | null>(null);
 
   const deletable = slides.length > 1;
 
+  /**
+   * 屏幕纵坐标 → 插入位置 + 指示线的 y。
+   * 判据是每个缩略图中线的上下：cursor 落在第 i 个的中线之上就插到 i 之前。
+   * 指示线放在两页之间的缝里（top - 1 / bottom + 1），视觉上正好落在 10px 的 gap 中间。
+   */
+  const locate = (clientY: number): { insertAt: number; top: number } => {
+    const list = listRef.current;
+    if (!list) return { insertAt: 0, top: 0 };
+    const frames = Array.from(list.querySelectorAll('[data-thumb-index]')) as HTMLElement[];
+    if (frames.length === 0) return { insertAt: 0, top: 0 };
+
+    for (let i = 0; i < frames.length; i += 1) {
+      const rect = frames[i].getBoundingClientRect();
+      if (clientY < rect.top + rect.height / 2) return { insertAt: i, top: rect.top - 1 };
+    }
+    const lastRect = frames[frames.length - 1].getBoundingClientRect();
+    return { insertAt: frames.length, top: lastRect.bottom + 1 };
+  };
+
+  const handleThumbDown = (event: ReactPointerEvent<HTMLDivElement>, slideId: string, index: number) => {
+    const target = event.target as HTMLElement | null;
+    // 删除按钮自己有点击语义，不参与拖拽。
+    if (target !== null && target.closest('.thumb-del') !== null) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // 这里**不** setPointerCapture：先当点击，越过阈值才升级成拖拽。
+    // 提前捕获会把 click 重定向到列表容器，「点一下切页」当场失效（同坑 1 的机制）。
+    dragRef.current = {
+      pointerId: event.pointerId,
+      slideId,
+      fromIndex: index,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+      insertAt: index,
+    };
+  };
+
+  const handleMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    if (!drag.active) {
+      const moved = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+      if (moved < DRAG_THRESHOLD) return;
+      drag.active = true;
+      setDragId(drag.slideId);
+      const list = listRef.current;
+      if (list !== null) {
+        // 真的拖起来了才捕获：之后指针跑到栏外（甚至画布上）也能收到事件。
+        list.setPointerCapture(event.pointerId);
+      }
+    }
+
+    const spot = locate(event.clientY);
+    drag.insertAt = spot.insertAt;
+    const list = listRef.current;
+    const rect = list === null ? null : list.getBoundingClientRect();
+    setLine({
+      top: spot.top,
+      left: rect === null ? 0 : rect.left + 6,
+      width: rect === null ? 0 : rect.width - 12,
+    });
+  };
+
+  const finish = (event: ReactPointerEvent<HTMLDivElement>, commit: boolean) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+
+    const list = listRef.current;
+    if (list !== null && list.hasPointerCapture(event.pointerId)) {
+      list.releasePointerCapture(event.pointerId);
+    }
+    setDragId(null);
+    setLine(null);
+
+    if (!drag.active) {
+      // 没越过阈值 = 点击：这才是切页。
+      if (commit) setCurrentSlide(drag.slideId);
+      return;
+    }
+    if (!commit) return;
+
+    // insertAt 是「插到第几个之前」（原始下标）；移动是从列表里抽走再插入，
+    // 所以往后移时要减 1，否则会恒定差一位。
+    const to = drag.insertAt > drag.fromIndex ? drag.insertAt - 1 : drag.insertAt;
+    if (to !== drag.fromIndex) moveSlide(drag.slideId, to);
+  };
+
   return (
     <nav className="ape-thumbs" aria-label="页面缩略图">
-      <div className="thumbs-list">
+      <div
+        className="thumbs-list"
+        ref={listRef}
+        onPointerMove={handleMove}
+        onPointerUp={(event) => finish(event, true)}
+        onPointerCancel={(event) => finish(event, false)}
+      >
         {slides.map((slide, index) => (
           <Thumb
             key={slide.id}
@@ -195,11 +340,19 @@ export default function Thumbnails() {
             theme={theme}
             current={slide.id === currentSlideId}
             deletable={deletable}
+            dragging={slide.id === dragId}
             onSelect={setCurrentSlide}
             onRemove={removeSlide}
+            onPointerDown={handleThumbDown}
           />
         ))}
       </div>
+      {line === null ? null : (
+        <div
+          className="thumb-drop-line"
+          style={{ top: line.top, left: line.left, width: line.width }}
+        />
+      )}
       <button type="button" className="thumbs-add" title="新增一页" onClick={() => addSlide()}>
         +
       </button>

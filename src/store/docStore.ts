@@ -28,6 +28,7 @@ import {
   addSlide as addSlideOp,
   groupNodes,
   moveNodes,
+  moveSlide as moveSlideOp,
   removeNodes,
   removeSlide as removeSlideOp,
   reorderNode,
@@ -212,6 +213,10 @@ export interface DocStore extends SlideHost {
   removeSlide: (id: ID) => void;
   /** 切换当前页；id 不存在时忽略。 */
   setCurrentSlide: (id: ID) => void;
+  /** 页面重排：把 id 移到 toIndex（最终下标）。进撤销栈，一步可回退。 */
+  moveSlide: (id: ID, toIndex: number) => void;
+  /** 改文档标题（空标题视为取消，不写入）。进撤销栈。 */
+  setTitle: (title: string) => void;
   /** 重置为空白文档并立即落盘。 */
   resetDoc: () => void;
 
@@ -399,6 +404,29 @@ export const useDocStore = create<DocStore>()((set, get) => {
       if (state.currentSlideId === id) return;
       // 换页属于「视图位置」，不是文档变更：不进撤销栈。
       set({ currentSlideId: id });
+    },
+
+    moveSlide: (id, toIndex) => {
+      const state = get();
+      const next = moveSlideOp(state.doc, id, toIndex);
+      // 没变化就直接走人：不白记一步撤销，也不白落一次盘。
+      if (next === state.doc) return;
+      // 当前页 id 不变（重排改的是顺序，不改「在看第几页」），撤销栈里仍记一步。
+      applyDoc(next, state.currentSlideId);
+    },
+
+    setTitle: (title) => {
+      const state = get();
+      const next = title.trim();
+      // 空标题视为取消：宁可保持原样，也不要留下一份没有名字的文档。
+      if (next.length === 0 || next === state.doc.meta.title) return;
+      applyDoc(
+        {
+          ...state.doc,
+          meta: { ...state.doc.meta, title: next, modified: new Date().toISOString() },
+        },
+        state.currentSlideId,
+      );
     },
 
     resetDoc: () => {

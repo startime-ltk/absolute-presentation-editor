@@ -7,11 +7,15 @@
  * - 根元素必须带 data-node-id，Canvas 用 closest('[data-node-id]') 做命中测试。
  * - 选中环、8 个手柄、旋转点的尺寸一律按 1 / zoom 反算，
  *   因为它们处在 scale(zoom) 的 .canvas-layer 里，只有反算才能保证任意缩放下视觉粗细恒定。
- * - 本轮手柄只画不可拖（S3 再接管 pointerdown）。
+ * - S7：8 个手柄可拖了。但**拖拽逻辑不在本文件**：这里只负责给每个手柄挂 `data-handle`
+ *   并把 pointerEvents 打开，真正的缩放分支在 Canvas 的 handlePointerDown / handlePointerMove
+ *   （命中优先级 手柄 > 节点 > 画布）。旋转点仍然只画不实现。
+ * - 组合不渲染手柄：组合的 box 是子节点包围盒、只读，给个拖不动的手柄等于骗用户。
  */
 
 import type { CSSProperties } from 'react';
 import type {
+  Box,
   ImageNode,
   LineNode,
   Node,
@@ -329,11 +333,24 @@ const HANDLE_SPOTS: { key: string; x: number; y: number; cursor: string }[] = [
   { key: 'w', x: 0, y: 50, cursor: 'ew-resize' },
 ];
 
+/** 手柄命中区（屏幕像素）：比 8px 的可视方块大一圈，鼠标才抓得住；小节点上也不至于把本体挤没。 */
+const HANDLE_HIT = 14;
+
 /** 说明：环线 1px、手柄 8px、旋转点 10px、旋转杆 18px，全部除以 zoom。 */
-function SelectionFrame({ zoom, theme }: { zoom: number; theme: Theme }) {
+function SelectionFrame({
+  zoom,
+  theme,
+  showHandles,
+}: {
+  zoom: number;
+  theme: Theme;
+  /** 组合传 false：只留选中环与旋转杆，不渲染 8 个手柄（见文件头约定）。 */
+  showHandles: boolean;
+}) {
   const z = zoom > 0 ? zoom : 1;
   const ring = 1 / z;
   const handle = 8 / z;
+  const hit = HANDLE_HIT / z;
   const knob = 10 / z;
   const arm = 18 / z;
   const accent = theme.colors.accent;
@@ -353,25 +370,40 @@ function SelectionFrame({ zoom, theme }: { zoom: number; theme: Theme }) {
           pointerEvents: 'none',
         }}
       />
-      {HANDLE_SPOTS.map((spot) => (
-        <div
-          key={spot.key}
-          style={{
-            position: 'absolute',
-            left: `${spot.x}%`,
-            top: `${spot.y}%`,
-            width: handle,
-            height: handle,
-            transform: 'translate(-50%, -50%)',
-            boxSizing: 'border-box',
-            background: '#ffffff',
-            border: `${ring}px solid ${accent}`,
-            borderRadius: handle * 0.2,
-            cursor: spot.cursor,
-            pointerEvents: 'none',
-          }}
-        />
-      ))}
+      {showHandles
+        ? HANDLE_SPOTS.map((spot) => (
+            <div
+              key={spot.key}
+              data-handle={spot.key}
+              className="ape-handle"
+              style={{
+                position: 'absolute',
+                left: `${spot.x}%`,
+                top: `${spot.y}%`,
+                width: hit,
+                height: hit,
+                transform: 'translate(-50%, -50%)',
+                cursor: spot.cursor,
+                touchAction: 'none',
+              }}
+            >
+              <div
+                className="ape-handle-dot"
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '50%',
+                  width: handle,
+                  height: handle,
+                  transform: 'translate(-50%, -50%)',
+                  boxSizing: 'border-box',
+                  border: `${ring}px solid ${accent}`,
+                  borderRadius: handle * 0.2,
+                }}
+              />
+            </div>
+          ))
+        : null}
       <div
         style={{
           position: 'absolute',
@@ -418,6 +450,11 @@ export interface NodeViewProps {
   editing: boolean;
   /** 拖拽期间的临时位移，仅用于渲染，不落 store。 */
   offset: { dx: number; dy: number } | null;
+  /**
+   * 缩放手柄拖拽期间的临时盒子（只给正在被缩放的那一个节点）。
+   * 与 offset 一样是「渲染态」，pointerup 之前绝不写 store。
+   */
+  override?: Box | null;
 }
 
 function renderContent(node: Node, theme: Theme, editing: boolean) {
@@ -447,10 +484,11 @@ export default function NodeView({
   selected,
   editing,
   offset,
+  override,
 }: NodeViewProps) {
   const dx = offset ? offset.dx : 0;
   const dy = offset ? offset.dy : 0;
-  const box = node.box;
+  const box = override ?? node.box;
 
   const rootStyle: CSSProperties = {
     position: 'absolute',
@@ -468,7 +506,9 @@ export default function NodeView({
   return (
     <div data-node-id={node.id} data-node-type={node.type} style={rootStyle}>
       {renderContent(node, theme, editing)}
-      {selected ? <SelectionFrame zoom={zoom} theme={theme} /> : null}
+      {selected ? (
+        <SelectionFrame zoom={zoom} theme={theme} showHandles={node.type !== 'group'} />
+      ) : null}
     </div>
   );
 }

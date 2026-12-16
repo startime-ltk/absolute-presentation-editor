@@ -6,6 +6,9 @@
  *    用 useState 存位移会让 pointerup 读到上一帧的旧值，表现为松手回跳。
  * 2. 所有指针坐标都经 toModel(clientX, clientY) 换算回文档坐标，缩放不影响命中判定。
  * 3. moveNodes 不级联移动子节点，所以拖动组合时必须把 parentId 指向它的节点 id 一并放进 moves。
+ * 4. 命中优先级：手柄 > 节点 > 画布。手柄分支必须在节点分支之前 return，
+ *    但它和节点拖拽共用同一套「懒捕获」规则（pointerdown 里绝不 setPointerCapture，坑 1）。
+ * 5. 缩放同样不写 store：pointermove 只更新 dragRef 里的预览盒 + bump()，pointerup 才 setBox 一次。
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
@@ -104,6 +107,138 @@ const promoteToTop = (id: ID | null, nodes: Node[]): ID | null => {
 /** 顶层节点（不在任何组合里）。框选、编组都只认它。 */
 const isTopLevel = (node: Node): boolean => typeof node.parentId !== 'string' || node.parentId.length === 0;
 
+/** 8 个手柄的键，与 NodeView 的 HANDLE_SPOTS 一一对应。 */
+type HandleKey = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+
+const HANDLE_KEYS: readonly HandleKey[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+
+const isHandleKey = (value: string | null): value is HandleKey =>
+  value !== null && (HANDLE_KEYS as readonly string[]).includes(value);
+
+/** 手柄 → 它会移动哪几条边。角手柄移动两条，边手柄移动一条。 */
+const HANDLE_EDGES: Record<HandleKey, { left: boolean; right: boolean; top: boolean; bottom: boolean }> = {
+  nw: { left: true, right: false, top: true, bottom: false },
+  n: { left: false, right: false, top: true, bottom: false },
+  ne: { left: false, right: true, top: true, bottom: false },
+  e: { left: false, right: true, top: false, bottom: false },
+  se: { left: false, right: true, top: false, bottom: true },
+  s: { left: false, right: false, top: false, bottom: true },
+  sw: { left: true, right: false, top: false, bottom: true },
+  w: { left: true, right: false, top: false, bottom: false },
+};
+
+/** 角手柄（nw/ne/se/sw）：只有它们吃 Shift 等比。 */
+const isCornerHandle = (key: HandleKey): boolean => key.length === 2;
+
+/** 盒子宽高下限：与 ops.setNodeBox 的 normalizeBox 同一个值（这里先夹一次，避免手柄越界后与指针分离）。 */
+const MIN_BOX = 1;
+
+/** 保留 2 位小数：不让浮点尾巴进模型（属性面板只显示整数）。 */
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/**
+ * 手柄缩放的核心算法（纯函数：无 DOM、无 store、不改入参）。
+ *
+ * @param start  按下时的盒子
+ * @param handle 手柄键
+ * @param dx,dy  指针在**文档坐标**下的位移（已 / zoom）
+ * @param shift  等比（只对角手柄生效，用变化比例大的那个轴推另一个轴）
+ * @param alt    以中心为基准（任意手柄：宽/高的变化量对半分到两侧）
+ *
+ * 边界：拖过对边时把「正在移动的那条边」停在 1px 处 —— 不这样夹，手柄会跑到指针另一边，
+ * 视觉上就是「手柄从光标底下逃走了」。
+ */
+const resizeBox = (
+  start: Box,
+  handle: HandleKey,
+  dx: number,
+  dy: number,
+  shift: boolean,
+  alt: boolean,
+): Box => {
+  const edges = HANDLE_EDGES[handle];
+  const ratio = start.h > 0 ? start.w / start.h : 1;
+  const cx = start.x + start.w / 2;
+  const cy = start.y + start.h / 2;
+
+  let left = start.x;
+  let right = start.x + start.w;
+  let top = start.y;
+  let bottom = start.y + start.h;
+  if (edges.left) left = start.x + dx;
+  if (edges.right) right = start.x + start.w + dx;
+  if (edges.top) top = start.y + dy;
+  if (edges.bottom) bottom = start.y + start.h + dy;
+
+  // Shift：等比。以比例变化更大的那个轴为准，另一轴由它推出来，最后按锚定的边回写。
+  if (shift && isCornerHandle(handle)) {
+    const changedW = Math.abs(right - left - start.w) / (start.w > 0 ? start.w : 1);
+    const changedH = Math.abs(bottom - top - start.h) / (start.h > 0 ? start.h : 1);
+    let w = right - left;
+    let h = bottom - top;
+    if (changedW >= changedH) h = w / ratio;
+    else w = h * ratio;
+    if (edges.left) left = right - w;
+    if (edges.right) right = left + w;
+    if (edges.top) top = bottom - h;
+    if (edges.bottom) bottom = top + h;
+  }
+
+  // Alt：中心不动。宽（高）的变化量左右（上下）各一半。
+  if (alt) {
+    const halfW = (right - left) / 2;
+    const halfH = (bottom - top) / 2;
+    if (edges.left || edges.right) {
+      left = cx - halfW;
+      right = cx + halfW;
+    }
+    if (edges.top || edges.bottom) {
+      top = cy - halfH;
+      bottom = cy + halfH;
+    }
+  }
+
+  let w = right - left;
+  let h = bottom - top;
+
+  if (w < MIN_BOX) {
+    w = MIN_BOX;
+    if (alt) {
+      left = cx - MIN_BOX / 2;
+      right = cx + MIN_BOX / 2;
+    } else if (edges.left) {
+      left = right - MIN_BOX;
+    } else if (edges.right) {
+      right = left + MIN_BOX;
+    } else {
+      left = cx - MIN_BOX / 2;
+      right = cx + MIN_BOX / 2;
+    }
+  }
+
+  if (h < MIN_BOX) {
+    h = MIN_BOX;
+    if (alt) {
+      top = cy - MIN_BOX / 2;
+      bottom = cy + MIN_BOX / 2;
+    } else if (edges.top) {
+      top = bottom - MIN_BOX;
+    } else if (edges.bottom) {
+      bottom = top + MIN_BOX;
+    } else {
+      top = cy - MIN_BOX / 2;
+      bottom = cy + MIN_BOX / 2;
+    }
+  }
+
+  return {
+    x: round2(left),
+    y: round2(top),
+    w: round2(right - left),
+    h: round2(bottom - top),
+  };
+};
+
 interface MoveDrag {
   mode: 'move';
   pointerId: number;
@@ -124,12 +259,35 @@ interface MarqueeDrag {
   additive: boolean;
 }
 
-type DragState = MoveDrag | MarqueeDrag;
+/**
+ * 手柄缩放（P1）。
+ *
+ * 与 MoveDrag 的关键差别：它改的是 box，不是位移，所以预览值直接存在 drag 对象上
+ * （`box` 字段），pointermove 里原地更新 + bump()，pointerup 才 setBox 一次。
+ */
+interface ResizeDrag {
+  mode: 'resize';
+  pointerId: number;
+  /** 按下时的指针文档坐标（缩放算法的原点）。 */
+  startX: number;
+  startY: number;
+  handle: HandleKey;
+  id: ID;
+  /** 按下时的盒子，整个拖拽期间不变（算法永远从它算起，避免误差累积）。 */
+  startBox: Box;
+  /** 当前预览盒，拖拽中不断更新。 */
+  box: Box;
+  /** 是否已经 setPointerCapture（同样是懒捕获，见坑 1）。 */
+  captured: boolean;
+}
+
+type DragState = MoveDrag | MarqueeDrag | ResizeDrag;
 
 export default function Canvas() {
   const doc = useDocStore((state) => state.doc);
   const slide = useDocStore(selectCurrentSlide);
   const moveMany = useDocStore((state) => state.moveMany);
+  const setBox = useDocStore((state) => state.setBox);
   const deleteNodes = useDocStore((state) => state.deleteNodes);
   const reorder = useDocStore((state) => state.reorder);
   const groupSelection = useDocStore((state) => state.groupSelection);
@@ -202,6 +360,37 @@ export default function Canvas() {
     if (!pageEl) return;
 
     const point = toModel(event.clientX, event.clientY);
+
+    // 命中优先级 1/3：手柄。手柄长在节点内部，所以必须在「节点」判定之前先截住，
+    // 否则一次缩放会被当成一次拖动。这里同样不 setPointerCapture（坑 1）。
+    const handleEl = target === null ? null : target.closest('[data-handle]');
+    if (handleEl !== null) {
+      const key = handleEl.getAttribute('data-handle');
+      const hostEl = handleEl.closest('[data-node-id]');
+      const hostId = hostEl === null ? null : hostEl.getAttribute('data-node-id');
+      const host = hostId === null ? undefined : findNode(hostId);
+      // 锁定的节点不可缩放（锁定在项目里只表示「不可动」，这里保持一致）。
+      if (host !== undefined && isHandleKey(key) && host.locked !== true) {
+        // 缩放期间不进编辑态：文本编辑层的尺寸不会跟着 override 走。
+        if (editingId !== null) stopEdit();
+        // 手柄按下不该参与双击判定，清掉上一次记录。
+        lastDownRef.current = null;
+        dragRef.current = {
+          mode: 'resize',
+          pointerId: event.pointerId,
+          startX: point.x,
+          startY: point.y,
+          handle: key,
+          id: host.id,
+          startBox: host.box,
+          box: host.box,
+          captured: false,
+        };
+        bump();
+      }
+      return;
+    }
+
     const rawId = nodeIdFromEvent(event.target);
     // 点到组合内部 → 命中提升到组合本身（A4）。
     const hitId = promoteToTop(rawId, nodes);
@@ -277,7 +466,26 @@ export default function Canvas() {
     if (!drag || drag.pointerId !== event.pointerId) return;
     const point = toModel(event.clientX, event.clientY);
 
-    if (drag.mode === 'move') {
+    if (drag.mode === 'resize') {
+      // 懒捕获（坑 1 / 坑 2）：超过 3 个屏幕像素才抢指针，之前一律不抢 ——
+      // 抢早了浏览器会把 click / dblclick 重定向，双击进编辑照样会废。
+      if (!drag.captured) {
+        const moved = Math.hypot(point.x - drag.startX, point.y - drag.startY) * z;
+        if (moved < 3) return;
+        drag.captured = true;
+        const pageEl = pageRef.current;
+        if (pageEl) pageEl.setPointerCapture(drag.pointerId);
+      }
+      // 算法永远从 startBox 算起（不是从上一帧算），所以来回拖不会累积误差。
+      drag.box = resizeBox(
+        drag.startBox,
+        drag.handle,
+        point.x - drag.startX,
+        point.y - drag.startY,
+        event.shiftKey,
+        event.altKey,
+      );
+    } else if (drag.mode === 'move') {
       // 懒捕获：超过 3 个屏幕像素才算拖动，此前不抢指针，
       // 这样单击 / 双击仍然是正常语义（双击要能落到节点上）。
       if (!drag.captured) {
@@ -309,7 +517,14 @@ export default function Canvas() {
     const pageEl = pageRef.current;
     dragRef.current = null;
 
-    if (drag.mode === 'move') {
+    if (drag.mode === 'resize') {
+      const next = drag.box;
+      const start = drag.startBox;
+      const changed =
+        next.x !== start.x || next.y !== start.y || next.w !== start.w || next.h !== start.h;
+      // 一次拖拽 = 撤销栈一步：这里只调一次 setBox（P1-5）。
+      if (commit && changed) setBox(drag.id, next);
+    } else if (drag.mode === 'move') {
       const moves = offsetsRef.current;
       offsetsRef.current = [];
       if (commit && moves.length > 0) {
@@ -462,6 +677,10 @@ export default function Canvas() {
   }, [deleteNodes, editingId, groupSelection, moveMany, nodes, select, selectMany, selectedIds, ungroup]);
 
   const offsets = offsetsRef.current;
+  // 缩放的临时盒子：和 offsets 一样只活在 ref 里（靠 bump() 触发重渲染），pointerup 之前不落 store。
+  const activeDrag = dragRef.current;
+  const resizingId = activeDrag !== null && activeDrag.mode === 'resize' ? activeDrag.id : null;
+  const resizePreview = activeDrag !== null && activeDrag.mode === 'resize' ? activeDrag.box : null;
   const editingNode = editingId === null ? undefined : nodes.find((node) => node.id === editingId);
   const marquee = marqueeRef.current;
   const marqueeBox = marquee ? rectOf(marquee.x0, marquee.y0, marquee.x1, marquee.y1) : null;
@@ -530,6 +749,7 @@ export default function Canvas() {
               selected={selectedIds.includes(node.id)}
               editing={editingId === node.id}
               offset={offsets.find((item) => item.id === node.id) ?? null}
+              override={node.id === resizingId ? resizePreview : null}
             />
           ))}
 

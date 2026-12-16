@@ -222,8 +222,10 @@ body {
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; }
 .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .field-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
-.field-row .field-label { flex: 0 0 30px; }
-.field-label { color: var(--ink-2); font-size: 10.5px; line-height: 1; }
+/* 30px 放不下「边框色」三个汉字（10.5px × 3 ≈ 31.5px），会折成两行；
+   加宽到 36px 并禁止折行（P4 选的是「不折行 + 加宽」这一种修法，没有改文案）。 */
+.field-row .field-label { flex: 0 0 36px; }
+.field-label { color: var(--ink-2); font-size: 10.5px; line-height: 1; white-space: nowrap; }
 
 .num-input {
   width: 100%;
@@ -494,4 +496,58 @@ body {
   border: 0;
   background: #14130f;
 }
+
+/* ── S7 新增：缩放手柄 / 缩略图排序 / 标题原地编辑 ─────────────────────────────
+   手柄的尺寸与定位由 NodeView 内联给出（按 1/zoom 反算），这里只负责指针与悬停反馈。
+   -------------------------------------------------------------------------- */
+
+.ape-handle { pointer-events: auto; }
+.ape-handle-dot { background: #fff; pointer-events: none; }
+.ape-handle:hover .ape-handle-dot { background: var(--accent); }
+
+/* 缩略图重排：被拖的那页半透明；落点用一条 2px 强调色横线 + 左端圆点标出来 */
+.thumb-frame--drag { opacity: 0.45; }
+
+.thumb-drop-line {
+  position: fixed;
+  z-index: 60;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.thumb-drop-line::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* 顶栏标题：只读态给一点「这里能点」的暗示 */
+.tb-title { cursor: text; }
+.tb-title:hover { color: var(--bar-ink); }
+
+/* 顶栏标题：原地编辑，外观与只读标题一致，只多一圈边框 */
+.tb-title-input {
+  margin-left: auto;
+  min-width: 120px;
+  max-width: 42%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--bar-3);
+  border-radius: var(--r);
+  background: var(--bar-2);
+  color: var(--bar-ink);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+  user-select: text;
+}
+
+.tb-title-input:focus { border-color: var(--accent); }
 

@@ -360,6 +360,31 @@ export const removeSlide = (doc: Doc, id: ID): Doc => {
   return touchDoc({ ...doc, slides });
 };
 
+/**
+ * 页面重排：把 `slideId` 移到 `toIndex`（移动**完成后**的下标，0 基）。
+ *
+ * 语义说清楚，否则很容易实现成「差一位」：
+ * - `toIndex` 是最终下标，不是「插到谁前面」的原始下标；
+ * - 越界夹到 [0, slides.length - 1]；
+ * - 下标与当前位置相同、id 不存在、下标不是有限数字时**原样返回**（引用不变，
+ *   上层用 `!==` 判断「没有变化」，于是不会白进一次撤销栈）。
+ */
+export const moveSlide = (doc: Doc, slideId: ID, toIndex: number): Doc => {
+  const from = doc.slides.findIndex((s) => s.id === slideId);
+  if (from < 0) return doc;
+  if (!isFiniteNum(toIndex)) return doc;
+
+  const last = doc.slides.length - 1;
+  const raw = Math.trunc(toIndex);
+  const to = raw < 0 ? 0 : raw > last ? last : raw;
+  if (to === from) return doc;
+
+  const slides = doc.slides.slice();
+  const [moved] = slides.splice(from, 1);
+  slides.splice(to, 0, moved);
+  return touchDoc({ ...doc, slides });
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 层级
 // ─────────────────────────────────────────────────────────────────────────────
