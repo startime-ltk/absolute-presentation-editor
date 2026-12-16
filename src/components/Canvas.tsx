@@ -7,6 +7,9 @@
  * - 右键菜单在 `canvas/CanvasContextMenu.tsx`
  * - `resizeBox` 纯函数在 `model/resize.ts`
  *
+ * 吸附参考线（S9-P1）就在这里画：数据来自 useCanvasPointer 的 guides（文档坐标），
+ * 线宽 / 虚线节奏按 1/zoom 反算，松手立刻消失。
+ *
  * 三条硬规则（与项目方案一致）：
  * 1. 拖拽期间绝不写 store。临时位移放在 useRef，pointerup 才一次性 moveMany()。
  * 2. 所有指针坐标都经 toModel(clientX, clientY) 换算回文档坐标，缩放不影响命中判定。
@@ -198,6 +201,38 @@ export default function Canvas() {
               }}
             />
           ) : null}
+
+          {pointer.guides.map((guide, index) => {
+            // 参考线粗细与虚线节奏都按 1/zoom 反算：它们处在 scale(z) 的层里，
+            // 不反算的话放大到 200% 就成了一条 2px 粗带、缩到 50% 又细到看不见（任务书 2.4）。
+            const thickness = 1 / z;
+            const dash = 5 / z;
+            const gap = 4 / z;
+            const vertical = guide.axis === 'x';
+            const accent = theme.colors.accent;
+            return (
+              <div
+                key={`${guide.axis}-${guide.kind}-${index}`}
+                data-snap-guide={guide.axis}
+                data-snap-kind={guide.kind}
+                style={{
+                  position: 'absolute',
+                  // 线中心压在吸附坐标上（而不是左边缘对齐），视觉上才是「对齐到这条线」。
+                  left: vertical ? guide.at - thickness / 2 : guide.from,
+                  top: vertical ? guide.from : guide.at - thickness / 2,
+                  width: vertical ? thickness : guide.to - guide.from,
+                  height: vertical ? guide.to - guide.from : thickness,
+                  // 不用 border 画线：CSS 的 border-width 会被取整到整像素（PROGRESS 坑 24），
+                  // 200% 下 1/zoom = 0.5px 用 border 会直接画不出来。
+                  backgroundImage: vertical
+                    ? `repeating-linear-gradient(to bottom, ${accent} 0 ${dash}px, transparent ${dash}px ${dash + gap}px)`
+                    : `repeating-linear-gradient(to right, ${accent} 0 ${dash}px, transparent ${dash}px ${dash + gap}px)`,
+                  pointerEvents: 'none',
+                  zIndex: overlayZ + 2,
+                }}
+              />
+            );
+          })}
 
           {editingNode && editingNode.type === 'text' ? (
             <div

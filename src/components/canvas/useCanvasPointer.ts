@@ -8,6 +8,10 @@
  * 3. 命中优先级：手柄 > 节点 > 画布。手柄分支必须在节点分支之前 return，
  *    但它和节点拖拽共用同一套「懒捕获」规则（pointerdown 里绝不 setPointerCapture，坑 1）。
  *
+ * 吸附（S9-P1）也走这里，但**只做接线**：几何计算全在 `model/snap.ts` 的纯函数里
+ * （阈值 4 / zoom 由本文件算好传进去，Alt 关吸附靠「传 0 阈值」实现）。
+ * 反馈用的参考线存在 `guidesRef` 里，松手 / 取消立刻清空。
+ *
  * 本文件同时承载命中判定用到的几个纯函数（containsBox / rectOf / nodeIdFromEvent /
  * promoteToTop / movableIds 等）：它们是指针分支的私有工具，放在这里而不是再开一个文件，
  * 以免把拆分方案（任务书 2.2）扩成自创结构。CanvasContextMenu 需要的
@@ -22,12 +26,20 @@ import { selectCurrentSlide, useDocStore } from '../../store/docStore';
 import { useUiStore } from '../../store/uiStore';
 import { isHandleKey, resizeBox } from '../../model/resize';
 import type { HandleKey } from '../../model/resize';
+import { computeSnap } from '../../model/snap';
+import type { Guide } from '../../model/snap';
 import { cellIndexAt, setCellFocus } from '../TableCellEditor';
 import { tableOwnerIndex } from '../../model/ops';
 import { getCellSelection, setCellSelection } from '../inspector/CellRangeBar';
 
 /** 当前页没有任何节点时用的稳定空数组（避免每次渲染新引用）。 */
 const EMPTY_NODES: Node[] = [];
+
+/**
+ * 吸附阈值，**屏幕像素**。调用方传给 computeSnap 时必须换算成文档单位（4 / zoom）。
+ * 4 是刻意保守的值：再大就会「粘手」（想微调 2px 却被拽走），任务书第 9 节明确不许放大。
+ */
+const SNAP_SCREEN_PX = 4;
 
 /** 矩形包含判定：inner 完全落在 outer 内（框选用，贴边算命中）。 */
 export const containsBox = (outer: Box, inner: Box): boolean =>
@@ -43,6 +55,25 @@ export const rectOf = (x0: number, y0: number, x1: number, y1: number): Box => (
   w: Math.abs(x1 - x0),
   h: Math.abs(y1 - y0),
 });
+
+/**
+ * 若个盒子的最小外接矩形（多选拖动时以**选区包围盒**参与吸附，任务书 2.5）。
+ * 与 ops.bboxOf 同一个语义，但这里输入是 Box 而不是 Node：拖拽期间要用的是盒、不是节点。
+ */
+const bboxOfBoxes = (boxes: Box[]): Box => {
+  if (boxes.length === 0) return { x: 0, y: 0, w: 1, h: 1 };
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const box of boxes) {
+    x0 = Math.min(x0, box.x);
+    y0 = Math.min(y0, box.y);
+    x1 = Math.max(x1, box.x + box.w);
+    y1 = Math.max(y1, box.y + box.h);
+  }
+  return { x: x0, y: y0, w: Math.max(x1 - x0, 1), h: Math.max(y1 - y0, 1) };
+};
 
 /** 从事件目标往上找最近的节点根元素。 */
 export const nodeIdFromEvent = (target: EventTarget | null): ID | null => {
@@ -116,6 +147,13 @@ interface MoveDrag {
   pressedId: ID;
   /** 是否已经 setPointerCapture。懒捕获：只有真的拖起来才捕获。 */
   captured: boolean;
+  /**
+   * 按下时选区包围盒。整次拖拽的吸附都以它为基准（不是每帧从节点现算）：
+   * 拖拽期间不写 store，节点盒本来就不会变，存一份也让「多选按整体吸」这件事更直白。
+   */
+  startBox: Box;
+  /** 参考盒（除正在拖的节点以外的所有节点）。按下时算一次，拖拽期间复用。 */
+  others: Box[];
 }
 
 interface MarqueeDrag {
@@ -159,6 +197,8 @@ export interface CanvasPointerState {
   offsets: { id: ID; dx: number; dy: number }[];
   /** 框选矩形（文档坐标），不在框选时为 null。 */
   marqueeBox: Box | null;
+  /** 当前吸附参考线（文档坐标）。空数组 = 没有吸附，Canvas 不画任何线。 */
+  guides: Guide[];
   /** 正在被缩放的节点 id（渲染预览盒用）。 */
   resizingId: ID | null;
   /** 缩放预览盒（只给正在被缩放的那一个节点）。 */
@@ -173,6 +213,8 @@ export interface CanvasPointerState {
 
 export const useCanvasPointer = (): CanvasPointerState => {
   const slide = useDocStore(selectCurrentSlide);
+  /** 画布尺寸：吸附到页面中线 / 页边要用（只在这里订阅一次，页面尺寸极少变）。 */
+  const page = useDocStore((state) => state.doc.page);
   const moveMany = useDocStore((state) => state.moveMany);
   const setBox = useDocStore((state) => state.setBox);
 
@@ -192,6 +234,8 @@ export const useCanvasPointer = (): CanvasPointerState => {
   const marqueeRef = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   /** 自己判定双击用：上一次 pointerdown 命中的节点与时刻。 */
   const lastDownRef = useRef<{ id: ID; t: number } | null>(null);
+  /** 吸附参考线（渲染态，不进 store、不进撤销栈）。 */
+  const guidesRef = useRef<Guide[]>([]);
   /** 只为让 ref 里的临时位移能触发重渲染，位移本身不进 state。 */
   const [, bump] = useReducer((n: number) => n + 1, 0);
 
@@ -229,6 +273,8 @@ export const useCanvasPointer = (): CanvasPointerState => {
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // 新的一次按下：上一次拖拽留下的参考线一律作废（正常路径在 finishDrag 里已清）。
+    guidesRef.current = [];
     const target = event.target as HTMLElement | null;
     // 点在文本编辑器 / 单元格编辑器里：交给 contentEditable，不改选区、不抢指针。
     if (target && target.closest('[data-text-editor="true"]')) return;
@@ -293,6 +339,12 @@ export const useCanvasPointer = (): CanvasPointerState => {
       if (prev !== null && prev.id === hitKey && now - prev.t <= 350) {
         lastDownRef.current = null;
         if (hitNode.type === 'text' && cellIndex < 0) {
+          // S9：取消这一次 pointerdown 的默认动作。不取消的话，紧随其后的 mousedown 默认动作
+          // 会把焦点从「刚挂载的编辑器」抢回 body，触发 TextEditor 的 onBlur → stopEdit，
+          // 编辑器闪一下就消失（PROGRESS 坑 5 的文本版；TableCellEditor 用「焦点抢两次 + armedRef」
+          // 解决的是同一件事，但 TextEditor.tsx 不在 S9 的文件边界内）。
+          // 只取消「真的进入编辑」的那一次按下：画布上其余的按下、编辑器内部的按下都不受影响。
+          event.preventDefault();
           startEdit(hitId);
           return;
         }
@@ -327,6 +379,14 @@ export const useCanvasPointer = (): CanvasPointerState => {
       const base = already ? selectedIds : [hitId];
       const ids = movableIds(base, nodes);
       if (ids.length === 0) return;
+      // 吸附上下文：选区包围盒 + 参考盒。一次拖拽只算一次（拖拽期间 store 不写，盒不会变）。
+      const moving = new Set<ID>(ids);
+      const movingBoxes: Box[] = [];
+      const others: Box[] = [];
+      for (const node of nodes) {
+        if (moving.has(node.id)) movingBoxes.push(node.box);
+        else others.push(node.box);
+      }
       dragRef.current = {
         mode: 'move',
         pointerId: event.pointerId,
@@ -335,6 +395,8 @@ export const useCanvasPointer = (): CanvasPointerState => {
         ids,
         pressedId: hitId,
         captured: false,
+        startBox: bboxOfBoxes(movingBoxes),
+        others,
       };
       // 注意：这里故意不 setPointerCapture。
       // 一旦在 pointerdown 就捕获，浏览器会把后续 click / dblclick 重定向到本元素，
@@ -395,11 +457,35 @@ export const useCanvasPointer = (): CanvasPointerState => {
       }
       let dx = point.x - drag.startX;
       let dy = point.y - drag.startY;
+      /** Shift 锁住的那条轴：它的位移必须保持 0，吸附也不许把它推开。 */
+      let lockedAxis: 'x' | 'y' | null = null;
       if (event.shiftKey) {
         // Shift 锁单轴：主轴保留，副轴归零。
-        if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
-        else dx = 0;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          dy = 0;
+          lockedAxis = 'y';
+        } else {
+          dx = 0;
+          lockedAxis = 'x';
+        }
       }
+
+      // 吸附（任务书 2.5）：候选盒 = 选区包围盒 + 本次原始位移；阈值 4 屏幕像素换算成文档单位。
+      // Alt = 临时关掉吸附 —— 传 0 阈值，computeSnap 原样返回零位移与空参考线。
+      const threshold = event.altKey ? 0 : SNAP_SCREEN_PX / z;
+      const candidate: Box = {
+        x: drag.startBox.x + dx,
+        y: drag.startBox.y + dy,
+        w: drag.startBox.w,
+        h: drag.startBox.h,
+      };
+      const snap = computeSnap(candidate, drag.others, page, threshold);
+      if (lockedAxis !== 'x') dx += snap.dx;
+      if (lockedAxis !== 'y') dy += snap.dy;
+      guidesRef.current =
+        lockedAxis === null ? snap.guides : snap.guides.filter((guide) => guide.axis !== lockedAxis);
+
+      // 吸附位移叠加在原有临时位移上，pointerup 时一起提交（一次拖动仍只占一步撤销）。
       const next: { id: ID; dx: number; dy: number }[] = [];
       for (const id of drag.ids) next.push({ id, dx, dy });
       offsetsRef.current = next;
@@ -414,6 +500,8 @@ export const useCanvasPointer = (): CanvasPointerState => {
     if (!drag || drag.pointerId !== event.pointerId) return;
     const pageEl = pageRef.current;
     dragRef.current = null;
+    // 参考线是拖拽反馈：松手或取消必须立刻消失（任务书 2.4）。
+    guidesRef.current = [];
 
     if (drag.mode === 'resize') {
       const next = drag.box;
@@ -462,6 +550,7 @@ export const useCanvasPointer = (): CanvasPointerState => {
     layerRef,
     offsets: offsetsRef.current,
     marqueeBox: marquee ? rectOf(marquee.x0, marquee.y0, marquee.x1, marquee.y1) : null,
+    guides: guidesRef.current,
     resizingId: activeDrag !== null && activeDrag.mode === 'resize' ? activeDrag.id : null,
     resizePreview: activeDrag !== null && activeDrag.mode === 'resize' ? activeDrag.box : null,
     toModel,

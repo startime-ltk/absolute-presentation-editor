@@ -5,6 +5,7 @@ import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
 import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H } from '../model/factory';
 import { centeredBox, fileToDataUrl } from '../utils/image';
 import { exportFileName, fontsUsedBy, loadFontFaceCss, renderDocHTML } from '../export/renderHTML';
+import TopBarTemplates from './TopBarTemplates';
 
 const TEXT_W = 420;
 const TEXT_H = 120;
@@ -307,6 +308,11 @@ export default function TopBar({ onPresent }: TopBarProps) {
           插入表格
         </button>
       </div>
+
+      <span className="tb-sep" />
+
+      {/* S9-P2：模板入口。面板自己管开合与外部点击关闭，TopBar 不需要知道模板内容。 */}
+      <TopBarTemplates />
 
       <span className="tb-sep" />
 

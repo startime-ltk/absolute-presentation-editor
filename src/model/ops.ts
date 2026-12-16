@@ -928,3 +928,40 @@ export const splitCell = (slide: Slide, id: ID, index: number): Slide => {
   cells[index] = stripCellSpan(cell);
   return writeTable(slide, id, { ...n, cells }, 'splitCell');
 };;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 整页节点替换（S9-P2：套用模板）
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 用一个全新的节点列表替换当前页的内容（套用模板走这条）。
+ *
+ * 只替换 `nodes`：`slide.id` 与 `slide.bg` 原样保留 —— 套用模板是「换这一页的内容」，
+ * 不是新建页（任务书 3.2）。
+ *
+ * 三道守卫（宁可当场抛错，也不要把坏数据写进文档）：
+ * - 每个节点都过 assertNode（box / 表格不变量 / span 合法性）；
+ * - id 不得重复；
+ * - parentId 必须指向本次列表里存在的节点（模板产出的都是顶层节点，不带 parentId）。
+ *
+ * 内容没变（长度相同且逐个引用相同）时原样返回入参：上层据此判断「没有变化」，不白进撤销栈。
+ */
+export const setSlideNodes = (slide: Slide, nodes: Node[]): Slide => {
+  if (!Array.isArray(nodes)) fail('setSlideNodes: nodes 必须是数组');
+
+  const seen = new Set<ID>();
+  for (const node of nodes) {
+    assertNode(node, 'setSlideNodes');
+    if (seen.has(node.id)) fail(`setSlideNodes: 节点 id 重复: ${node.id}`);
+    seen.add(node.id);
+  }
+  for (const node of nodes) {
+    const parent = node.parentId;
+    if (typeof parent === 'string' && parent.length > 0 && !seen.has(parent)) {
+      fail(`setSlideNodes: 节点 ${node.id} 的 parentId 指向不存在的节点 ${parent}`);
+    }
+  }
+
+  if (nodes.length === slide.nodes.length && nodes.every((node, i) => node === slide.nodes[i])) return slide;
+  return { ...slide, nodes: nodes.slice() };
+};

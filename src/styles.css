@@ -555,3 +555,37 @@ body {
 
 .tb-title-input:focus { border-color: var(--accent); }
 
+/* ── S9 新增：模板面板（顶栏按钮下方，点外面 / Esc 关闭） ───────────────────── */
+.tb-menu-wrap { position: relative; }
+
+.tb-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 9500;
+  min-width: 234px;
+  padding: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  user-select: none;
+}
+
+.tb-menu-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tb-menu-item:hover { background: var(--paper-2); }
+.tb-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tb-menu-name { display: block; font-size: 12px; }
+.tb-menu-hint { display: block; margin-top: 1px; color: var(--ink-2); font-size: 10.5px; }

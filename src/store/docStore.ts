@@ -34,6 +34,7 @@ import {
   removeSlide as removeSlideOp,
   reorderNode,
   setNodeBox,
+  setSlideNodes,
   splitCell as splitCellOp,
   tableAddCol as tableAddColOp,
   tableAddRow as tableAddRowOp,
@@ -53,6 +54,7 @@ import {
   createTableNode,
   createTextNode,
 } from '../model/factory';
+import { findTemplate } from '../model/templates';
 import { loadDoc, saveDoc } from '../model/serialize';
 
 /** 落盘防抖窗口（毫秒）。 */
@@ -227,6 +229,11 @@ export interface DocStore extends SlideHost {
   moveSlide: (id: ID, toIndex: number) => void;
   /** 改文档标题（空标题视为取消，不写入）。进撤销栈。 */
   setTitle: (title: string) => void;
+  /**
+   * 套用内置模板：**替换当前页**的节点（不是新建页），一步撤销。
+   * 返回 false = 模板 id 不存在（调用方据此报错，不静默改成空页）。
+   */
+  applyTemplate: (id: string) => boolean;
   /** 重置为空白文档并立即落盘。 */
   resetDoc: () => void;
 
@@ -454,6 +461,14 @@ export const useDocStore = create<DocStore>()((set, get) => {
         },
         state.currentSlideId,
       );
+    },
+
+    applyTemplate: (id) => {
+      const tpl = findTemplate(id);
+      if (!tpl) return false;
+      // build() 返回的 Slide 只取 nodes：页 id / 背景沿用当前页（任务书 3.2）。
+      const built = tpl.build(get().doc.page);
+      return applySlide((slide) => setSlideNodes(slide, built.nodes)) !== null;
     },
 
     resetDoc: () => {

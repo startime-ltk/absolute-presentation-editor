@@ -1,7 +1,7 @@
 # PROGRESS · APE
 
 > 最后更新：2026-12-16
-> 当前版本：**v1.3（S1—S8：字体嵌入 + 表格合并单元格 + 拆文件）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片/线条/形状 + 组合 + 表格编辑 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + **单元格选区与合并拆分** + **Canvas / Inspector 拆分** + **插入不重叠**）
+> 当前版本：**v1.4（S1—S9：字体嵌入 + 表格合并单元格 + 拆文件 + 对齐吸附 + 模板）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片/线条/形状 + 组合 + 表格编辑 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + **单元格选区与合并拆分** + **Canvas / Inspector 拆分** + **插入不重叠** + **拖动吸附 / 参考线** + **三个内置模板**）
 > 状态：可运行、可编辑、可持久化、可撤销重做，**并且可交付** —— 一键导出一个双击就能放映的单文件 HTML，
 > 编辑器内可放映预览（放映层加载的就是导出那一份 HTML，两份天然同源）。
 > v1.1 起字体是**导出时**才读进内存的，所以「同源」的前提是**本会话导出过一次**（详见「已知限制」）。
@@ -458,3 +458,69 @@ hb_subset_or_fail (harfbuzz) returned zero, indicating failure. Maybe the input 
 拿到的还是**老页面**的结果（表现为莫名其妙地返回 null 或老页面的数字）。
 解法：`GET /json/list` 找到 `url` 以 `file:` 开头的那条 target，用它的 `webSocketDebuggerUrl` **另开一条连接**再 evaluate。
 另外产物是放映态（整块 deck 被 `transform: scale()` 缩到视口里），量出来的几何要除以 `DOMMatrixReadOnly` 的 `a` 才能和编辑器比。
+
+---
+
+## 十二、S9 已完成（2026-12-16）：对齐吸附 + 模板
+
+> 目标：不加新能力，只补「摆版式的手感」——以前摆一页三个元素要输六次坐标。
+
+| # | 能力 | 实现位置 | 验证 |
+|---|---|---|---|
+| 61 | **拖动吸附**：边 / 中线 / 画布中线，x 与 y 各自独立取最近，阈值 **4 屏幕像素**（调用方传 `4 / zoom`） | `src/model/snap.ts`（纯函数：不 import react、不碰 DOM、不读 store）+ `canvas/useCanvasPointer.ts`（只做接线） | 模型层 25 条断言；CDP 真实鼠标 A1—A4 / A8—A10 |
+| 62 | **吸附参考线**：强调色 1px 虚线，粗细与虚线节奏按 `1/zoom` 反算，松手 / 取消立刻消失 | `Canvas.tsx` 的参考线层 + `useCanvasPointer` 暴露的 `guides` | 100% / 50% / 200% 三档实测屏幕厚度都 ≈1px（`shot-snap.png` / `shot-snap-200.png`） |
+| 63 | 多选以**选区包围盒**吸附；`Alt` 临时关吸附；`Shift` 锁住的那条轴不吸；拖手柄缩放**不吸** | 同上 | A5 / A10 / A11 |
+| 64 | **三个内置模板**（封面 / 要点页 / 两栏）：套用到**当前页**、走 `applyDoc()`、一步撤销 | `src/model/templates.ts` + `ops.setSlideNodes` + `docStore.applyTemplate` + `components/TopBarTemplates.tsx` | B1—B6 |
+| 65 | 模板颜色**全部走主题引用**（`@text` / `@accent` / `@muted` / `@bg`），换主题跟着变 | `src/model/templates.ts` | B6：换主题后标题 `rgb(10,127,63)`、横线 `rgb(138,43,226)` |
+| 66 | **修**：双击文本进编辑（编辑器挂载后 1ms 内被 mousedown 默认动作夺走焦点自毁，坑 28） | `useCanvasPointer.ts` 的双击分支加 `event.preventDefault()` | R3：连续三次双击都进编辑，输入落盘「模板文案（双击后补写）」 |
+
+### S9 自检
+
+- `npx tsc --noEmit` exit 0、`npx vite build` exit 0（原始输出见 `HANDOFF-S9.md` 第 2 节）
+- 模型层 **57 条断言全过**（`node temp/s9/unit.mjs`）：吸附阈值 / 平局 / 画布中线 / 并集延伸 / >500 粗筛不退化 / 三个模板的形状与颜色引用 / `setSlideNodes` 三道守卫
+- CDP 真实鼠标键盘 **83 条断言全过 / 0 失败**（`node temp/s9/e2e.mjs`）：A1—A11 + B1—B6 + R2—R6
+- 目检截图：`temp/s9/shot-snap.png`（拖动中的参考线）、`shot-snap-200.png`（200% 下仍是 1 屏幕像素）、`shot-menu.png` / `shot-cover.png` / `shot-bullets.png` / `shot-two-col.png`
+
+### S9 已知限制（范围外，不是 bug）
+
+- **缩放 / 框选不做吸附**（任务书 2.5 明确本轮只做移动吸附）；**没有等距分布提示**（下一轮）
+- 吸附只认「最近的 6 条边 + 画布 6 条线」：不做网格吸附、不做间距均分、不做旋转后的包围盒吸附
+- 节点数 > 500 时只扫「x 与 y 都离得近（< 200 文档单位）」的候选（`snap.ts` 的 `SNAP_NEIGHBOR_DISTANCE`），远处对象不会被吸到 —— 这是刻意的性能分档，不是静默退化
+- 模板只有三个、**不支持「把当前页存为模板」**、不做模板预览缩略图（任务书 3.3）
+- 模板位置按页宽页高的**比例**算，字号是固定像素：极端窄页（如 1280×300）底部可能贴边
+- 产品里**没有主题编辑器**（页面面板的主题色板是只读的），换主题目前只能靠文档里的 `theme` 字段 —— B6 就是按这条路径验的
+
+### 新踩的坑
+
+**坑 27：F: 盘上 `edit` / `write` 覆盖已有文件依旧 `ReplaceFileW EIO`（坑 16 原样重演，且对源码文件也成立）**
+
+S9 里改 `useCanvasPointer.ts`、`ops.ts`、`docStore.ts`、`styles.css`、`Canvas.tsx`、`TopBar.tsx` 全部撞上：
+`cannot write "...": ReplaceFileW EIO (Win32 32)`，新建文件却完全正常。
+**可行写法**：用 `node` 脚本 `fs.writeFileSync(path, text)`（原地截断，不走临时文件 + rename），
+或 PowerShell 的 `[IO.File]::WriteAllText`。**不要用 PowerShell 的 `Set-Content` 写中文源码**（坑 6）。
+落地方式见 `temp/s9/patch-*.mjs`：一个锚点做一处替换，锚点没命中就 `exit 1`，改完立刻 `tsc`。
+
+**坑 28：双击文本进编辑其实一直是坏的 —— 「编辑器挂载 → 被 mousedown 默认动作夺走焦点 → 自毁」只隔 1ms**
+
+**现象**：双击文本框，`[data-text-editor="true"]` 出现一帧就消失，看起来像没进编辑。
+**证据**（MutationObserver + focus 事件日志）：`editor-mounted` 与 `focusout` 落在同一毫秒，`editor-removed` 在下一毫秒。
+**根因**：和坑 5 一模一样 —— 进入编辑是在 `pointerdown` 里触发的，React 当场挂载编辑器并 `focus()`；
+紧随其后的 **mousedown 默认动作**把焦点收回 `body`，`TextEditor` 的 `onBlur → stopEdit` 立刻把自己关掉。
+**为什么 S8 的回归没抓到**：这条是**竞态**。`s8/regress.mjs` 那次跑赢了（同一份 HEAD 代码，S9 复测三次全输），
+所以「R4-1 连续三次双击都能进编辑」当时是**假绿**。
+**解法**（S9）：在 `useCanvasPointer` 判定「真的进入文本编辑」的那一次 `pointerdown` 里 `event.preventDefault()` ——
+取消默认动作，mousedown 不再发生，焦点留在编辑器上。**只取消这一次按下**：画布其余按下、
+编辑器内部的按下、表格单元格双击都不受影响（那条路径由 `TableCellEditor` 的「焦点抢两次 + armedRef」负责，已好）。
+**判据**：`document.activeElement` 是 `[data-text-editor="true"]` 里的 DIV，且连续三次双击都能进编辑。
+
+**坑 29：给按 `1/zoom` 反算的细线用 `border` 画，200% 下会直接消失**
+
+`border-width: 0.5px` 会被取整到整像素（坑 24 同一个根因），200% 缩放下的参考线就画不出来；
+改用 `backgroundImage: repeating-linear-gradient(...)` + `width/height = 1 / zoom`，
+尺寸走布局（可以小于 1px）而不是边框，缩放多少都是 1 屏幕像素，顺带把虚线节奏也做成 `5/z` 与 `4/z`。
+
+**坑 30：headless 里两次 `clickAt` 之间隔 140ms，加起来会超过 350ms 的双击窗口**
+
+`lib.mjs` 的 `clickAt` 自带 `sleep(140)`，两次单击再各加一次 CDP 往返，实测间隔 312ms（临界），
+再叠一点等待就超过 `lastDownRef` 的 350ms 窗口 —— 会误判成「双击坏了」。
+**判据**：要测双击就用 `dblclickAt`（两次 presses 之间不 sleep），或者直接用 `pointerdown` 间隔日志核对。
