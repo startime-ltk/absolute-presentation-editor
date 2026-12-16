@@ -8,6 +8,8 @@
  * 3. 键盘语义按 TASK-S6 第 4 节；鼠标点左半 / 右半翻页，双击全屏。
  *    单击翻页与双击全屏会互相打架（双击的第一下就会先翻一页），
  *    所以单击翻页延后 220ms 结算：浏览器判定为双击时（event.detail > 1）撤销这次单击。
+ * 4. 缺字自检见下方 checkFonts：单靠 document.fonts.check 是无效的（原因写在注释里），
+ *    实际判定用 canvas 字宽探针，二者「都通过才算这个字体可用」。
  */
 
 /** 注入放映脚本的配置。全部来自导出那一刻的文档，不含任何编辑器状态。 */
@@ -200,23 +202,54 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
 
   var fontChecked = false;
 
+  /*
+   * 为什么不是只用 document.fonts.check()：
+   * 它检查的是「FontFaceSet 里声明过的字体是否已就绪」。产物里没有任何 @font-face，
+   * 于是 FontFaceSet 里根本不存在这个族，没有待加载项 —— Chromium 对
+   * check('16px "随便一个不存在的名字"') 一律返回 true（本机实测：NoSuchFontABC → true）。
+   * 也就是说单靠它，缺字永远不会被发现。
+   *
+   * 所以改成两条一起判：
+   *   declaredReady(family) —— 保留 check()：将来 v1.1 嵌入 @font-face 字体后，
+   *                            「已声明但没加载完」会在这里返回 false，机制天然接上；
+   *   familyPresent(family) —— canvas 度量探针：拿 "family", 通用族 与 通用族 比字宽，
+   *                            与本机所有通用族都逐像素同宽 ⇒ 这个族不存在（回退了）。
+   *                            伪字体名实测 15 组比对全部为 0 差异，不会误报。
+   */
+  function declaredReady(family) {
+    if (!document.fonts || typeof document.fonts.check !== 'function') return true;
+    try {
+      return document.fonts.check('16px "' + family + '"');
+    } catch (err) {
+      return true;
+    }
+  }
+
+  function familyPresent(family) {
+    var canvas = document.createElement('canvas');
+    var ctx = canvas.getContext ? canvas.getContext('2d') : null;
+    if (!ctx || typeof ctx.measureText !== 'function') return true; // 量不了就当存在，宁可漏报不误报
+    var samples = ['mmmmmmmmmmlliWQg', '中文字体测试'];
+    var generics = ['monospace', 'serif', 'sans-serif'];
+    for (var s = 0; s < samples.length; s += 1) {
+      for (var g = 0; g < generics.length; g += 1) {
+        ctx.font = '72px ' + generics[g];
+        var base = ctx.measureText(samples[s]).width;
+        ctx.font = '72px "' + family + '", ' + generics[g];
+        var withFamily = ctx.measureText(samples[s]).width;
+        if (Math.abs(base - withFamily) > 0.1) return true;
+      }
+    }
+    return false;
+  }
+
   function checkFonts() {
     if (fontChecked) return;
     if (!cfg.fonts || !cfg.fonts.length) return;
-    if (!document.fonts || typeof document.fonts.check !== 'function') {
-      console.warn('[APE] 当前浏览器不支持 document.fonts.check，已跳过字体自检。');
-      return;
-    }
     var missing = [];
     for (var i = 0; i < cfg.fonts.length; i += 1) {
       var family = cfg.fonts[i];
-      var ok = false;
-      try {
-        ok = document.fonts.check('16px "' + family + '"');
-      } catch (err) {
-        ok = false;
-      }
-      if (!ok) missing.push(family);
+      if (!declaredReady(family) || !familyPresent(family)) missing.push(family);
     }
     if (!missing.length) return;
     fontChecked = true;
