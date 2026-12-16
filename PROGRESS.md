@@ -1,7 +1,7 @@
 # PROGRESS · APE
 
 > 最后更新：2026-12-16
-> 当前版本：**v1.2（S1—S7 + 字体嵌入）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片/线条/形状 + 组合 + 表格编辑 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + **手柄拖拽缩放 / 多页排序 / 改文档标题 / 面板标签换行**）
+> 当前版本：**v1.3（S1—S8：字体嵌入 + 表格合并单元格 + 拆文件）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片/线条/形状 + 组合 + 表格编辑 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + **单元格选区与合并拆分** + **Canvas / Inspector 拆分** + **插入不重叠**）
 > 状态：可运行、可编辑、可持久化、可撤销重做，**并且可交付** —— 一键导出一个双击就能放映的单文件 HTML，
 > 编辑器内可放映预览（放映层加载的就是导出那一份 HTML，两份天然同源）。
 > v1.1 起字体是**导出时**才读进内存的，所以「同源」的前提是**本会话导出过一次**（详见「已知限制」）。
@@ -35,14 +35,14 @@
 **现象**：双击文本框永远进不了编辑态。
 **原因**：指针被捕获后，浏览器把 `dblclick` 重定向到捕获元素，节点收不到。
 **解法**：**懒捕获** —— 只有 `pointermove` 超过 3 个屏幕像素才 `setPointerCapture`。
-**代码位置**：`Canvas.tsx` 的 `MoveDrag.captured` + `handlePointerMove`。
+**代码位置**：`src/components/canvas/useCanvasPointer.ts` 的 `MoveDrag.captured` + `handlePointerMove`（S8 前在 `Canvas.tsx`）。
 
 ### 坑 2：原生 `dblclick` 本身不可靠
 
 **现象**：改成懒捕获后，前两次双击能进编辑，**第三次又不行**（间歇失效）。
 **原因**：原生 `dblclick` 会被焦点切换吞掉。
 **解法**：**自己在 `pointerdown` 里判定双击** —— 350ms 内在同一文本节点上第二次按下即进入编辑。
-**代码位置**：`Canvas.tsx` 的 `lastDownRef`。
+**代码位置**：`src/components/canvas/useCanvasPointer.ts` 的 `lastDownRef`（S8 前在 `Canvas.tsx`）。
 
 > **S3 做「拖手柄缩放」时必看**：手柄同样会用到 pointer 事件 + capture。
 > 按坑 1 的原则，**不要在手柄的 pointerdown 里立即捕获**，否则会重演一遍。
@@ -148,7 +148,9 @@
 - 缩放手柄命中区 14 屏幕像素：节点高度 < 28px 时上下手柄会互相挤压，可拖区域变窄；
   被拖到 1px 的极端节点用鼠标基本挪不动（用方向键）
 - 文本 `runs` 退化为纯文本按行切分，无行内富文本（粗体/颜色是整段级的）
-- 表格不支持合并单元格（`rowspan` / `colspan`），也不能拖拽调列宽 / 行高（走面板加删行列）
+- 表格**支持合并单元格**（`rowspan` / `colspan` + 矩形选区），但仍不能拖拽调列宽 / 行高（走面板加删行列）；
+  合并是「干净矩形」限定：区域内已有合并会被拒绝（要求先拆分），不做嵌套合并；
+  **增删行列时会把所有合并拆回 1×1**（简单可预测，见 S8 说明）
 - 组合只支持**单层**：不能嵌套、不能双击进组内编辑、组内子元素不能单独选中；被编进组合的
   表格点不开单元格编辑（`promoteToTop` 会把命中直接提升到组合）
 - 单元格编辑的「当前格」不在 `uiStore` 里，由 `TableCellEditor.tsx` 的模块级 store 持有：
@@ -364,6 +366,7 @@ hb_subset_or_fail (harfbuzz) returned zero, indicating failure. Maybe the input 
 「移动」分支，两条拖拽逻辑会同时跑，而且都往 `offsetsRef` / `box` 写。
 **解法**：`handlePointerDown` 里第一步就 `target.closest('[data-handle]')`，命中即进缩放分支并
 **无条件 return**（即使缩放没成立）。命中优先级写在文件头：手柄 > 节点 > 画布。
+（S8 起这段在 `src/components/canvas/useCanvasPointer.ts`。）
 
 ### 坑 22：把「点击」从 onClick 改成 pointerup 之后，必须真的把 onClick 删掉
 
@@ -408,3 +411,50 @@ hb_subset_or_fail (harfbuzz) returned zero, indicating failure. Maybe the input 
 - 表格 `colWidths` / `rowHeights` 同步缩放、拖拽调列宽
 - 多选整体等比缩放；缩略图拖到栏顶/栏底自动滚动
 - 表格合并单元格、组合嵌套、静态降级版、PDF（延续 v1.1 的欠账）
+
+---
+
+## 十一、S8 已完成（2026-12-16）：重构 + 表格合并单元格
+
+| # | 能力 | 实现位置 | 验证 |
+|---|---|---|---|
+| 54 | `Canvas.tsx` 870 → **232 行**、`Inspector.tsx` 655 → **142 行**（按任务书 2.2 拆；`resizeBox` 进 `model/resize.ts`，模型层仍不 import react） | `components/Canvas.tsx`、`components/canvas/*`、`components/inspector/*`、`model/resize.ts` | `tsc` / `vite build` 双 exit 0；完整回归 35 条断言全过 |
+| 55 | 表格**合并单元格**：单击选格、Shift 单击扩选矩形、选区外框 1.5px + 非锚点格淡填充 | `inspector/CellRangeBar.tsx`（选区 store）+ `canvas/useCanvasPointer.ts` + `NodeView.TableContent` | CDP 真实鼠标（`temp/s8/merge.mjs`，34 条） |
+| 56 | 合并 / 拆分走 `applyDoc()`，一步一撤销；拒绝「区域内已有合并」并提示 | `model/ops.ts`（`mergeCells` / `splitCell` / `tableCellGrid`）+ `store/docStore.ts` | 合并后 `Ctrl+Z` 一步回退；B7 提示实测 |
+| 57 | 表格渲染 flex → **CSS Grid**（`gridColumn/gridRow: span N`，被覆盖格不渲染 DOM），编辑器与导出同步改 | `NodeView.TableContent` + `export/renderHTML.ts` | **非合并表格与改造前逐像素一致**（PNG 字节完全相同） |
+| 58 | 增删行列前**先把所有 span 拆回 1×1** | `model/ops.ts`（`stripSpans`） | 合并后点「加一行」→ rows=4 / cells=12 / span 全清，表格不崩 |
+| 59 | 新建对象不再完全重叠（中心点被已有节点覆盖时 +24px 阶梯让开，最多 8 次） | `components/TopBar.tsx`（`avoidOverlap`） | 连插 4 个对象中心点互不相同 |
+| 60 | 顺手清掉 BACKLOG T1：`isTypingTarget` 只剩 `utils/keyboard.ts` 一份 | `canvas/useCanvasKeyboard.ts` | `tsc` exit 0 |
+
+### S8 自检
+
+- `npx tsc --noEmit` exit 0、`npx vite build` exit 0（原始输出见 `HANDOFF-S8.md` 第 2 节）
+- A 段（重构）完整回归 **35 条断言全过**（`temp/s8/regress.mjs`）：手柄、拖手柄后双击、撤销/重做、多页排序、导出 + `file://` 零外部请求、六种面板、右键菜单、Delete、图片面板
+- B 段（合并）**34 条断言全过**（`temp/s8/merge.mjs`）：B1—B9 全覆盖
+- B10 逐像素：改造前先存基线（`temp/s8/b10-baseline.png`），改 grid 后比对 **PNG 字节完全相同**
+- U3 **5 条全过**（`temp/s8/u3-and-shots.mjs`）
+- 目检截图：`temp/s8/merged.png`（合并后的表格）、`temp/s8/merged-selected.png`（带选区）
+
+### 新踩的坑
+
+**坑 24：CSS `border-width` 会被取整到整像素，`1.5px` 实际画成 1px**
+
+任务书要求选区外框「强调色 1.5px」，写 `border: 1.5px solid` 后 `getComputedStyle().borderTopWidth` 返回的是 `1px`
+（Chrome 按整像素取整 border-width）。要真的画出 1.5px，用 `box-shadow: inset 0 0 0 1.5px <color>`（DPR 1 下带抗锯齿）。
+判据：`getComputedStyle(el).boxShadow` 里能看到 `1.5px`。
+
+**坑 25：flex 铺的表格格子默认会被「挤」，改 grid 时必须复刻这个收缩，否则逐像素对比必挂**
+
+改造前每行是 flex 容器，格子 `width: colWidth` 且默认 `flex-shrink: 1`；外层 `border: 1px` 让内容盒只有
+`box.w - 2`，于是 3 列 120px 的表格实际每列渲染成 **119.33px**。直接换成 `grid-template-columns: 120px 120px 120px`
+会多出 2px（被 `overflow: hidden` 裁掉，边界因此整体右移 0.33/0.67px）。实测第一次比对差 **1438 个像素**。
+解法：`shrink = min(1, (box.w - 2*bw) / sum(colWidths))`，再用 `w * shrink` 写进 `grid-template-columns`
+（放大表格时不缩，保持「右侧留白」的旧行为）。改完 PNG 字节完全相同。
+**判据**：改渲染前先截一张基线图存下来，改完逐像素比对，别靠肉眼。
+
+**坑 26：CDP 里 `Target.createTarget` 打开的新标签页，不在当前 WebSocket 的连接里**
+
+导出后想「用 `file://` 打开产物再量几何」，`Target.createTarget` 之后继续用原来的 `cdp.eval`，
+拿到的还是**老页面**的结果（表现为莫名其妙地返回 null 或老页面的数字）。
+解法：`GET /json/list` 找到 `url` 以 `file:` 开头的那条 target，用它的 `webSocketDebuggerUrl` **另开一条连接**再 evaluate。
+另外产物是放映态（整块 deck 被 `transform: scale()` 缩到视口里），量出来的几何要除以 `DOMMatrixReadOnly` 的 `a` 才能和编辑器比。

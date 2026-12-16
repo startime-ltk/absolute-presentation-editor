@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Box, Node } from '../model/types';
 import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
 import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H } from '../model/factory';
@@ -25,6 +26,30 @@ const NOTICE_MS = 8000;
 const EXPORT_TITLE = '导出单文件 HTML（双击即可放映）· 将内嵌字体，文件约 3.6 MB';
 
 const EPS = 1e-4;
+
+/**
+ * U3：新对象不要叠在旧对象上。
+ *
+ * 「插入」一律落在画布正中，连插三个就会完全重合（用户看不出发生了三次插入）。
+ * 规则：先看中心点是否落在已有节点的 box 里；命中就整体 +24px 斜着挪一步再看，
+ * 最多挪 8 次（+192px），8 次还重叠就照最后的位置放 —— 不无限避让，保证行为可预测。
+ */
+const AVOID_STEP = 24;
+const AVOID_TRIES = 8;
+
+const avoidOverlap = (box: Box, nodes: Node[]): Box => {
+  let next: Box = { ...box };
+  for (let i = 0; i < AVOID_TRIES; i += 1) {
+    const cx = next.x + next.w / 2;
+    const cy = next.y + next.h / 2;
+    const hit = nodes.some(
+      (node) => cx >= node.box.x && cx <= node.box.x + node.box.w && cy >= node.box.y && cy <= node.box.y + node.box.h,
+    );
+    if (!hit) return next;
+    next = { ...next, x: next.x + AVOID_STEP, y: next.y + AVOID_STEP };
+  }
+  return next;
+};
 
 export interface TopBarProps {
   /** 打开编辑器内放映层（App 持有放映层与 F5 快捷键）。 */
@@ -93,13 +118,17 @@ export default function TopBar({ onPresent }: TopBarProps) {
     }, NOTICE_MS);
   };
 
+  /** 当前页的节点（只在「插入」这一刻读一次，不为此多订阅一次 store）。 */
+  const currentNodes = (): Node[] => {
+    const state = useDocStore.getState();
+    const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    return slide ? slide.nodes : [];
+  };
+
   const insertText = () => {
-    const id = addText({
-      x: (page.w - TEXT_W) / 2,
-      y: (page.h - TEXT_H) / 2,
-      w: TEXT_W,
-      h: TEXT_H,
-    });
+    const id = addText(
+      avoidOverlap({ x: (page.w - TEXT_W) / 2, y: (page.h - TEXT_H) / 2, w: TEXT_W, h: TEXT_H }, currentNodes()),
+    );
     if (id) {
       select(id);
       // 插入后直接进入编辑态：PowerPoint 的习惯，省掉「还要再双击一次」的困惑。
@@ -108,22 +137,24 @@ export default function TopBar({ onPresent }: TopBarProps) {
   };
 
   const insertShape = () => {
-    const id = addShape({
-      x: (page.w - SHAPE_W) / 2,
-      y: (page.h - SHAPE_H) / 2,
-      w: SHAPE_W,
-      h: SHAPE_H,
-    });
+    const id = addShape(
+      avoidOverlap({ x: (page.w - SHAPE_W) / 2, y: (page.h - SHAPE_H) / 2, w: SHAPE_W, h: SHAPE_H }, currentNodes()),
+    );
     if (id) select(id);
   };
 
   const insertLine = () => {
-    const id = addLine({
-      x: Math.round((page.w - LINE_W) / 2),
-      y: Math.round((page.h - LINE_H) / 2),
-      w: LINE_W,
-      h: LINE_H,
-    });
+    const id = addLine(
+      avoidOverlap(
+        {
+          x: Math.round((page.w - LINE_W) / 2),
+          y: Math.round((page.h - LINE_H) / 2),
+          w: LINE_W,
+          h: LINE_H,
+        },
+        currentNodes(),
+      ),
+    );
     if (id) select(id);
   };
 
@@ -131,12 +162,15 @@ export default function TopBar({ onPresent }: TopBarProps) {
 
   const insertTable = () => {
     const id = addTable(
-      {
-        x: Math.round((page.w - TABLE_W) / 2),
-        y: Math.round((page.h - TABLE_H) / 2),
-        w: TABLE_W,
-        h: TABLE_H,
-      },
+      avoidOverlap(
+        {
+          x: Math.round((page.w - TABLE_W) / 2),
+          y: Math.round((page.h - TABLE_H) / 2),
+          w: TABLE_W,
+          h: TABLE_H,
+        },
+        currentNodes(),
+      ),
       TABLE_ROWS,
       TABLE_COLS,
     );
@@ -150,7 +184,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
     setBusy(true);
     try {
       const img = await fileToDataUrl(file);
-      const box = centeredBox(img.w, img.h, page.w, page.h);
+      const box = avoidOverlap(centeredBox(img.w, img.h, page.w, page.h), currentNodes());
       const id = addImage(box, img.src);
       if (id) select(id);
     } catch (err) {

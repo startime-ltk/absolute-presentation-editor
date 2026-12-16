@@ -44,6 +44,7 @@ import type {
   Theme,
 } from '../model/types';
 import { alignToFlex, resolveColor, textBoxStyle, valignToFlex } from '../components/NodeView';
+import { tableCellGrid } from '../model/ops';
 import { EMBED_FONT_FAMILY, buildStyleSheet } from './styleSheet';
 import { buildRuntimeScript } from './runtime';
 // `?url` 只把「资源地址」编进 bundle（vite 把 woff2 复制进 dist/assets 并返回带 hash 的路径），
@@ -326,11 +327,30 @@ const renderLine = (node: LineNode, theme: Theme): string => {
   )}></div></div>`;
 };
 
-/** 表格：与 NodeView.TableContent 同构（外层 flex 列 + 每行 flex + 每格 flex 列 + 内层 span）。 */
+/**
+ * 表格：与 NodeView.TableContent 同构（S8-B 起是 CSS Grid）。
+ *
+ * 同步改 grid 的唯一理由：编辑器和导出必须像素级一致（任务书 3.6）。
+ * 逐条对应：
+ * - 外层：100% 绝对定位 + box-sizing:border-box + overflow:hidden + 自身边框；
+ * - `grid-template-columns / rows` 用 colWidths / rowHeights 的原始像素；
+ * - 主格 `gridColumn: span N` / `gridRow: span N`，被覆盖的格**不产出 DOM**；
+ * - 单元格的 padding / 字号 / 行高 / 对齐 / 右边框 / 下边框规则与编辑器逐字相同。
+ */
 const renderTable = (node: TableNode, theme: Theme): string => {
   const borderColor = resolveColor(node.borderColor, theme);
   const borderWidth = Math.max(node.borderWidth, 0);
   const line = borderWidth > 0 ? `${borderWidth}px solid ${borderColor}` : 'none';
+  const grid = tableCellGrid(node);
+  const colWidths = node.colWidths.slice(0, node.cols);
+  const rowHeights = node.rowHeights.slice(0, node.rows);
+
+  // 与 NodeView.TableContent 同一套「有效列宽」：复刻改造前 flex 版的 shrink 行为
+  // （外层边框吃掉 2*bw 时，格子按比例缩到刚好填满内容盒；放大时不缩、右侧留白）。
+  const contentWidth = Math.max(node.box.w - borderWidth * 2, 1);
+  const rawWidth = colWidths.reduce((sum, w) => sum + w, 0);
+  const shrink = rawWidth > contentWidth && rawWidth > 0 ? contentWidth / rawWidth : 1;
+  const effWidths = colWidths.map((w) => w * shrink);
 
   const outer: CSSProperties = {
     position: 'absolute',
@@ -339,48 +359,42 @@ const renderTable = (node: TableNode, theme: Theme): string => {
     width: '100%',
     height: '100%',
     boxSizing: 'border-box',
-    display: 'flex',
-    flexDirection: 'column',
+    display: 'grid',
+    gridTemplateColumns: effWidths.map((w) => `${w}px`).join(' '),
+    gridTemplateRows: rowHeights.map((h) => `${h}px`).join(' '),
     overflow: 'hidden',
     border: borderWidth > 0 ? line : 'none',
   };
 
-  const rows: string[] = [];
-  for (let r = 0; r < node.rowHeights.length; r += 1) {
-    const cells: string[] = [];
-    for (let c = 0; c < node.colWidths.length; c += 1) {
-      const cell: TableCell | undefined = node.cells[r * node.cols + c];
-      const cellAlign = cell && cell.align ? cell.align : 'left';
-      const cellValign = cell && cell.valign ? cell.valign : 'top';
-      const cellStyle: CSSProperties = {
-        width: node.colWidths[c],
-        height: '100%',
-        boxSizing: 'border-box',
-        display: 'flex',
-        alignItems: alignToFlex(cellAlign),
-        justifyContent: valignToFlex(cellValign),
-        flexDirection: 'column',
-        padding: 4,
-        overflow: 'hidden',
-        fontSize: node.fontSize,
-        lineHeight: 1.3,
-        color: theme.colors.text,
-        fontWeight: cell && cell.bold ? 700 : 400,
-        whiteSpace: 'pre-wrap',
-        wordBreak: 'break-word',
-        borderRight: borderWidth > 0 && c < node.cols - 1 ? line : 'none',
-        borderBottom: borderWidth > 0 && r < node.rows - 1 ? line : 'none',
-      };
-      const text = escapeHtml(cell ? cell.t : '');
-      cells.push(
-        `<div${styleAttr(cellStyle)}><span style="width:100%;text-align:${cellAlign}">${text}</span></div>`,
-      );
-    }
-    const rowStyle: CSSProperties = { display: 'flex', flex: '0 0 auto', height: node.rowHeights[r] };
-    rows.push(`<div${styleAttr(rowStyle)}>${cells.join('')}</div>`);
+  const cells: string[] = [];
+  for (const slot of grid.slots) {
+    const cell: TableCell | undefined = node.cells[slot.index];
+    const cellAlign = cell && cell.align ? cell.align : 'left';
+    const cellValign = cell && cell.valign ? cell.valign : 'top';
+    const cellStyle: CSSProperties = {
+      gridColumn: `span ${slot.colspan}`,
+      gridRow: `span ${slot.rowspan}`,
+      boxSizing: 'border-box',
+      display: 'flex',
+      alignItems: alignToFlex(cellAlign),
+      justifyContent: valignToFlex(cellValign),
+      flexDirection: 'column',
+      padding: 4,
+      overflow: 'hidden',
+      fontSize: node.fontSize,
+      lineHeight: 1.3,
+      color: theme.colors.text,
+      fontWeight: cell && cell.bold ? 700 : 400,
+      whiteSpace: 'pre-wrap',
+      wordBreak: 'break-word',
+      borderRight: borderWidth > 0 && slot.c + slot.colspan < node.cols ? line : 'none',
+      borderBottom: borderWidth > 0 && slot.r + slot.rowspan < node.rows ? line : 'none',
+    };
+    const text = escapeHtml(cell ? cell.t : '');
+    cells.push(`<div${styleAttr(cellStyle)}><span style="width:100%;text-align:${cellAlign}">${text}</span></div>`);
   }
 
-  return `<div${styleAttr(outer)}>${rows.join('')}</div>`;
+  return `<div${styleAttr(outer)}>${cells.join('')}</div>`;
 };
 
 /**

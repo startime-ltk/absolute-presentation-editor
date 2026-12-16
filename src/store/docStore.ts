@@ -22,19 +22,22 @@
 
 import { create } from 'zustand';
 import type { Box, Doc, ID, Slide } from '../model/types';
-import type { NodeMove, NodePatch, TableCellPatch, TableCellTarget, ZMove } from '../model/ops';
+import type { CellRange, NodeMove, NodePatch, TableCellPatch, TableCellTarget, ZMove } from '../model/ops';
 import {
   addNode,
   addSlide as addSlideOp,
   groupNodes,
+  mergeCells as mergeCellsOp,
   moveNodes,
   moveSlide as moveSlideOp,
   removeNodes,
   removeSlide as removeSlideOp,
   reorderNode,
   setNodeBox,
+  splitCell as splitCellOp,
   tableAddCol as tableAddColOp,
   tableAddRow as tableAddRowOp,
+  tableMergeBlockReason,
   tableRemoveCol as tableRemoveColOp,
   tableRemoveRow as tableRemoveRowOp,
   ungroupNode,
@@ -197,6 +200,13 @@ export interface DocStore extends SlideHost {
   setCellText: (id: ID, index: number, text: string) => void;
   /** 批量改单元格（对齐等）：target 为 'all' 或下标数组。 */
   patchCells: (id: ID, target: TableCellTarget, patch: TableCellPatch) => void;
+  /**
+   * 合并单元格（S8-B）：把 `range` 圈出的矩形合成左上角一格。
+   * 被拒绝时返回 { ok:false, message }，调用方负责把 message 显示出来（B2 / B7）。
+   */
+  mergeCells: (id: ID, range: CellRange) => { ok: boolean; message: string | null };
+  /** 拆分单元格：把主格的 span 归 1。只对「本身是主格且有 span」有效。 */
+  splitCell: (id: ID, index: number) => void;
   /** 调整节点层级。数组顺序即绘制顺序。 */
   reorder: (id: ID, dir: ZMove) => void;
   /** 设置单个节点的盒子（属性面板 / 缩放手柄）。 */
@@ -351,6 +361,23 @@ export const useDocStore = create<DocStore>()((set, get) => {
 
     patchCells: (id, target, patch) => {
       applySlide((slide) => updateTableCells(slide, id, target, patch));
+    },
+
+    mergeCells: (id, range) => {
+      // 先在「当前文档」上判一次，好把拒绝原因原样交给面板；
+      // 真正的写入仍然走 applySlide → ops 纯函数（一步撤销，B6）。
+      const state = get();
+      const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
+      const node = slide ? slide.nodes.find((n) => n.id === id) : undefined;
+      if (!node || node.type !== 'table') return { ok: false, message: '找不到要合并的表格' };
+      const reason = tableMergeBlockReason(node, range);
+      if (reason !== null) return { ok: false, message: reason };
+      applySlide((s) => mergeCellsOp(s, id, range));
+      return { ok: true, message: null };
+    },
+
+    splitCell: (id, index) => {
+      applySlide((slide) => splitCellOp(slide, id, index));
     },
 
     reorder: (id, dir) => {

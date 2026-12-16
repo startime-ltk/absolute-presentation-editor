@@ -90,24 +90,38 @@ export interface CellRect {
   h: number;
 }
 
-/** 单元格在“表格节点本地坐标”里的矩形。下标越界时夹到最后一个合法格。 */
+/**
+ * 单元格在“表格节点本地坐标”里的矩形。下标越界时夹到最后一个合法格。
+ *
+ * S8-B：合并格（主格）返回的是**整个 span 矩形**，不是它左上角那一格 ——
+ * 否则编辑层会缩在合并区域的左上角四分之一里，看起来像坏了。
+ */
 export const cellRectOf = (node: TableNode, index: number): CellRect => {
   const cols = Math.max(node.cols, 1);
   const rows = Math.max(node.rows, 1);
   const r = Math.min(Math.max(Math.floor(index / cols), 0), rows - 1);
   const c = Math.min(Math.max(index % cols, 0), cols - 1);
 
+  const cell = node.cells[r * cols + c];
+  const spanOf = (value: number | undefined, max: number): number => {
+    if (value === undefined || !Number.isFinite(value)) return 1;
+    const v = Math.trunc(value);
+    return v < 1 ? 1 : v > max ? max : v;
+  };
+  const rowspan = spanOf(cell === undefined ? undefined : cell.rowspan, rows - r);
+  const colspan = spanOf(cell === undefined ? undefined : cell.colspan, cols - c);
+
   let x = 0;
   for (let i = 0; i < c; i += 1) x += node.colWidths[i] ?? 0;
   let y = 0;
   for (let i = 0; i < r; i += 1) y += node.rowHeights[i] ?? 0;
 
-  return {
-    x,
-    y,
-    w: node.colWidths[c] ?? node.box.w,
-    h: node.rowHeights[r] ?? node.box.h,
-  };
+  let w = node.colWidths[c] ?? node.box.w;
+  for (let i = 1; i < colspan; i += 1) w += node.colWidths[c + i] ?? 0;
+  let h = node.rowHeights[r] ?? node.box.h;
+  for (let i = 1; i < rowspan; i += 1) h += node.rowHeights[r + i] ?? 0;
+
+  return { x, y, w, h };
 };
 
 /** 点落在表格上的哪个单元格；落在表格外返回 -1。坐标是文档坐标。 */

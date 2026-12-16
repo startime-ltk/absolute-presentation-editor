@@ -111,6 +111,17 @@ const assertTable = (n: TableNode, where: string): void => {
         `实际 ${Array.isArray(n.rowHeights) ? n.rowHeights.length : String(n.rowHeights)}`,
     );
   }
+  // S8-B：span 只能是 >= 1 的整数。越界（超出表外）由 tableCellGrid 夹住，
+  // 但 0 / 负数 / NaN 属于写坏了数据，必须当场暴露，不能带进文档。
+  for (let i = 0; i < n.cells.length; i += 1) {
+    const cell = n.cells[i];
+    for (const key of ['rowspan', 'colspan'] as const) {
+      const value = cell[key];
+      if (value !== undefined && (!Number.isInteger(value) || value < 1)) {
+        fail(`${where}: 单元格 ${i} 的 ${key} 必须是 >= 1 的整数，实际 ${String(value)}`);
+      }
+    }
+  }
 };
 
 /** 节点不变量总守卫。任何进入模型的节点都必须先过这一关。 */
@@ -546,13 +557,38 @@ const writeTable = (slide: Slide, id: ID, next: TableNode, where: string): Slide
   return mapNode(slide, id, () => next);
 };
 
+/** 去掉一格上的 span（保留文字 / 对齐 / 粗体）。 */
+const stripCellSpan = (cell: TableCell): TableCell => {
+  if (cell.rowspan === undefined && cell.colspan === undefined) return cell;
+  const next: TableCell = { t: cell.t };
+  if (cell.align !== undefined) next.align = cell.align;
+  if (cell.valign !== undefined) next.valign = cell.valign;
+  if (cell.bold !== undefined) next.bold = cell.bold;
+  return next;
+};
+
+/**
+ * 把整张表的 span 全部拆回 1×1。
+ *
+ * S8-B 的规则（任务书 3.4）：增删行列之前先把 span 拆掉再增删。
+ * 「按位置智能调整 span」复杂度高、边界多，本轮不做——先把破坏不变量的入口堵死。
+ */
+const stripSpans = (n: TableNode): TableNode => {
+  if (n.cells.every((c) => c.rowspan === undefined && c.colspan === undefined)) return n;
+  return { ...n, cells: n.cells.map(stripCellSpan) };
+};
+
 /**
  * 加一行。`at` 是插入位置（0..rows），省略则加到末尾。
  * 新行高固定取 DEFAULT_TABLE_ROW_H，box.h 同步增高同样的值。
+ *
+ * S8-B：增删行列前先把所有 span 拆回 1×1（任务书 3.4 定下的简单规则），
+ * 否则按行优先下标搬运会破坏「cells.length === rows*cols」与覆盖关系。
  */
 export const tableAddRow = (slide: Slide, id: ID, at?: number): Slide => {
-  const n = asTable(slide, id);
-  if (!n) return slide;
+  const raw = asTable(slide, id);
+  if (!raw) return slide;
+  const n = stripSpans(raw);
   const index = clampIndex(at === undefined ? n.rows : at, 0, n.rows);
 
   const cells: TableCell[] = [];
@@ -582,10 +618,11 @@ export const tableAddRow = (slide: Slide, id: ID, at?: number): Slide => {
   );
 };
 
-/** 删一行。`at` 省略则删最后一行；只剩一行时不动作（assertTable 要求 rows >= 1）。 */
+/** 删一行。`at` 省略则删最后一行；只剩一行时不动作（assertTable 要求 rows >= 1）。同样先拆 span。 */
 export const tableRemoveRow = (slide: Slide, id: ID, at?: number): Slide => {
-  const n = asTable(slide, id);
-  if (!n || n.rows <= 1) return slide;
+  const raw = asTable(slide, id);
+  if (!raw || raw.rows <= 1) return slide;
+  const n = stripSpans(raw);
   const index = clampIndex(at === undefined ? n.rows - 1 : at, 0, n.rows - 1);
 
   const cells = n.cells.filter((_, i) => Math.floor(i / n.cols) !== index);
@@ -611,8 +648,9 @@ export const tableRemoveRow = (slide: Slide, id: ID, at?: number): Slide => {
  * 每行都要插一个空格子（不能只插一次），否则行优先下标会整体错位。
  */
 export const tableAddCol = (slide: Slide, id: ID, at?: number): Slide => {
-  const n = asTable(slide, id);
-  if (!n) return slide;
+  const raw = asTable(slide, id);
+  if (!raw) return slide;
+  const n = stripSpans(raw);
   const index = clampIndex(at === undefined ? n.cols : at, 0, n.cols);
 
   const cells: TableCell[] = [];
@@ -644,10 +682,11 @@ export const tableAddCol = (slide: Slide, id: ID, at?: number): Slide => {
   );
 };
 
-/** 删一列。`at` 省略则删最后一列；只剩一列时不动作。 */
+/** 删一列。`at` 省略则删最后一列；只剩一列时不动作。同样先拆 span。 */
 export const tableRemoveCol = (slide: Slide, id: ID, at?: number): Slide => {
-  const n = asTable(slide, id);
-  if (!n || n.cols <= 1) return slide;
+  const raw = asTable(slide, id);
+  if (!raw || raw.cols <= 1) return slide;
+  const n = stripSpans(raw);
   const index = clampIndex(at === undefined ? n.cols - 1 : at, 0, n.cols - 1);
 
   const cells = n.cells.filter((_, i) => i % n.cols !== index);
@@ -698,4 +737,194 @@ export const updateTableCells = (
   if (!changed) return slide;
 
   return writeTable(slide, id, { ...n, cells }, 'updateTableCells');
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 合并单元格（S8-B）
+//
+// 数据表示（任务书 3.1）：**不加任何字段**。`TableCell.rowspan / colspan` 是契约里
+// 早就预留的，覆盖关系靠「从 (0,0) 按行扫描 + span 推导」算出来，不落任何 covered 标记：
+// 扁平数组长度恒为 rows * cols，assertTable 的不变量一个都没变。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 矩形单元格区域（行列下标都是 0 基，含端点）。 */
+export interface CellRange {
+  r0: number;
+  c0: number;
+  r1: number;
+  c1: number;
+}
+
+/** 一个「主格」：它的 index，以及它占据的行列与跨度。 */
+export interface TableCellSlot {
+  index: number;
+  r: number;
+  c: number;
+  rowspan: number;
+  colspan: number;
+}
+
+/** 由扁平数组推导出来的二维关系。 */
+export interface TableCellGrid {
+  /** 所有主格（覆盖别人或被覆盖的都不算），按行优先顺序。 */
+  slots: TableCellSlot[];
+  /** 长度 = rows*cols：这一格是否被别的主格覆盖。 */
+  covered: boolean[];
+  /** 长度 = rows*cols：这一格的「归属主格」下标（主格指向自己）。 */
+  ownerAt: number[];
+}
+
+/** span 归一：未定义 / 非法 / 越界都收敛到 [1, max]。 */
+const spanOf = (value: number | undefined, max: number): number => {
+  if (value === undefined || !isFiniteNum(value)) return 1;
+  const v = Math.trunc(value);
+  if (v < 1) return 1;
+  return v > max ? max : v;
+};
+
+/**
+ * 从 (0,0) 按行扫描推导覆盖关系（任务书 3.1 的算法）：
+ * 已被前面某个主格覆盖 → 跳过；否则它是一个主格，占据 rowspan × colspan，
+ * 把这块区域内除自己以外的格子标成「已覆盖」。
+ *
+ * 纯函数、无 DOM：渲染（NodeView / renderHTML）、命中测试（Canvas）、
+ * 合并校验（ops）三处共用同一份推导，不会各算各的。
+ */
+export const tableCellGrid = (n: TableNode): TableCellGrid => {
+  const total = n.rows * n.cols;
+  const covered = new Array<boolean>(total).fill(false);
+  const ownerAt = new Array<number>(total).fill(-1);
+  const slots: TableCellSlot[] = [];
+
+  for (let r = 0; r < n.rows; r += 1) {
+    for (let c = 0; c < n.cols; c += 1) {
+      const index = r * n.cols + c;
+      if (covered[index]) continue;
+      const cell = n.cells[index];
+      const rowspan = spanOf(cell === undefined ? undefined : cell.rowspan, n.rows - r);
+      const colspan = spanOf(cell === undefined ? undefined : cell.colspan, n.cols - c);
+      slots.push({ index, r, c, rowspan, colspan });
+      ownerAt[index] = index;
+      for (let dr = 0; dr < rowspan; dr += 1) {
+        for (let dc = 0; dc < colspan; dc += 1) {
+          if (dr === 0 && dc === 0) continue;
+          const j = (r + dr) * n.cols + (c + dc);
+          covered[j] = true;
+          ownerAt[j] = index;
+        }
+      }
+    }
+  }
+  return { slots, covered, ownerAt };
+};
+
+/** 命中格的「归属主格」下标：点在被覆盖的格上时返回主格（编辑 / 选区都落到主格）。 */
+export const tableOwnerIndex = (n: TableNode, index: number): number => {
+  if (!Number.isInteger(index) || index < 0 || index >= n.cells.length) return -1;
+  const { ownerAt } = tableCellGrid(n);
+  return ownerAt[index];
+};
+
+export interface NormalizedCellRange {
+  r0: number;
+  c0: number;
+  r1: number;
+  c1: number;
+  /** 区域高度（行数）。 */
+  h: number;
+  /** 区域宽度（列数）。 */
+  w: number;
+  /** 区域里的格子数 = h * w。 */
+  count: number;
+}
+
+/** 规范化区域：夹到表内、左上 / 右下统一成 min/max。 */
+export const normalizeCellRange = (n: TableNode, range: CellRange): NormalizedCellRange => {
+  const clampRow = (v: number): number => (isFiniteNum(v) ? Math.min(Math.max(Math.trunc(v), 0), n.rows - 1) : 0);
+  const clampCol = (v: number): number => (isFiniteNum(v) ? Math.min(Math.max(Math.trunc(v), 0), n.cols - 1) : 0);
+  const a = clampRow(range.r0);
+  const b = clampRow(range.r1);
+  const c = clampCol(range.c0);
+  const d = clampCol(range.c1);
+  const r0 = Math.min(a, b);
+  const r1 = Math.max(a, b);
+  const c0 = Math.min(c, d);
+  const c1 = Math.max(c, d);
+  const h = r1 - r0 + 1;
+  const w = c1 - c0 + 1;
+  return { r0, c0, r1, c1, h, w, count: h * w };
+};
+
+/** 由锚点格与焦点格（都是扁平下标）算出矩形区域。 */
+export const cellRangeOf = (cols: number, anchor: number, focus: number): CellRange => ({
+  r0: Math.floor(anchor / cols),
+  c0: anchor % cols,
+  r1: Math.floor(focus / cols),
+  c1: focus % cols,
+});
+
+/**
+ * 合并前校验。返回 null = 可以合并；返回字符串 = 拒绝原因（直接显示给用户）。
+ *
+ * B1：必须 ≥ 2 格；B2：区域内只要有一格本身已是合并格（或有格被区域外的主格覆盖）就拒绝。
+ * 第二条的后半句是必须的：被覆盖格自己没有 span，但它属于另一个主格，
+ * 放它进区域会产生两块互相重叠的覆盖关系。
+ */
+export const tableMergeBlockReason = (n: TableNode, range: CellRange): string | null => {
+  const rect = normalizeCellRange(n, range);
+  if (rect.count < 2) return '请选择至少 2 个单元格再合并';
+  const grid = tableCellGrid(n);
+  for (let r = rect.r0; r <= rect.r1; r += 1) {
+    for (let c = rect.c0; c <= rect.c1; c += 1) {
+      const index = r * n.cols + c;
+      if (grid.covered[index]) return '请先拆分区域内已有的合并';
+      const slot = grid.slots.find((s) => s.index === index);
+      if (slot !== undefined && (slot.rowspan > 1 || slot.colspan > 1)) return '请先拆分区域内已有的合并';
+    }
+  }
+  return null;
+};
+
+/**
+ * 合并：左上角格变成主格（rowspan / colspan = 区域高宽），其余格 `t: ''`（任务书 B3）。
+ * 参数非法或被拒绝时**原样返回入参**（引用不变，上层据此判断「没有变化」）。
+ */
+export const mergeCells = (slide: Slide, id: ID, range: CellRange): Slide => {
+  const n = asTable(slide, id);
+  if (!n) return slide;
+  if (tableMergeBlockReason(n, range) !== null) return slide;
+
+  const rect = normalizeCellRange(n, range);
+  const cells = n.cells.slice();
+  const main = rect.r0 * n.cols + rect.c0;
+  cells[main] = { ...cells[main], rowspan: rect.h, colspan: rect.w };
+  for (let r = rect.r0; r <= rect.r1; r += 1) {
+    for (let c = rect.c0; c <= rect.c1; c += 1) {
+      const index = r * n.cols + c;
+      if (index === main) continue;
+      cells[index] = { t: '' };
+    }
+  }
+  return writeTable(slide, id, { ...n, cells }, 'mergeCells');
+};
+
+/**
+ * 拆分：把主格的 rowspan / colspan 归 1，被覆盖的格恢复成空格（内容不恢复，任务书 B4）。
+ *
+ * 只对「这一格本身是主格且有 span」有效；点到被覆盖的格时，调用方应先用
+ * tableOwnerIndex() 换成主格下标。
+ */
+export const splitCell = (slide: Slide, id: ID, index: number): Slide => {
+  const n = asTable(slide, id);
+  if (!n) return slide;
+  if (!Number.isInteger(index) || index < 0 || index >= n.cells.length) return slide;
+
+  const grid = tableCellGrid(n);
+  if (grid.ownerAt[index] !== index) return slide;
+  const cell = n.cells[index];
+  if (cell.rowspan === undefined && cell.colspan === undefined) return slide;
+
+  const cells = n.cells.slice();
+  cells[index] = stripCellSpan(cell);
+  return writeTable(slide, id, { ...n, cells }, 'splitCell');
 };;

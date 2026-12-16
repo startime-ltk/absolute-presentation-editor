@@ -26,6 +26,7 @@ import type {
   Theme,
 } from '../model/types';
 import { DEFAULT_THEME } from '../model/factory';
+import { cellRangeOf, normalizeCellRange, tableCellGrid } from '../model/ops';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 颜色与文本工具
@@ -257,63 +258,168 @@ function GroupContent({ theme, children }: { theme: Theme; children: number }) {
 
 type TableCellOrUndefined = TableNode['cells'][number] | undefined;
 
-function TableContent({ node, theme }: { node: TableNode; theme: Theme }) {
+/** 前缀和：把「第 from 个起、共 count 个」的像素宽（高）加起来。 */
+const sumOf = (values: number[], from: number, count: number): number => {
+  let total = 0;
+  for (let i = from; i < from + count && i < values.length; i += 1) total += values[i];
+  return total;
+};
+
+/**
+ * 表格内容（S8-B：flex 链改 CSS Grid）。
+ *
+ * 为什么要改：flex 铺格做不了跨行跨列（一个格只能占自己那一格）。
+ * grid 用 `gridColumn: span N` / `gridRow: span N` 表达合并，被覆盖的格**不渲染 DOM**
+ * （任务书 3.5），DOM 里剩下的就是「主格」。
+ *
+ * 逐像素一致的要求（B10）靠三件事保证：
+ * 1. 列宽 / 行高仍取 colWidths / rowHeights 的原始像素值（grid-template-* 显式写死，不吃 fr）；
+ * 2. 单元格的 padding / 字号 / 行高 / 对齐 / 边框规则与改造前逐条相同（只把 width 换成 span）；
+ * 3. 外层仍是 100% 的绝对定位盒 + box-sizing:border-box + overflow:hidden + 自身边框。
+ */
+function TableContent({
+  node,
+  theme,
+  range,
+}: {
+  node: TableNode;
+  theme: Theme;
+  /** 单元格选区（锚点格 + 焦点格，扁平下标）；null = 没有选区。 */
+  range: { anchor: number; focus: number } | null;
+}) {
   const borderColor = resolveColor(node.borderColor, theme);
   const borderWidth = Math.max(node.borderWidth, 0);
   const line = borderWidth > 0 ? `${borderWidth}px solid ${borderColor}` : 'none';
 
+  const grid = tableCellGrid(node);
+  const colWidths = node.colWidths.slice(0, node.cols);
+  const rowHeights = node.rowHeights.slice(0, node.rows);
+
+  /**
+   * 列宽的有效像素：**必须复刻改造前 flex 版的收缩行为**，否则 B10 不是逐像素一致。
+   *
+   * 改造前：每行是 flex 容器，格子 `width: colWidth` 且默认 `flex-shrink: 1`。
+   * 外层有 border 时内容盒只有 box.w - 2*bw，于是所有格子按比例收缩到刚好填满内容盒
+   * （默认 3 列 120px 的表格实际每列 ≈119.33px）。放大表格时不收缩（flex-grow 默认 0），
+   * 所以在图上留白——这里用 min 语义照抄：只在总宽超出内容盒时按比例缩。
+   *
+   * 行不缩：改造前每行是 `flex: 0 0 auto` 的固定高度，多出来的部分直接 overflow 裁掉。
+   */
+  const contentWidth = Math.max(node.box.w - borderWidth * 2, 1);
+  const rawWidth = colWidths.reduce((sum, w) => sum + w, 0);
+  const shrink = rawWidth > contentWidth && rawWidth > 0 ? contentWidth / rawWidth : 1;
+  const effWidths = colWidths.map((w) => w * shrink);
+
+  const outer: CSSProperties = {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: '100%',
+    height: '100%',
+    boxSizing: 'border-box',
+    display: 'grid',
+    gridTemplateColumns: effWidths.map((w) => `${w}px`).join(' '),
+    gridTemplateRows: rowHeights.map((h) => `${h}px`).join(' '),
+    overflow: 'hidden',
+    border: borderWidth > 0 ? line : 'none',
+  };
+
+  // 选区矩形（表格本地坐标）：外框一整块，非锚点格各自铺一层淡填充。
+  const anchorIndex = range === null ? -1 : range.anchor;
+  const rangeRect =
+    range === null
+      ? null
+      : normalizeCellRange(node, cellRangeOf(node.cols, range.anchor, range.focus));
+  const rangeBox =
+    rangeRect === null
+      ? null
+      : {
+          x: sumOf(effWidths, 0, rangeRect.c0),
+          y: sumOf(rowHeights, 0, rangeRect.r0),
+          w: sumOf(effWidths, rangeRect.c0, rangeRect.w),
+          h: sumOf(rowHeights, rangeRect.r0, rangeRect.h),
+        };
+
   return (
-    <div
-      style={{
-        position: 'absolute',
-        left: 0,
-        top: 0,
-        width: '100%',
-        height: '100%',
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        border: borderWidth > 0 ? line : 'none',
-      }}
-    >
-      {node.rowHeights.map((rowHeight, r) => (
-        <div key={r} style={{ display: 'flex', flex: '0 0 auto', height: rowHeight }}>
-          {node.colWidths.map((colWidth, c) => {
-            const cell = node.cells[r * node.cols + c] as TableCellOrUndefined;
-            const cellAlign = cell && cell.align ? cell.align : 'left';
-            const cellValign = cell && cell.valign ? cell.valign : 'top';
-            return (
+    <div style={outer}>
+      {grid.slots.map((slot) => {
+        const cell: TableCellOrUndefined = node.cells[slot.index];
+        const cellAlign = cell && cell.align ? cell.align : 'left';
+        const cellValign = cell && cell.valign ? cell.valign : 'top';
+        return (
+          <div
+            key={slot.index}
+            className="ape-cell"
+            data-cell-index={slot.index}
+            style={{
+              gridColumn: `span ${slot.colspan}`,
+              gridRow: `span ${slot.rowspan}`,
+              boxSizing: 'border-box',
+              display: 'flex',
+              alignItems: alignToFlex(cellAlign),
+              justifyContent: valignToFlex(cellValign),
+              flexDirection: 'column',
+              padding: 4,
+              overflow: 'hidden',
+              fontSize: node.fontSize,
+              lineHeight: 1.3,
+              color: theme.colors.text,
+              fontWeight: cell && cell.bold ? 700 : 400,
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+              borderRight: borderWidth > 0 && slot.c + slot.colspan < node.cols ? line : 'none',
+              borderBottom: borderWidth > 0 && slot.r + slot.rowspan < node.rows ? line : 'none',
+            }}
+          >
+            <span style={{ width: '100%', textAlign: cellAlign }}>{cell ? cell.t : ''}</span>
+          </div>
+        );
+      })}
+
+      {rangeRect === null || rangeBox === null
+        ? null
+        : grid.slots
+            .filter(
+              (slot) =>
+                slot.index !== anchorIndex &&
+                slot.r >= rangeRect.r0 &&
+                slot.r <= rangeRect.r1 &&
+                slot.c >= rangeRect.c0 &&
+                slot.c <= rangeRect.c1,
+            )
+            .map((slot) => (
               <div
-                key={c}
-                className="ape-cell"
-                data-cell-index={r * node.cols + c}
+                key={`fill-${slot.index}`}
+                data-cell-range-fill={slot.index}
                 style={{
-                  width: colWidth,
-                  height: '100%',
-                  boxSizing: 'border-box',
-                  display: 'flex',
-                  alignItems: alignToFlex(cellAlign),
-                  justifyContent: valignToFlex(cellValign),
-                  flexDirection: 'column',
-                  padding: 4,
-                  overflow: 'hidden',
-                  fontSize: node.fontSize,
-                  lineHeight: 1.3,
-                  color: theme.colors.text,
-                  fontWeight: cell && cell.bold ? 700 : 400,
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-word',
-                  borderRight: borderWidth > 0 && c < node.cols - 1 ? line : 'none',
-                  borderBottom: borderWidth > 0 && r < node.rows - 1 ? line : 'none',
+                  position: 'absolute',
+                  left: sumOf(effWidths, 0, slot.c),
+                  top: sumOf(rowHeights, 0, slot.r),
+                  width: sumOf(effWidths, slot.c, slot.colspan),
+                  height: sumOf(rowHeights, slot.r, slot.rowspan),
+                  background: `${theme.colors.accent}1f`,
+                  pointerEvents: 'none',
                 }}
-              >
-                <span style={{ width: '100%', textAlign: cellAlign }}>{cell ? cell.t : ''}</span>
-              </div>
-            );
-          })}
-        </div>
-      ))}
+              />
+            ))}
+
+      {rangeBox === null ? null : (
+        <div
+          data-cell-range-box="true"
+          style={{
+            position: 'absolute',
+            left: rangeBox.x,
+            top: rangeBox.y,
+            width: rangeBox.w,
+            height: rangeBox.h,
+            boxSizing: 'border-box',
+            // 用 inset 阴影而不是 border：CSS 的 border-width 会被取整到整像素（1.5px 会画成 1px），
+            // 而 box-shadow 的 1.5px 会真的按 1.5px 画（DPR 1 下带抗锯齿），才符合「1.5px 外框」。
+            boxShadow: `inset 0 0 0 1.5px ${theme.colors.accent}`,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -455,9 +561,19 @@ export interface NodeViewProps {
    * 与 offset 一样是「渲染态」，pointerup 之前绝不写 store。
    */
   override?: Box | null;
+  /**
+   * 单元格选区（S8-B）：只给表格节点，且只在「这一张表」被选中时传。
+   * 形状是 { anchor, focus } 两个扁平下标，矩形由它们推导 —— 与 TableNode 一样不存冗余状态。
+   */
+  cellRange?: { anchor: number; focus: number } | null;
 }
 
-function renderContent(node: Node, theme: Theme, editing: boolean) {
+function renderContent(
+  node: Node,
+  theme: Theme,
+  editing: boolean,
+  cellRange: { anchor: number; focus: number } | null,
+) {
   switch (node.type) {
     case 'text':
       return <TextContent node={node} theme={theme} editing={editing} />;
@@ -470,7 +586,7 @@ function renderContent(node: Node, theme: Theme, editing: boolean) {
     case 'group':
       return <GroupContent theme={theme} children={node.children.length} />;
     case 'table':
-      return <TableContent node={node} theme={theme} />;
+      return <TableContent node={node} theme={theme} range={cellRange} />;
     default:
       return null;
   }
@@ -485,6 +601,7 @@ export default function NodeView({
   editing,
   offset,
   override,
+  cellRange = null,
 }: NodeViewProps) {
   const dx = offset ? offset.dx : 0;
   const dy = offset ? offset.dy : 0;
@@ -505,7 +622,7 @@ export default function NodeView({
 
   return (
     <div data-node-id={node.id} data-node-type={node.type} style={rootStyle}>
-      {renderContent(node, theme, editing)}
+      {renderContent(node, theme, editing, cellRange)}
       {selected ? (
         <SelectionFrame zoom={zoom} theme={theme} showHandles={node.type !== 'group'} />
       ) : null}
