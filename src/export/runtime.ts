@@ -177,9 +177,14 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
     }
   });
 
+  /* 提示条与打印按钮都是「产物自带的界面」，点它们不该翻页。 */
+  function inControls(target) {
+    if (!target || !target.closest) return false;
+    return !!(target.closest('.ape-warn') || target.closest('.ape-print-btn'));
+  }
+
   document.addEventListener('click', function (event) {
-    var target = event.target;
-    if (target && target.closest && target.closest('.ape-warn')) return;
+    if (inControls(event.target)) return;
     if (event.detail > 1) {
       if (clickTimer) {
         clearTimeout(clickTimer);
@@ -200,14 +205,25 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
   });
 
   document.addEventListener('dblclick', function (event) {
-    var target = event.target;
-    if (target && target.closest && target.closest('.ape-warn')) return;
+    if (inControls(event.target)) return;
     toggleFull();
   });
 
   if (warnClose && warn) {
     warnClose.addEventListener('click', function () {
       warn.hidden = true;
+    });
+  }
+
+  /* 打印 / 存为 PDF 走浏览器打印管线（分页与字体嵌入由它负责，这里不生成 PDF 字节）。 */
+  var printBtn = document.querySelector('.ape-print-btn');
+  if (printBtn) {
+    printBtn.addEventListener('click', function () {
+      try {
+        window.print();
+      } catch (err) {
+        /* 被策略拒绝时保持页面可用 */
+      }
     });
   }
 

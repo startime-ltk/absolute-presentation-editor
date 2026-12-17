@@ -1,7 +1,7 @@
 # PROGRESS · APE
 
-> 最后更新：2026-12-16
-> 当前版本：**v1.4（S1—S9：字体嵌入 + 表格合并单元格 + 拆文件 + 对齐吸附 + 模板）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片/线条/形状 + 组合 + 表格编辑 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + **单元格选区与合并拆分** + **Canvas / Inspector 拆分** + **插入不重叠** + **拖动吸附 / 参考线** + **三个内置模板**）
+> 最后更新：2026-12-17
+> 当前版本：**v1.5（S1—S10：字体嵌入 + 表格合并单元格 + 拆文件 + 对齐吸附 + 模板 + 打印 / PDF）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片/线条/形状 + 组合 + 表格编辑 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + **单元格选区与合并拆分** + **Canvas / Inspector 拆分** + **插入不重叠** + **拖动吸附 / 参考线** + **三个内置模板** + **打印 / PDF**）
 > 状态：可运行、可编辑、可持久化、可撤销重做，**并且可交付** —— 一键导出一个双击就能放映的单文件 HTML，
 > 编辑器内可放映预览（放映层加载的就是导出那一份 HTML，两份天然同源）。
 > v1.1 起字体是**导出时**才读进内存的，所以「同源」的前提是**本会话导出过一次**（详见「已知限制」）。
@@ -167,7 +167,7 @@
   `loadFontFaceCss()` 拉过才有；顶栏导出会先 await，放映层（`App.openPresent`）没有 await 的位置，
   所以**本会话导出过一次之后**放映层与产物才逐字相同。冷启动直接按 F5 时预览用系统字体
 - **无静态降级版**：`项目方案.md` 9.2 的第二档（无动画、给老旧浏览器 / 内网用）没做，
-  导出的只有含脚本的完整版；PDF 也不做（排在 v1.2）
+  导出的只有含脚本的完整版；**PDF 自 S10 起走浏览器打印（见第十三节），自研 PDF 生成器仍不做**
 - 多页排序只能在缩略图栏里用指针拖动（S7）：不支持跨文档拖、不支持多选页批量移动，
   拖到栏顶/栏底也不会自动滚动
 
@@ -524,3 +524,83 @@ S9 里改 `useCanvasPointer.ts`、`ops.ts`、`docStore.ts`、`styles.css`、`Can
 `lib.mjs` 的 `clickAt` 自带 `sleep(140)`，两次单击再各加一次 CDP 往返，实测间隔 312ms（临界），
 再叠一点等待就超过 `lastDownRef` 的 350ms 窗口 —— 会误判成「双击坏了」。
 **判据**：要测双击就用 `dblclickAt`（两次 presses 之间不 sleep），或者直接用 `pointerdown` 间隔日志核对。
+
+---
+
+## 十三、S10 已完成（2026-12-17）：打印 / PDF
+
+> 目标：让产物能变成一份**正式的、不可编辑的、能打印的**文件。
+> 关键决策：**不自研 PDF 生成器**。CID 字体映射 + 分页算法要 3—5 天且容易错，
+> 而浏览器打印已经把这两件事做完了，还顺带保住了文本层（PDF 里能选中、能搜）。
+
+| # | 能力 | 实现位置 | 验证 |
+|---|---|---|---|
+| 67 | 产物支持打印：`@media print` 一页一张（`break-after: page` + `page-break-after: always` 双写）、白底、去页码 / 缺字条 / 打印按钮、去动画、去 `transform: scale()`、保留页面底色（`print-color-adjust: exact`） | `export/styleSheet.ts` 的 `printMediaBlock()` | 打印媒体仿真 14 条；真实 `Page.printToPDF` → **页数 3、MediaBox 960×540 pt** |
+| 68 | 产物右下角「打印 / 存为 PDF」小按钮（半透明 `opacity:.6`、hover 变实、打印时隐藏） | `export/renderHTML.ts`（markup）+ `export/runtime.ts`（绑定 + `inControls` 排除翻页） | 点一次 → `window.print()` 一次；页码仍是 `1 / 3`（没顺带翻页） |
+| 69 | 编辑器顶栏「导出 PDF」：与「导出」同一条渲染路径 → **离屏 iframe** → `contentWindow.print()` → `afterprint` 后销毁 | `export/print.ts`（新）、`components/TopBar.tsx` | 子框架里 3 页 = 产物；取消后 `iframe` 计数 0、无 alert、无下载 |
+| 70 | 文本层不丢：PDF 里是**画字**而不是贴图 | 同上（无栅格化代码） | content stream 8 个 `BT` / 67 个 `Tj|TJ`；图片 XObject 只有那 1 张图；**ToUnicode 覆盖文档 52 个字 = 100%** |
+
+### S10 自检
+
+- `npx tsc --noEmit` exit 0（无输出）、`npx vite build` exit 0（原始输出见 `HANDOFF-S10.md` 2.1 / 2.2）
+- CDP 端到端 **57 条断言全过 / 0 失败**（`node temp/s10/verify.mjs`），覆盖任务书第 6 节 1—12 条
+- 第 9 条用 CDP `Page.printToPDF` **真实生成了一份 PDF**（`temp/s10/artifact.pdf`，67 KB，3 页），不是"看起来对"
+- 目检截图：`temp/s10/shot-print-3pages.png`（打印媒体下三页叠放）、`shot-print-btn.png`（右下角按钮）、`shot-topbar.png`（顶栏）
+
+### 已知限制（范围外，不是 bug）
+
+- 打印对话框里用户要**自己选「另存为 PDF」**：这是系统行为，JS 跳不过去（不许用 JS 自动保存 PDF）
+- PDF 里 Skia 对本项目的 CFF（OTF）子集走 **Type3** 字体而不是 Type0/FontFile2（见坑 34）——
+  观感与打印质量不受影响，ToUnicode 齐全所以能选中能搜，但**"有没有 FontFile2"不能拿来判断字体内嵌**
+- 打印是 1:1 像素映射，**不重排版**：一页上有溢出画布的节点，PDF 里也会照原样溢出（与编辑器一致）
+- 「导出 PDF」不返回文件、不落地：想要文件请用「导出」拿 HTML，或打印时选另存为 PDF
+
+### 新踩的坑
+
+**坑 31：deck 的 width/height 是 inline style，打印 CSS 里普通的 `height: auto` 压不住**
+
+`renderDocHTML` 把 `width/height` 写在 `#ape-deck` 的 **inline style** 上（页面尺寸来自 `doc.page`），
+样式表里写 `height: auto`（不带 `!important`）会被 inline 覆盖 → deck 盒仍只有**一页高**，
+后两页是"溢出内容"。实测 `printToPDF` 照样出 3 页（Chromium 会给溢出内容分页），
+所以这条路**看起来是对的**，但换内核就可能只剩一页 —— 属于典型的"假绿"。
+**判据**：打印媒体下 `getComputedStyle(deck).height` 必须等于 `页数 × 页高`（3 页 = `2160px`）。
+**解法**：`height: auto !important`。作者样式表里的 `!important` 能压住普通 inline 声明，
+这也是清掉 `transform: scale()`（同样是 inline）的唯一写法。
+
+**坑 32：`.ape-slide` 必须从 `position: absolute` 改回 `relative`，否则 N 页全叠在 (0,0)**
+
+任务书 2.2 给的 CSS 片段只写了 `display: block`，但屏幕态每一页本来就是
+`position: absolute; left: 0; top: 0; width/height: 100%`。只改 display 的话三页会**叠在同一张纸上**，
+打印结果"只有 1 页"。**判据**：打印媒体下每一页 `getComputedStyle(slide).position === 'relative'`
+且 `break-after === 'page'`。
+
+**坑 33：`@page size` 用 px 有歧义，但 in 要自己收尾零**
+
+`13.333in × 7.5in` 是 1280×720 px ÷ 96 的换算，必须用物理单位（写 `1280px 720px` 的部分内核会再换算一次）。
+注意 `(720/96).toFixed(3)` 得到的是 `7.500`，直接拼进 CSS 会变成 `7.500in`
+—— 功能等价但和契约文本不一致，验收脚本按字面匹配就会误判。**去掉尾零再拼**（`13.333in 7.5in`）。
+实测 Chromium 把 13.333in 认成 **960×540 pt**，3 页正好 3 页，没有"多一张空白页"。
+
+**坑 34：Skia/PDF 对本项目的 CFF（OTF）字体子集走 Type3，不是 Type0/FontFile2**
+
+拿 `FontFile2` / `FontFile3` / `Type0` 去判断"字体嵌没嵌进 PDF"会**全部得到 0**，
+看起来像"字体没进去"。实际 Skia 把 Noto Sans SC 子集（源是 `.otf`，CFF 轮廓）写成了
+**21 个 Type3 字体**：每个都带 `/FontDescriptor`（`/FontFamily (Noto Sans SC)`）与 `/ToUnicode`，
+字形轮廓在 charproc 里（矢量，不是位图）。
+**可靠判据**：解析每个字体的 ToUnicode，看文档里用到的字是不是**逐个都有反查项**
+（本轮 52 个字 100% 命中）。没有 ToUnicode 的 CID 文本，观感是字、复制出来是乱码、搜也搜不到。
+
+**坑 35：产物上的打印按钮必须在放映脚本里排除，否则点一下就翻页 / 进全屏**
+
+放映脚本的 `document` click 监听把"点右半屏"当下一页（延迟 220ms 结算），dblclick 当全屏。
+新加的 `.ape-print-btn` 长在文档里，点它会先触发自己的 `window.print()`、**再**被文档监听当成翻页，
+同时弹打印框和翻页，用户会以为"预览的第一页不对"。
+**解法**：`inControls(target)` 统一排除 `.ape-warn` 与 `.ape-print-btn`，click 与 dblclick 两处都提前 return。
+**判据**：点按钮后 `window.print` 计数 +1，页码仍是 `1 / 3`。
+
+**坑 36：打印 iframe 不能 `display: none`，只能离屏**
+
+`display: none` 的 iframe 没有布局盒，Chromium 打出来是**空白页**；
+`opacity: 0` 又可能在部分实现里影响合成。可行写法：`position: fixed; left: -20000px` + 真实页宽页高 +
+`pointer-events: none` + `aria-hidden`，用户看不见但排版完整。
+**判据**：`getBoundingClientRect().left < 0`，且 `contentDocument` 里页数正确。

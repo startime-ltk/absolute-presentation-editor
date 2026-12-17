@@ -5,6 +5,7 @@ import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
 import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H } from '../model/factory';
 import { centeredBox, fileToDataUrl } from '../utils/image';
 import { exportFileName, fontsUsedBy, loadFontFaceCss, renderDocHTML } from '../export/renderHTML';
+import { printDocHTML } from '../export/print';
 import TopBarTemplates from './TopBarTemplates';
 
 const TEXT_W = 420;
@@ -82,6 +83,8 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
+  /** 「导出 PDF」进行中：从读字体到打印对话框关闭为止都算，防止连点弹两个对话框。 */
+  const [printing, setPrinting] = useState(false);
   /** 导出结果提示（实际体积）。空 = 不显示。 */
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -238,6 +241,29 @@ export default function TopBar({ onPresent }: TopBarProps) {
     showNotice(`已导出 ${mb.toFixed(2)} MB${needsFonts ? '（内嵌字体）' : '（无文本，未嵌字体）'}`);
   };
 
+  /**
+   * 导出 PDF = 走浏览器打印（TASK-S10 第 3 节）。
+   *
+   * 不做自研 PDF 生成器：CID 字体映射 + 分页算法要 3—5 天，而且浏览器已经做完了，
+   * 还顺带保留了文本层（PDF 里能选中、能搜）。
+   *
+   * 三步：渲染出与「导出」逐字相同的 HTML → 塞进离屏 iframe → 请浏览器弹打印对话框。
+   * 不下载文件；用户取消 → 无副作用（iframe 由 afterprint 拆除）。
+   */
+  const onExportPdf = async () => {
+    if (printing) return;
+    const doc = useDocStore.getState().doc;
+    setPrinting(true);
+    try {
+      await printDocHTML(doc);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      window.alert(`打印失败：${message}\n\n没有弹出打印对话框。`);
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   /** 点标题 → 原地换成 input（不弹窗、不模态）。 */
   const beginTitleEdit = () => {
     skipTitleCommit.current = false;
@@ -374,6 +400,15 @@ export default function TopBar({ onPresent }: TopBarProps) {
           title={EXPORT_TITLE}
         >
           {exporting ? '导出中…' : '导出'}
+        </button>
+        <button
+          type="button"
+          className="tb-btn"
+          onClick={onExportPdf}
+          disabled={printing || exporting}
+          title="导出 PDF · 走系统打印，在对话框里选「另存为 PDF」（每页一张、文字可选中）"
+        >
+          {printing ? '打印中…' : '导出 PDF'}
         </button>
         <button type="button" className="tb-btn" onClick={onPresent} title="放映 (F5)">
           放映

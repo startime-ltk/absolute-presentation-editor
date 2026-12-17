@@ -508,6 +508,17 @@ const WARN_MARKUP =
   '<button class="ape-warn-close" type="button" aria-label="关闭">×</button></div>';
 
 /**
+ * 打印按钮（TASK-S10 第 2.3 节）。
+ *
+ * 它是**辅助功能**，不是主功能：半透明、hover 才变实，打印时由 `@media print` 隐藏。
+ * 点击脚本不在 HTML 里写 `onclick`（产物要过得了"零内联事件"的自检），
+ * 由放映脚本统一绑定 —— 见 runtime.ts 的 printBtn。
+ */
+const PRINT_BUTTON_MARKUP =
+  '<button class="ape-print-btn" type="button" ' +
+  'title="打印 / 存为 PDF（在弹出的对话框里选择「另存为 PDF」）">打印 / 存为 PDF</button>';
+
+/**
  * 唯一入口：Doc → 单文件 HTML。
  *
  * 产物是自洽的：一个 `<style>`、一个内联 `<script>`、图片全是 data URL、字体也内嵌。
@@ -543,6 +554,7 @@ ${buildStyleSheet(doc, fontCss)}</style>
 ${slides.join('\n')}
 </div>
 <div class="ape-hud">1 / ${slides.length}</div>
+${PRINT_BUTTON_MARKUP}
 ${WARN_MARKUP}
 <script>
 ${runtime}</script>

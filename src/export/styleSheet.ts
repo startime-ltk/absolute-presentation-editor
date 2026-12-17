@@ -50,6 +50,90 @@ const fontStack = (doc: Doc): string => {
 };
 
 /**
+ * CSS 里 1in = 96px 是规范定死的换算（`in` 在 CSS 里不是物理英寸，是 96 个 CSS 像素）。
+ * 所以 1280 × 720 px 的 16:9 画布 = 13.333in × 7.5in —— 这是 @page 里唯一可移植的写法。
+ *
+ * 为什么不能写 `size: 1280px 720px`：`@page` 的 size 接受 <length>，理论上 px 合法，
+ * 但打印管线在部分内核（以及部分"另存为 PDF"的驱动）上会把 px 当成屏幕像素再换算一次，
+ * 结果是页面被缩小或裁切。物理单位没有这个歧义 —— 这是 TASK-S10 第 9 节的硬要求。
+ */
+const CSS_PX_PER_INCH = 96;
+
+/** 3 位小数，并去掉多余的 0：1280 → 13.333in、720 → 7.5in（打印驱动本身按点取整，再长没意义）。 */
+const toInches = (px: number): string => {
+  const fixed = (px / CSS_PX_PER_INCH).toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+  return `${fixed}in`;
+};
+
+/**
+ * `@media print` 整块（TASK-S10 第 2.2 节）。
+ *
+ * 屏幕态与打印态的四处根本差异，必须逐条掰回来：
+ * 1. 屏幕用 `display: none/block` 只让一页参与布局 —— 打印要把**所有**页排出来，
+ *    所以除了 `display: block !important`，还得把 `position: absolute` 改回 `relative`，
+ *    否则 N 页全叠在 (0,0)，只会打出一页。
+ * 2. 屏幕用 `transform: scale()` 适配窗口 —— print 里必须 `none !important`。
+ *    注意 `!important` 在这里是**必需的**：deck 的 transform 是放映脚本写在 **inline style** 上的，
+ *    而作者样式表里的 `!important` 优先级高于普通 inline 声明，这是唯一能压住它的写法。
+ * 3. `html/body { height: 100% }` + `body { overflow: hidden }` + flex 居中都是屏幕态的东西：
+ *    打印时 height 100% 会把 body 固定成一页高、overflow: hidden 会把第 2 页起全裁掉。
+ * 4. 背景色默认**不打印**（浏览器的「背景图形」选项）—— 用 `print-color-adjust: exact` 强制带上，
+ *    否则深色主题会被打成白页，与编辑器不一致。
+ *
+ * 分页双写：现代内核认 `break-after: page`，老内核只认 `page-break-after: always`。
+ * 最后一页必须把分页取消，否则会多出一张空白页。
+ *
+ * deck 的高度写 `auto` 而不是页高：三页各 720px 叠起来是 2160px，
+ * 固定成 720px 会让后两页变成「溢出容器」，分页结果依赖浏览器对溢出内容的处理；
+ * auto 让容器高度正好等于 N × 页高，分页由每页自己的 break-after 决定（可预测）。
+ */
+const printMediaBlock = (doc: Doc): string => {
+  const w = doc.page.w;
+  const h = doc.page.h;
+  return `@media print {
+  @page { size: ${toInches(w)} ${toInches(h)}; margin: 0; }
+
+  html, body { height: auto !important; background: #ffffff !important; }
+  body {
+    display: block !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #ape-deck {
+    transform: none !important;
+    transform-origin: 0 0 !important;
+    display: block !important;
+    width: ${w}px;
+    height: auto !important;
+    background: transparent;
+  }
+
+  .ape-slide {
+    position: relative;
+    display: block !important;
+    left: auto;
+    top: auto;
+    width: ${w}px;
+    height: ${h}px;
+    animation: none !important;
+    opacity: 1 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+  .ape-slide:last-child { break-after: auto; page-break-after: auto; }
+
+  .ape-hud, .ape-warn, #ape-warn, .ape-print-btn { display: none !important; }
+
+  body, #ape-deck, .ape-slide {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}`;
+};
+
+/**
  * 生成导出产物的全部样式。
  *
  * 结构约定：
@@ -124,7 +208,7 @@ body {
 .ape-warn {
   position: fixed;
   right: 16px;
-  bottom: 46px;
+  bottom: 82px;
   max-width: min(560px, calc(100vw - 32px));
   padding: 8px 30px 8px 12px;
   border-radius: 4px;
@@ -155,6 +239,27 @@ body {
   transform: translateY(-50%);
 }
 .ape-warn-close:hover { background: rgba(58, 47, 12, 0.14); }
+.ape-print-btn {
+  position: fixed;
+  right: 16px;
+  bottom: 44px;
+  padding: 2px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  background: rgba(20, 19, 15, 0.72);
+  color: #ffffff;
+  font-family: "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: nowrap;
+  opacity: 0.6;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 120ms ease;
+}
+.ape-print-btn:hover { opacity: 1; }
+.ape-print-btn:focus-visible { opacity: 1; outline: 2px solid rgba(255, 255, 255, 0.6); outline-offset: 1px; }
 .ape-line-arrow::after {
   content: "";
   position: absolute;
@@ -167,5 +272,5 @@ body {
   border-bottom: calc(var(--ape-arrow) * 0.5) solid transparent;
   border-left: var(--ape-arrow) solid var(--ape-color);
 }
-`;
+${printMediaBlock(doc)}`;
 };
