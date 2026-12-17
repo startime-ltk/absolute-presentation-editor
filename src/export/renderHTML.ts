@@ -192,8 +192,9 @@ export const embeddedFontCss = (): string => fontCssCache ?? '';
 /**
  * 读取两个 woff2 → base64 → @font-face。**只在点「导出」时调用。**
  *
- * 失败会 reject（网络 / 404 / 空文件），调用方必须把错误原文显示给用户：导出的产物如果没有字体，
- * 用户拿到的是「在别人机器上会变形」的文件，静默降级比报错危险得多。
+ * 失败会 reject（网络 / 404 / 空文件），调用方必须用 formatFontError() 把错误转成文案再显示：
+ * 网络错误换成人话（Failed to fetch 用户既看不懂也无从下手），404 / 字节异常保留原文（修法不同）。
+ * 导出的产物如果没有字体，用户拿到的是「在别人机器上会变形」的文件，静默降级比报错危险得多。
  */
 export const loadFontFaceCss = (): Promise<string> => {
   if (fontCssCache !== null) return Promise.resolve(fontCssCache);
@@ -223,6 +224,39 @@ export const loadFontFaceCss = (): Promise<string> => {
   });
   return pending;
 };
+
+/**
+ * 网络类字体加载失败的统一人话文案（BUGFIX-2026-12-17）。
+ *
+ * fetch 在「本地服务停了 / 断网」时抛 TypeError: Failed to fetch，直接给用户看这串英文
+ * 既看不懂也无从下手。这里翻成可操作的中文，并明说「不会静默跳过」——中止是设计，不是 bug。
+ * 三处入口（导出 / 静态版 / 打印）共用这一份，文案不会各写各的。
+ */
+export const FONT_NETWORK_ERROR_MESSAGE =
+  '字体文件加载失败，可能是本地服务已停止或网络中断。\n' +
+  '请确认浏览器还能正常访问当前地址，然后重试导出。\n' +
+  '（字体必须内嵌，否则导出的文件在别人机器上会变形，所以这里不会跳过。）';
+
+/** 网络类错误的特征词：fetch 的 TypeError 消息各内核略有差异，统一按消息判定。 */
+const NETWORK_ERROR_RE =
+  /failed to fetch|networkerror|network error|fetch failed|load failed|network is unreachable|offline|网络|离线/i;
+
+/** 是不是「网络类」错误。HTTP 404 / 字节异常不含这些词，走原文分支。 */
+export const isFontNetworkError = (err: unknown): boolean => {
+  const message = err instanceof Error ? err.message : String(err ?? '');
+  return typeof message === 'string' && NETWORK_ERROR_RE.test(message);
+};
+
+/**
+ * loadFontFaceCss 抛出的错误 → 给用户看的文案。
+ * 只包装网络类错误；HTTP 404 / 文件字节数异常这类有独立修法的错误原文照搬。
+ */
+export const formatFontError = (err: unknown): string =>
+  isFontNetworkError(err)
+    ? FONT_NETWORK_ERROR_MESSAGE
+    : err instanceof Error
+      ? err.message
+      : String(err);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 六种节点

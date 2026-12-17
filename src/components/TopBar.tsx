@@ -7,6 +7,7 @@ import { centeredBox, fileToDataUrl } from '../utils/image';
 import {
   exportFileName,
   fontsUsedBy,
+  formatFontError,
   loadFontFaceCss,
   renderDocHTML,
   renderStaticHTML,
@@ -33,6 +34,15 @@ const NOTICE_MS = 8000;
 
 /** 导出按钮的 title：让用户在点之前就知道代价（TASK-V11 第 5 节）。 */
 const EXPORT_TITLE = '导出单文件 HTML（双击即可放映）· 将内嵌字体，文件约 3.6 MB';
+
+/**
+ * 字体加载失败的统一提示（BUGFIX-2026-12-17）。
+ *
+ * 人话部分由 formatFontError 决定：网络错误换成可操作中文，HTTP 404 / 字节异常保留原文。
+ * 三处入口只各自补「哪个动作」与「没做成什么」，人话本体逐字共用，不再各写各的。
+ */
+const fontFailureAlert = (action: string, err: unknown, notDone: string): string =>
+  `${action}失败：\n\n${formatFontError(err)}\n\n${notDone}`;
 
 const EPS = 1e-4;
 
@@ -254,8 +264,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
       html = renderDocHTML(doc);
     } catch (err) {
       setExporting(false);
-      const message = err instanceof Error ? err.message : String(err);
-      window.alert(`导出失败：${message}\n\n没有生成文件。字体未内嵌时导出的 HTML 在别人机器上会换行错位。`);
+      window.alert(fontFailureAlert('导出', err, '没有生成文件。字体未内嵌时导出的 HTML 在别人机器上会换行错位。'));
       return;
     }
     setExporting(false);
@@ -282,8 +291,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
       html = renderStaticHTML(doc);
     } catch (err) {
       setExportingStatic(false);
-      const message = err instanceof Error ? err.message : String(err);
-      window.alert(`导出静态版失败：${message}\n\n没有生成文件。`);
+      window.alert(fontFailureAlert('导出静态版', err, '没有生成文件。'));
       return;
     }
     setExportingStatic(false);
@@ -308,8 +316,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
     try {
       await printDocHTML(doc, { pageSize: printPaper, pageNumbers: printNumbers });
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      window.alert(`打印失败：${message}\n\n没有弹出打印对话框。`);
+      window.alert(fontFailureAlert('打印', err, '没有弹出打印对话框。'));
     } finally {
       setPrinting(false);
     }

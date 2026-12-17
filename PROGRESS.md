@@ -1,6 +1,6 @@
 # PROGRESS · APE
 
-> 最后更新：2026-12-17
+> 最后更新：2026-12-17（BUGFIX：字体加载失败说人话 + e2e 不再杀用户服务）
 > 当前版本：**v2.1（S1—S15）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片 / 线条 / 形状 / 表格 + 组合 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + 单元格选区与合并拆分 + Canvas / Inspector 拆分 + 插入不重叠 + 拖动吸附 / 参考线 + 三个内置模板 + 打印 / PDF + 拖框裁图 + 表格缩放同步 / 手柄按屏幕尺寸 / 原图缓存 + 等距吸附 / 打印纸张与页码 / 5 页完整示例 + **一条命令的自动化回归 `npm run e2e`**）
 > 状态：可运行、可编辑、可持久化、可撤销重做，**并且可交付** —— 一键导出一个双击就能放映的单文件 HTML，
 > 编辑器内可放映预览（放映层加载的就是导出那一份 HTML，两份天然同源）。
@@ -809,3 +809,40 @@ vite preview 因 `--strictPort` 起不来，`waitHttp` 也被旧 preview 满足 
 
 `groups.mjs` 顶层读 `process.env.APE_E2E_CDP_PORT` 时，`run.mjs` 的 `main()` 还没跑，拿到的是默认值
 9222（已失效）。`file://` 开产物的 `openTarget` 因此找不到 target。解法：端口在使用时（函数体内）再读 env。
+
+---
+
+## 十八、BUGFIX（2026-12-17）：字体加载失败说人话 + e2e 不再杀用户服务
+
+> 用户真机上抓到的 bug：页面已加载好、服务进程后来停了，点导出 / 打印弹 `Failed to fetch`；
+> 且上一轮 Lead 跑 `npm run e2e` 时把用户正在用的 4173 服务杀掉了。修 bug，非新功能。
+
+| # | 修复 | 位置 | 验证 |
+|---|---|---|---|
+| 90 | 网络类字体错误翻成可操作中文，HTTP 404 / 字节异常保留原文，中止行为不变 | `export/renderHTML.ts`（`formatFontError`）+ `TopBar.tsx`（`fontFailureAlert` 三处共用） | 停服后三处均弹「字体文件加载失败，可能是本地服务已停止或网络中断…」，零英文 `Failed to fetch`（`verify-font-error.mjs` 10/10） |
+| 91 | e2e 只管理自己启动的进程：删 `killStale()`、改绑 4174、启动前只读探测、只清自己 spawn 的进程 | `tests/e2e/run.mjs`、`cdp.mjs`、`groups.mjs` | 长驻 4173（pid 32440）下 `npm run e2e` 57/57 全过，跑完 4173 仍 200、4174 已释放 |
+
+### 回归（四条，全部实测）
+
+1. 起 detached 的 `vite preview --port 4173`（pid 32440）→ HTTP 200；
+2. `npm run e2e` → PASS 57 / FAIL 0，exit 0；
+3. 跑完 4173 仍 pid 32440、HTTP 200；4174 无监听、无残留 Edge；
+4. 停服后 `node tests/e2e/verify-font-error.mjs <pid>` → PASS 10 / FAIL 0，三处提示全是中文。
+
+### 新踩的坑
+
+**坑 52：`killStale()` 按端口 / 命令行 taskkill 会杀掉用户正在用的服务**
+
+`tests/e2e/run.mjs` 旧版在启动前和收尾各调一次 `killStale()`：对占 4173 的 `node/cmd/msedge`
+以及所有带 `--remote-debugging-port` 的 Edge 一律 `taskkill /T /F`。 Lead 验收时用户正在 4173 上用编辑器，
+服务因此消失，页面虽然还在内存里，但点导出时 fetch 两个 3.6MB woff2 失败 —— 这正是用户抓到的现象。
+**解法**：e2e 彻底让开 4173，改绑 4174；删除任何按端口 / 命令行杀进程的逻辑；清理只对自己 spawn 的
+子进程按 PID 操作；4174 万一被占就明确失败、不杀占用者。
+**判据**：起一个 long-lived 4173 服务，`npm run e2e` 跑完后它必须还活着（HTTP 200、PID 不变）。
+
+**坑 53：网络错误按 `instanceof TypeError` 判定会漏内核差异，按消息特征词才稳**
+
+`fetch` 网络失败在各内核里消息不同（`Failed to fetch` / `NetworkError when attempting to fetch resource` /
+`fetch failed`），但都不是我们主动抛的 HTTP 404 / 字节异常。解法：只按消息特征词判定（见
+`renderHTML.ts` 的 `NETWORK_ERROR_RE`），404 / 字节异常原文照搬。
+**判据**：停服后三处 alert 含「字体文件加载失败」且不含 `Failed to fetch`；404 文案一字不改。

@@ -16,7 +16,7 @@ import {
   selInfo, editorState, kv, nodeOf, tableOf, makeQuadPng, colorNear,
 } from './fixtures.mjs';
 
-const APP = 'http://127.0.0.1:4173/';
+const APP = 'http://127.0.0.1:4174/';
 const BLANK = { x: 300, y: 760 };
 
 /** 全程收集未捕获异常 / console.error / log error。 */

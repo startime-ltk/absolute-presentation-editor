@@ -1,15 +1,21 @@
 /**
- * tests/e2e/run.mjs — npm run e2e 入口（S15 固化）
+ * tests/e2e/run.mjs — npm run e2e 入口（S15 固化 / BUGFIX-2026-12-17）
  *
- * 一条命令：vite build → preview:4173 → 全新 profile 的 headless Edge →
+ * 一条命令：vite build → preview:4174 → 全新 profile 的 headless Edge →
  * G1—G7 → 清理进程 → 失败 exit 非 0。
  *
  * 遵循 PROGRESS 坑 3/7/10/19：
  *  - profile 放 %TEMP%（不放项目目录，否则 vite 文件监听被浏览器独占的 Cookies 打崩）；
  *  - 每次全新 bundle；结尾显式 exit；看门狗兜底；
- *  - 启动前清掉占着 4173 的旧 preview 与占着 CDP 端口的旧 headless Edge（否则
- *    --strictPort 会让新 preview 起不来，测试偷偷跑在旧进程上 —— 本轮实测踩到）；
  *  - CDP 端口用动态空闲端口，避免与历史会话残留冲突。
+ *
+ * ── BUGFIX 2026-12-17：e2e 只管理自己启动的进程 ──────────────────────────────
+ * 之前 killStale() 会 taskkill 任何占 4173 的进程 —— 那正是用户正在用的服务被杀的原因。
+ * 现在：
+ *  1. e2e 端口从 4173 换成 **4174**，4173 留给用户自己的常驻服务，e2e 连碰都不碰；
+ *  2. 删除 killStale()，不再按端口 / 命令行去杀任何进程；
+ *  3. 清理只对自己 spawn 的 previewProc / edgeProc 按 PID 调 killProcTree。
+ * 验收口径同步改成：「e2e 自己启动的进程被清理，用户原有的 4173 服务不受影响」。
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,7 +27,9 @@ import { runGroups } from './groups.mjs';
 import { finish } from './runner.mjs';
 
 const ROOT = process.cwd();
-const APP = 'http://127.0.0.1:4173/';
+/** e2e 专用端口：4173 是给用户常驻服务用的，e2e 永不占用、永不清理它。 */
+const APP_PORT = 4174;
+const APP = `http://127.0.0.1:${APP_PORT}/`;
 const VITE_BIN = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 
 let cdpPort = 0;
@@ -54,25 +62,18 @@ function findEdge() {
   throw new Error('找不到 msedge.exe（固定路径与 where 都失败）');
 }
 
-/** 终止指定 CDP 端口 / 4173 端口上的旧进程，以及所有 headless 测试 Edge。 */
-function killStale() {
-  if (process.platform !== 'win32') return;
-  const ps = spawnSync('powershell', ['-NoProfile', '-Command', `
-    $ports = @(4173, ${cdpPort || 9222});
-    foreach ($port in $ports) {
-      $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue;
-      foreach ($c in $conns) {
-        $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($c.OwningProcess)" -ErrorAction SilentlyContinue;
-        if ($p -and $p.Name -in @('node.exe','cmd.exe','msedge.exe')) {
-          taskkill /PID $p.ProcessId /T /F 2>$null | Out-Null;
-        }
-      }
-    }
-    $edges = Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" -ErrorAction SilentlyContinue |
-      Where-Object { $_.CommandLine -match '--remote-debugging-port' };
-    foreach ($e in $edges) { taskkill /PID $e.ProcessId /T /F 2>$null | Out-Null; }
-  `], { stdio: 'ignore' });
-  void ps;
+/**
+ * 端口是否已被占用（只读探测，绝不清理占用者）。
+ *
+ * e2e 专用端口 4174 万一被占，就明确失败退出 —— 不会像旧 killStale() 那样去 taskkill
+ * 占用者：那可能是别人的服务（4173 事故的根因）。清理由调用方自己决定。
+ */
+function portInUse(port) {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once('error', () => resolve(true));
+    srv.listen(port, '127.0.0.1', () => srv.close(() => resolve(false)));
+  });
 }
 
 function runNode(scriptArgs, opts = {}) {
@@ -105,6 +106,7 @@ function killProcTree(proc) {
   }
 }
 
+/** 只清理 e2e 自己 spawn 的进程（CDP 连接 + edgeProc + previewProc），不碰任何外部进程。 */
 function cleanup() {
   if (client) { try { client.close(); } catch { /* noop */ } client = null; }
   killProcTree(edgeProc);
@@ -124,33 +126,33 @@ function cleanupProfile() {
 const watchdog = setTimeout(() => {
   console.error('[e2e] 看门狗超时（15 分钟），强制清理并退出 3');
   cleanup();
-  killStale();
   cleanupProfile();
   process.exit(3);
 }, 15 * 60 * 1000);
 watchdog.unref?.();
 
 async function main() {
-  // 0) 选空闲 CDP 端口，清掉历史残留（旧 preview / 旧 headless Edge）
+  // 0) 选空闲 CDP 端口（只做只读探测，不杀任何残留进程）
   cdpPort = await freePort();
   process.env.APE_E2E_CDP_PORT = String(cdpPort);
-  log('0/5 清理历史残留进程（4173 / CDP ' + cdpPort + '）…');
-  killStale();
-  await sleep(400);
+  log('0/5 选空闲 CDP 端口 ' + cdpPort + '（e2e 只管自己启动的进程，不碰 4173）…');
 
   // 1) build
   log('1/5 vite build …');
   const buildCode = runNode(['build']);
   if (buildCode !== 0) throw new Error(`vite build 失败，exit=${buildCode}`);
 
-  // 2) preview（严格端口，确保测得是刚 build 的产物）
-  log('2/5 vite preview --port 4173 --strictPort …');
-  previewProc = spawn(process.execPath, [VITE_BIN, 'preview', '--port', '4173', '--strictPort'], {
+  // 2) preview（e2e 专用端口 4174；启动前只读检查，有人占就明确失败，绝不 taskkill 别人）
+  log(`2/5 vite preview --port ${APP_PORT} --strictPort …`);
+  if (await portInUse(APP_PORT)) {
+    throw new Error(`e2e 专用端口 ${APP_PORT} 已被占用；不会杀掉占用者，请释放后重试（4173 上的用户服务与 e2e 无关）。`);
+  }
+  previewProc = spawn(process.execPath, [VITE_BIN, 'preview', '--port', String(APP_PORT), '--strictPort'], {
     cwd: ROOT,
     stdio: 'ignore',
   });
   await waitHttp(APP);
-  log('preview 已就绪');
+  log('preview 已就绪（' + APP + '）');
 
   // 3) headless Edge（全新 profile 放 %TEMP%，坑 19）
   log('3/5 起全新 profile 的 headless Edge …');
@@ -173,10 +175,9 @@ async function main() {
   client = await connect(cdpPort, APP);
   await runGroups(client);
 
-  // 5) 清理
-  log('5/5 清理浏览器 / preview 进程 …');
+  // 5) 清理（只清 e2e 自己启动的进程；4173 上的用户服务绝不触碰）
+  log('5/5 清理 e2e 自己启动的浏览器 / preview 进程 …');
   cleanup();
-  killStale(); // 兜底扫尾：确保没有残留 msedge / vite preview
   cleanupProfile();
   clearTimeout(watchdog);
   finish(); // 打印统计并 exit（失败 → 1）
@@ -187,7 +188,6 @@ main().catch((err) => {
   import('./runner.mjs').then(({ check }) => {
     check('e2e 生命周期无异常', false, (err && err.message) || String(err));
     cleanup();
-    killStale();
     cleanupProfile();
     clearTimeout(watchdog);
     finish();

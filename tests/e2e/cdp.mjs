@@ -5,7 +5,7 @@
  * 收成一份。只用 Node 内置模块（ws 走全局 WebSocket，Node 22+ 自带）。
  *
  * 血泪约定（来自 TASK-S15 §7 / PROGRESS 坑 7/9/10/19/23）：
- *  - connect() 按 URL 含 4173 找 target，绝不 find(type==='page')（Edge 的
+ *  - connect() 按 URL 含 4174 找 target，绝不 find(type==='page')（Edge 的
  *    edge://sync-confirmation-dialog/ 会抢标签）。
  *  - 连接后立刻 Emulation.setDeviceMetricsOverride(1440×900)，否则 headless
  *    默认 500×320，画布点落在视口外（坑 9）。
@@ -17,9 +17,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export const APP_URL = 'http://127.0.0.1:4173/';
+export const APP_URL = 'http://127.0.0.1:4174/';
 
-/** 轮询 /json/list，按 URL 含 4173 找应用标签（不按 type==='page' 瞎抓）。 */
+/** 轮询 /json/list，按 URL 含 4174 找应用标签（不按 type==='page' 瞎抓）。 */
 async function findAppTarget(port, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;
   let fallback = null;
@@ -27,7 +27,7 @@ async function findAppTarget(port, timeoutMs = 30000) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
       const app = list.find(
-        (t) => t.type === 'page' && typeof t.url === 'string' && t.url.includes('4173') && typeof t.webSocketDebuggerUrl === 'string',
+        (t) => t.type === 'page' && typeof t.url === 'string' && t.url.includes('4174') && typeof t.webSocketDebuggerUrl === 'string',
       );
       if (app) return app;
       fallback = list.find((t) => t.type === 'page' && typeof t.webSocketDebuggerUrl === 'string') ?? fallback;
@@ -36,7 +36,7 @@ async function findAppTarget(port, timeoutMs = 30000) {
     }
     await sleep(250);
   }
-  // 兜底：把一个已存在的 page 标签导航到 APP，再重新找（仅当确实没有 4173 标签时）。
+  // 兜底：把一个已存在的 page 标签导航到 APP，再重新找（仅当确实没有 4174 标签时）。
   if (fallback) {
     const tmp = new WebSocket(fallback.webSocketDebuggerUrl);
     await new Promise((res, rej) => {
@@ -48,7 +48,7 @@ async function findAppTarget(port, timeoutMs = 30000) {
     tmp.close();
     return findAppTarget(port, 8000);
   }
-  throw new Error(`找不到 URL 含 4173 的 CDP target（port=${port}）`);
+  throw new Error(`找不到 URL 含 4174 的 CDP target（port=${port}）`);
 }
 
 export class CdpClient {
@@ -312,7 +312,7 @@ export async function openTarget(parent, port, url, disableJs = false) {
   return { client, targetId };
 }
 
-/** 连接应用标签：按 URL 含 4173 过滤，设视口，启用必需 domain。 */
+/** 连接应用标签：按 URL 含 4174 过滤，设视口，启用必需 domain。 */
 export async function connect(port = 9222, appUrl = APP_URL) {
   const target = await findAppTarget(port);
   const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -329,7 +329,7 @@ export async function connect(port = 9222, appUrl = APP_URL) {
   await client.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   // 确保落在应用页（connect 可能被调在初次导航前后）。
   const url = await client.eval(`location.href`).catch(() => '');
-  if (typeof url !== 'string' || !url.includes('4173')) {
+  if (typeof url !== 'string' || !url.includes('4174')) {
     await client.send('Page.navigate', { url: appUrl });
   }
   await client.waitApp();
