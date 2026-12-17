@@ -45,7 +45,7 @@ HTML 能同时解决前两条：字体可以随文件走，坐标可以写死在
 
 ---
 
-## 当前进度（v2.0 · 功能项已清空）
+## 当前进度（v2.1 · 功能项与技术债均已清空）
 
 | 冲刺 | 内容 | 状态 |
 |---|---|---|
@@ -79,6 +79,12 @@ HTML 能同时解决前两条：字体可以随文件走，坐标可以写死在
 
 ---
 
+## 产物样本
+
+不想装环境就想看效果？直接打开 [samples/demo.html](samples/demo.html)（放映版）或
+[samples/demo-static.html](samples/demo-static.html)（静态版）。
+
+两份都是真实导出的 5 页示例，字体内嵌、零外部请求、`file://` 双击可用。详见 [samples/README.md](samples/README.md)。
 ## 跑起来
 
 ```bash
