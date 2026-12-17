@@ -1,5 +1,5 @@
 appId: com.ape.editor
-productName: APE
+productName: APE - Absolute Presentation Editor
 
 directories:
   output: release/
@@ -19,16 +19,16 @@ extraMetadata:
 
 win:
   target:
+    - nsis
     - portable
-  artifactName: APE-${version}-${arch}-portable.${ext}
+  artifactName: ${productName}-${version}-${arch}.${ext}
 
 nsis:
-  script: build/installer.nsi
   createDesktopShortcut: true
   createStartMenuShortcut: true
   oneClick: false
   allowToChangeInstallationDirectory: true
 
-# portable 必须单独命名，否则与 NSIS 用同一个 artifactName 会互相覆盖
+# portable 单独命名，避免与 NSIS 共用 artifactName 互相覆盖
 portable:
   artifactName: ${productName}-${version}-${arch}-portable.${ext}

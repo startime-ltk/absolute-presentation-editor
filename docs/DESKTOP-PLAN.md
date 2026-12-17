@@ -1,6 +1,6 @@
 # APE PC 客户端方案（对标 WPS 桌面端）
 
-> 状态：**阶段 1+2 已完成（2026-12-17）**；阶段 3+4 待做
+> 状态：**阶段 1+2 已完成（2026-12-17）；阶段 4 已完成（2026-12-17）；阶段 3 待做**
 > 日期：2026-12-17
 > 目标形态：像 WPS 那样的桌面应用——双击图标打开、独立窗口、系统菜单、管本地文件、离线可用
 
@@ -128,12 +128,14 @@ interface StorageAdapter {
 - 系统托盘
 - **验收**：像用 WPS 一样能同时开两三份材料，切换不丢状态
 
-### 阶段 4：打包分发（约 2—3 天）
+### 阶段 4：打包分发（约 2—3 天）✅ 已完成（2026-12-17）
 
-- electron-builder 出 Windows 安装包（NSIS）+ 便携版
-- 自动更新机制
-- 代码签名（可选，但需要证书）
-- **验收**：一个 `.exe` 安装包装完能跑，Start 菜单有图标
+- electron-builder 出 Windows 安装包（NSIS）+ 便携版 ✅ `npm run dist:win` exit 0
+- 自动更新机制 —— 产出 `latest.yml` + `.blockmap`，更新服务端未搭（范围外）
+- 代码签名（可选，但需要证书）—— 无证书，signing 跳过
+- **验收**：一个 `.exe` 安装包装完能跑，Start 菜单有图标 —— 产物已生成、结构已验；真机双击安装 / 打开窗口需正常桌面会话（本 harness 无 GUI，见 HANDOFF-DESKTOP2）
+
+产物：`release/APE - Absolute Presentation Editor-0.0.0-x64.exe`（安装版，约 81 MB）+ 同名 `-portable.exe`（约 75 MB）。详见 `HANDOFF-DESKTOP2.md`。
 
 **总计：约 3—4 周**，每阶段结束都有可用产物。
 

@@ -86,9 +86,17 @@ pm run e2e（57 条断言，零依赖） | 完成 |
 
 ## 桌面版
 
-Windows 单文件版：`npm run dist:win` 后在 `release/` 找到 `APE-0.0.0-x64-portable.exe`（约 75MB），双击即用，无需安装、无需 Node、无需浏览器。
+Windows 桌面版对标 WPS 形态：下载一个 `.exe` → 双击安装 → Start 菜单有图标 → 双击图标打开 APE 编辑器。
+`npm run dist:win` 后在 `release/` 找到两个产物（文件名以实际构建为准）：
 
-在真实桌面可用 `npm run verify:desktop` 验证窗口、菜单、`.ape` 项目文件读写。本仓库的自动化验证无法启动 GUI 窗口，真机双击验证需用户完成。
+- **`APE - Absolute Presentation Editor-0.0.0-x64.exe`**（安装版，约 81 MB）：双击安装，可选安装目录，创建桌面 + Start 菜单快捷方式。
+- **`APE - Absolute Presentation Editor-0.0.0-x64-portable.exe`**（免安装版，约 75 MB）：双击即用，无需安装、无需 Node、无需浏览器。
+
+在真实 Windows 桌面上：双击安装版完成安装 → 双击桌面图标打开编辑器 → 可用 `npm run verify:desktop` 补验窗口、菜单、`.ape` 项目文件读写。
+本仓库的自动化会话无法启动 GUI 窗口（见 `HANDOFF-DESKTOP1.md` / `HANDOFF-DESKTOP2.md`），真机双击安装 / 打开窗口需用户完成。
+
+> 当前使用 Electron 默认图标，正式发布前需替换为 APE 品牌图标（`build/installer.ico`）。
+
 ## 产物样本
 
 不想装环境就想看效果？直接打开 [samples/demo.html](samples/demo.html)（放映版）或

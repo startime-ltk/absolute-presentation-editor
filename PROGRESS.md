@@ -1,7 +1,7 @@
 # PROGRESS · APE
 
-> 最后更新：2026-12-17（S16：PPTX 双向可编辑导出 / 导入 + DESKTOP-1：Electron 桌面壳 + .ape 项目文件）
-> 当前版本：**v2.4（S1—S16 + DESKTOP-1 Electron 桌面壳 + .ape 项目文件）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片 / 线条 / 形状 / 表格 + 组合 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + 单元格选区与合并拆分 + Canvas / Inspector 拆分 + 插入不重叠 + 拖动吸附 / 参考线 + 三个内置模板 + 打印 / PDF + 拖框裁图 + 表格缩放同步 / 手柄按屏幕尺寸 / 原图缓存 + 等距吸附 / 打印纸张与页码 / 5 页完整示例 + **一条命令的自动化回归 `npm run e2e`**）
+> 最后更新：2026-12-17（S16：PPTX 双向可编辑导出 / 导入 + DESKTOP-1：Electron 桌面壳 + .ape 项目文件 + DESKTOP-2：Windows NSIS 安装包 + 便携版）
+> 当前版本：**v2.5（S1—S16 + DESKTOP-1 Electron 桌面壳 + .ape 项目文件 + DESKTOP-2 Windows 安装包）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片 / 线条 / 形状 / 表格 + 组合 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + 单元格选区与合并拆分 + Canvas / Inspector 拆分 + 插入不重叠 + 拖动吸附 / 参考线 + 三个内置模板 + 打印 / PDF + 拖框裁图 + 表格缩放同步 / 手柄按屏幕尺寸 / 原图缓存 + 等距吸附 / 打印纸张与页码 / 5 页完整示例 + **一条命令的自动化回归 `npm run e2e`**）
 > 状态：可运行、可编辑、可持久化、可撤销重做，**并且可交付** —— 一键导出一个双击就能放映的单文件 HTML，
 > 编辑器内可放映预览（放映层加载的就是导出那一份 HTML，两份天然同源）。
 > v1.1 起字体是**导出时**才读进内存的，所以「同源」的前提是**本会话导出过一次**（详见「已知限制」）。
@@ -937,4 +937,39 @@ vite preview 因 `--strictPort` 起不来，`waitHttp` 也被旧 preview 满足 
 本轮开始时工作树里已有 S16 的未提交改动（v2.3，能力到 98、坑到 58）。
 按文件边界只改了 `docStore.ts` / `TopBar.tsx`（两个文件本来就同时被 S16 与 DESKTOP 触碰，patch 基点是「含 S16 改动的当前工作树」，未回退 S16 任何一行）。
 S16 的 `src/export/pptx.ts` / `src/import/` / `src/export/zip.ts` / `src/utils/unzip.ts` 均未碰。
+
+---
+
+## 二十一、DESKTOP-2 已完成（2026-12-17）：Windows 安装包分发
+
+> 零源码改动（不碰 `src/**` / `electron/**`），只加打包配置。把 DESKTOP-1 的 Electron 壳打成能双击安装的 Windows 安装包。
+
+| # | 能力 | 位置 | 验证 |
+|---|---|---|---|
+| 106 | electron-builder 打包配置：appId `com.ape.editor`、NSIS 安装版 + portable 便携版、桌面 / Start 菜单快捷方式、可选安装目录 | `electron-builder.yml` | `npm run dist:win` exit 0，两目标均产出 |
+| 107 | `dist:win` script（先 build:desktop，再清 `ELECTRON_RUN_AS_NODE` 后 electron-builder）+ electron-builder devDependency | `package.json` | 同上 |
+| 108 | 产物进 `release/` 且被 git 忽略 | `.gitignore` | `git check-ignore` 命中 |
+| 109 | 结构：`win-unpacked/APE.exe` + `resources/app.asar`；asar 内含 `dist-desktop/index.html` / 主进程代码 / 正确 `main` | `release/win-unpacked/` | `npx asar list` + `@electron/asar.extractFile` 实测 |
+| 110 | Web 零回归 | `npm run e2e` | PASS 57 / FAIL 0，exit 0 |
+
+### 产物（release/，约 81 MB 安装版 / 75 MB 便携版）
+
+- `APE - Absolute Presentation Editor-0.0.0-x64.exe`（NSIS 安装版）
+- `APE - Absolute Presentation Editor-0.0.0-x64-portable.exe`（便携版）
+- `win-unpacked/`（解包目录）
+
+### 新踩的坑（本 harness 特有，构建期绕过，不改源码）
+
+**坑 62：electron-builder NSIS 打包末尾会运行生成的 installer 来提取 / 签名卸载器，但本 harness 无交互桌面会话，任何 GUI exe 都以 exit 2 / 0xC0000005 退出（DESKTOP-1 坑 60 的重演）。**
+现象：`process failed 2`，installer 已生成但 build 失败。绕过：patch `node_modules/app-builder-lib/out/targets/nsis/NsisTarget.js` 的 `computeScriptAndSignUninstaller`，让它走纯 Node 的 `UninstallerReader.exec`（从 PE+NSIS 二进制直接拼出卸载器，等价于运行 stub，无需 GUI）。该 patch 在 node_modules 内、不入库；正常桌面会话无需此补丁。
+
+**坑 63：自定义 NSIS 脚本（`nsis.script` 或 build/installer.nsi 被自动检出）会让 electron-builder 跳过卸载器生成，`UNINSTALLER_OUT_FILE` 变空，`File "/oname=..." ""` 报用法错误。** 不要用自定义脚本；用默认模板 + 坑 62 的 patch。
+
+**坑 64：残留的 7za / nsis / elevate 进程会占用 staging 文件，导致下次打包 `EBUSY` 或 7za `0xFFFFFFFF`、`.7z` 为 0 字节。** 打包前先 `Stop-Process -Name 7za,nsis,elevate` 并删 `F:\nsis-tmp`。
+
+### 没做的（如实报告）
+
+- **真机双击安装 / 打开窗口未验证**：本 harness 无交互桌面会话（见 HANDOFF-DESKTOP1 第二节），此项留给用户在正常 Windows 桌面完成。
+- **图标待替换**：当前用 Electron 默认图标，版权清晰，正式发布前替换为 APE 品牌图标；未联网下载任何随机图片。
+- **代码签名**：无证书，signing 跳过（不影响安装与运行，仅 SmartScreen 提示）
 
