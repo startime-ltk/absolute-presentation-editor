@@ -973,3 +973,39 @@ S16 的 `src/export/pptx.ts` / `src/import/` / `src/export/zip.ts` / `src/utils/
 - **图标待替换**：当前用 Electron 默认图标，版权清晰，正式发布前替换为 APE 品牌图标；未联网下载任何随机图片。
 - **代码签名**：无证书，signing 跳过（不影响安装与运行，仅 SmartScreen 提示）
 
+---
+
+## 二十二、DESKTOP-FIX 已完成（2026-12-17）：GPU 硬件加速闪退修复
+
+> 根因由 Lead 定位并实测确认：GPU 硬件加速导致 Chromium 渲染进程崩溃（不带 `--disable-gpu` 20–50 秒闪退）。修复方式：应用内主动关闭硬件加速，用户双击 exe 无需任何命令行参数。
+
+| # | 能力 | 位置 | 验证 |
+|---|---|---|---|
+| 111 | `app.disableHardwareAcceleration()` 调用，位于 `app.whenReady()` **之前**（Electron 文档要求 ready 前调用才生效） | `electron/main.ts` | `npm run build:desktop` exit 0；asar 内 `dist-electron/electron/main.js` 实测含该调用且位于 `whenReady` 之前 |
+| 112 | 新构建替换 `F:\APE-app\`（重建目录）| `release/win-unpacked` → `F:\APE-app\` | 与 `release/win-unpacked` / `APE-Windows/` 三份 app.asar + APE.exe SHA256 完全一致 |
+| 113 | **WMI 启动 + 90 秒存活实测（不带 `--disable-gpu`）** | `temp/desktop-fix/run-precise.mjs` | **T+15/30/46/61/76/91 全部存活，主进程 92 秒全程存活，PASS**；期间 CDP 探页面 title=APE、preload 桥 5 API 齐全、页面非空壳 |
+
+### 验证细节（如实的完整记录）
+
+- WMI 启动：`Invoke-CimMethod Win32_Process Create`，CommandLine = `"F:\APE-app\APE.exe" --remote-debugging-port=9333`（**无 `--disable-gpu`**）
+- 存活判定：按 WMI 返回的主进程 PID 精确判定（`Get-Process -Id <pid>`），不是按进程名统计
+- CDP：`http://127.0.0.1:9333/json/list` 找 page target → WebSocket evaluate：`document.title`=APE、`typeof window.ape`=object、key 集合恰为 `getRecent,getVersion,loadPath,openFile,saveFile`、body 完整渲染
+- 进程监视器（`temp/desktop-fix/process-watch.mjs`）全程记录：窗口内仅我 WMI 启动的那一棵进程树（主进程 + 4 子进程），无外部创建/终止
+
+### 新踩的坑
+
+**坑 65：并行会话会用 `Stop-Process -Name APE` 杀光所有 APE 进程树，会污染 90 秒存活实测**
+现象：新版无参 31s/76s 死、新版+`--disable-gpu` 42s 死、旧版+`--disable-gpu` 11s 死——全部死亡且无任何崩溃痕迹（无 Application Error、无 WER、无 CrashDump），整棵进程树同时消失。
+证据：并行会话的 `one-shot-probe.mjs` 流程是「WMI 启动 APE-Windows\APE.exe --remote-debugging-port=9333 → CDP 探页面 → **`Get-Process | Where-Object { $_.ProcessName -eq 'APE' } | Stop-Process -Force`**」。它探测完会按名字杀掉所有 APE，包括我正在测的实例（同一个端口 9333）。
+解法：① 等并行活动结束（无 node/powershell 触碰、无 9333 监听、无 msedge）后再测；② 存活判定按**自己 WMI 启动返回的主 PID**，不按进程名统计；③ 配进程监视器记录整棵树的创建/消亡，区分「自崩」与「被外部清理」。
+判据：干净窗口内，WMI 返回的主 PID 在 T+91s 仍存活 = PASS。
+
+**坑 66：建房目录用 `electron-builder --dir`（不跑 NSIS），残留 7za 会锁住 release 文件导致 EBUSY**
+现象：`electron-builder --dir` 连续两次报 `EBUSY: resource busy or locked, unlink 'release\win-unpacked\APE.exe'`。
+原因：electron-builder cache 里的 7za（`AppData\Local\electron-builder\Cache\7zip...`）残留进程占用 staging 文件（坑 64 重演）。
+解法：打包前 `Stop-Process -Name 7za,nsis,elevate` + 删除整个 `release/` 再跑，一次成功。
+
+**坑 67：PowerShell 单行内嵌 node 脚本时的引号转义灾难**
+现象：`node -e "const asar=require('@electron/asar'); ...extractFile(p, '\\dist-electron\\electron\\main.js')..."` 在 PowerShell 下反复丢反斜杠/引号，报 `Expected ',', got ':'` 或 `was not found in this archive`。
+解法：多行 node 逻辑一律写成 `.mjs` 脚本文件再执行（`temp/desktop-fix/check-asar*.mjs`）。这与坑 43 同理（命令行拼字符串只适合极短代码）。
+
