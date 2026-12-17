@@ -584,3 +584,107 @@ ${runtime}</script>
 </html>
 `;
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// B · 静态降级版（TASK-S14-BC）
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 静态版的「壳」CSS。
+ *
+ * 放映版样式表（buildStyleSheet）已经把 @font-face / 字体栈 / 线段箭头 ::after /
+ * 打印 @page 全部生成好了。静态版只在其后追加这一段覆盖规则，把放映壳的
+ * 「只显示当前页 + transform 缩放 + flex 居中」掰回「所有页顺序铺开 + 固定画布尺寸
+ * + 自然滚动」。节点的内联排版样式（字号 / 行高 / 字重 / 对齐 / 绝对定位）一个字
+ * 都不碰 —— 所以同一页的几何与放映版逐像素一致，差别真的只在壳。
+ *
+ * 不写 <script>、不写任何内联事件、不引入任何外链。
+ */
+const STATIC_SHELL_CSS = (w: number, h: number): string => `
+/* 静态降级版壳：所有页从上到下顺序铺开，无脚本、无翻页、无 HUD */
+html, body { height: auto !important; min-height: 100%; }
+body {
+  display: block !important;
+  align-items: initial !important;
+  justify-content: initial !important;
+  overflow: visible !important;
+  margin: 0;
+  padding: 16px 0;
+  background: #14130f;
+}
+#ape-deck {
+  transform: none !important;
+  transform-origin: 0 0 !important;
+  display: block !important;
+  width: ${w}px !important;
+  height: auto !important;
+  margin: 0 auto;
+}
+.ape-slide, .ape-slide.is-active {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  display: block !important;
+  width: ${w}px !important;
+  height: ${h}px !important;
+  margin: 0 auto 24px;
+  animation: none !important;
+  opacity: 1 !important;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.ape-slide:last-child { margin-bottom: 0; }
+.ape-slide-stage { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
+.ape-page-no, .ape-hud, .ape-warn, .ape-print-btn { display: none !important; }
+@media print {
+  body { padding: 0 !important; }
+  #ape-deck { margin: 0 !important; }
+  .ape-slide, .ape-slide.is-active { margin: 0 !important; }
+}
+`;
+
+/** 静态版文件名：复用放映版命名规则，只在扩展名前插 -static。 */
+export const staticExportFileName = (doc: Doc): string => exportFileName(doc).replace(/\.html$/, '-static.html');
+
+/**
+ * 静态降级版入口：Doc → 无脚本、所有页顺序铺开的单文件 HTML。
+ *
+ * 与放映版共用 renderSlide / renderNode / 六种节点渲染 / textBoxStyle / resolveColor，
+ * 唯一区别是壳：没有放映脚本、没有 HUD / 页码 / 打印按钮 / 缺字条，所有页 display:block。
+ * 字体仍然内嵌（复用 embeddedFontCss()），图片仍是文档里的 data URL。
+ *
+ * 同步函数：要「保证带字体」的调用方先 await loadFontFaceCss()，与放映版同规。
+ */
+export function renderStaticHTML(doc: Doc): string {
+  const title = doc.meta.title.trim().length > 0 ? doc.meta.title.trim() : '未命名';
+  const total = doc.slides.length;
+  // pageNumbers 关掉：静态版没有页码（放映版的页码是打印辅助，这里不该出现）。
+  const staticOptions: PrintOptions = { pageSize: 'wide', pageNumbers: false };
+  const slides =
+    doc.slides.length > 0
+      ? doc.slides.map((slide, i) => renderSlide(slide, doc, i, staticOptions, total))
+      : [renderSlide({ id: 'empty', nodes: [], bg: null }, doc, 0, staticOptions, 1)];
+  const needsFonts = fontsUsedBy(doc).length > 0;
+  const fontCss = needsFonts ? embeddedFontCss() : '';
+  const pageStyle: CSSProperties = { width: doc.page.w, height: doc.page.h };
+  const css = `${buildStyleSheet(doc, fontCss, staticOptions)}\n${STATIC_SHELL_CSS(doc.page.w, doc.page.h)}`;
+
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHtml(title)}（静态版）</title>
+<style>
+${css}</style>
+</head>
+<body>
+<div id="ape-deck" data-static="true" data-w="${doc.page.w}" data-h="${doc.page.h}"${styleAttr(pageStyle)}>
+${slides.join('\n')}
+</div>
+</body>
+</html>
+`;
+}

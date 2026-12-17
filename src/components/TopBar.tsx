@@ -4,7 +4,14 @@ import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
 import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H } from '../model/factory';
 import { centeredBox, fileToDataUrl } from '../utils/image';
-import { exportFileName, fontsUsedBy, loadFontFaceCss, renderDocHTML } from '../export/renderHTML';
+import {
+  exportFileName,
+  fontsUsedBy,
+  loadFontFaceCss,
+  renderDocHTML,
+  renderStaticHTML,
+  staticExportFileName,
+} from '../export/renderHTML';
 import { printDocHTML } from '../export/print';
 import TopBarTemplates from './TopBarTemplates';
 
@@ -83,6 +90,8 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
+  /** 「导出静态版」进行中：读字体 + 拼长文档，禁用按钮防止连点。 */
+  const [exportingStatic, setExportingStatic] = useState(false);
   /** 「导出 PDF」进行中：从读字体到打印对话框关闭为止都算，防止连点弹两个对话框。 */
   const [printing, setPrinting] = useState(false);
   /** S13-P2：打印选项面板。面板开着时点「开始打印」才真的打印。 */
@@ -207,6 +216,22 @@ export default function TopBar({ onPresent }: TopBarProps) {
     }
   };
 
+  /** 把 HTML 字符串落成一个文件：放映版与静态版共用同一份下载样板。 */
+  const saveHtmlFile = (html: string, fileName: string): number => {
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    // 立刻 revoke 会让部分浏览器的下载中断，给足时间再回收。
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return blob.size;
+  };
+
   /**
    * 导出单文件 HTML。
    *
@@ -235,19 +260,35 @@ export default function TopBar({ onPresent }: TopBarProps) {
     }
     setExporting(false);
 
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = exportFileName(doc);
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    // 立刻 revoke 会让部分浏览器的下载中断，给足时间再回收。
-    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-    const mb = blob.size / (1024 * 1024);
+    const size = saveHtmlFile(html, exportFileName(doc));
+    const mb = size / (1024 * 1024);
     showNotice(`已导出 ${mb.toFixed(2)} MB${needsFonts ? '（内嵌字体）' : '（无文本，未嵌字体）'}`);
+  };
+
+  /**
+   * 导出静态降级版（TASK-S14-BC · B）。
+   *
+   * 与「导出」唯一的差别是渲染函数：renderStaticHTML 产出无脚本、所有页顺序铺开的
+   * 单文件 HTML。仍然先 await 字体（同一份内嵌 CSS），文件名加 -static 后缀。
+   */
+  const onExportStatic = async () => {
+    if (exportingStatic) return;
+    const doc = useDocStore.getState().doc;
+    const needsFonts = fontsUsedBy(doc).length > 0;
+    setExportingStatic(true);
+    let html: string;
+    try {
+      if (needsFonts) await loadFontFaceCss();
+      html = renderStaticHTML(doc);
+    } catch (err) {
+      setExportingStatic(false);
+      const message = err instanceof Error ? err.message : String(err);
+      window.alert(`导出静态版失败：${message}\n\n没有生成文件。`);
+      return;
+    }
+    setExportingStatic(false);
+    const size = saveHtmlFile(html, staticExportFileName(doc));
+    showNotice(`已导出静态版 ${(size / (1024 * 1024)).toFixed(2)} MB${needsFonts ? '（内嵌字体）' : ''}`);
   };
 
   /**
@@ -429,11 +470,22 @@ export default function TopBar({ onPresent }: TopBarProps) {
         <button
           type="button"
           className="tb-btn"
+          data-export="true"
           onClick={onExport}
-          disabled={exporting}
+          disabled={exporting || exportingStatic}
           title={EXPORT_TITLE}
         >
           {exporting ? '导出中…' : '导出'}
+        </button>
+        <button
+          type="button"
+          className="tb-btn"
+          data-export-static="true"
+          onClick={onExportStatic}
+          disabled={exportingStatic || exporting}
+          title="导出无脚本的静态 HTML（老浏览器 / 邮件 / 归档）"
+        >
+          {exportingStatic ? '导出中…' : '导出静态版'}
         </button>
         <div className="print-panel-wrap" ref={printWrapRef}>
           <button

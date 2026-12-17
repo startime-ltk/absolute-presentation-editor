@@ -19,7 +19,7 @@
  * `isTypingTarget` 不再有第二份 —— 统一用 `utils/keyboard.ts`（顺手清掉 BACKLOG T1）。
  */
 
-import { useCallback, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import type { Box, ID, Node } from '../../model/types';
 import { selectCurrentSlide, useDocStore } from '../../store/docStore';
@@ -134,6 +134,26 @@ export const promoteToTop = (id: ID | null, nodes: Node[]): ID | null => {
   return cursor;
 };
 
+/**
+ * S14-A：组合内「几何上」实际命中的子节点。
+ *
+ * 组合根 div 覆盖整个 bbox 且 pointerEvents:auto（NodeView 的 rootStyle），DOM 命中
+ * 永远落到组合本身，nodeIdFromEvent 拿不到子节点。所以这里用文档坐标在组合 children
+ * 里找包含该点的最上层子节点（nodes 数组靠后 = zIndex 高 = 更上层）。
+ * 只服务于「双击是否穿透」；单击 / 拖动 / 多选 / 吸附仍一律用 promoteToTop 的 hitId。
+ */
+const childAtPoint = (group: Node, px: number, py: number, nodes: Node[]): Node | null => {
+  if (group.type !== 'group') return null;
+  const childIds = new Set<ID>(group.children);
+  let found: Node | null = null;
+  for (const node of nodes) {
+    if (!childIds.has(node.id)) continue;
+    const b = node.box;
+    if (px >= b.x && py >= b.y && px <= b.x + b.w && py <= b.y + b.h) found = node;
+  }
+  return found;
+};
+
 /** 顶层节点（不在任何组合里）。框选、编组都只认它。 */
 export const isTopLevel = (node: Node): boolean => typeof node.parentId !== 'string' || node.parentId.length === 0;
 
@@ -237,6 +257,11 @@ export const useCanvasPointer = (): CanvasPointerState => {
   const marqueeRef = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   /** 自己判定双击用：上一次 pointerdown 命中的节点与时刻。 */
   const lastDownRef = useRef<{ id: ID; t: number } | null>(null);
+  /**
+   * S14-A：双击穿透到组内 text / table 编辑时，记下「被编辑的子节点 + 外层组合」。
+   * 编辑退出（Esc / 失焦）后由下面的 effect 把选中集还给组合（P1-5）。
+   */
+  const groupEditRestoreRef = useRef<{ editedId: ID; groupId: ID } | null>(null);
   /** 吸附参考线（渲染态，不进 store、不进撤销栈）。 */
   const guidesRef = useRef<Guide[]>([]);
   /** 等距标记（与参考线同生命周期：拖拽中才有，松手立刻清空）。 */
@@ -321,40 +346,55 @@ export const useCanvasPointer = (): CanvasPointerState => {
     }
 
     const rawId = nodeIdFromEvent(event.target);
-    // 点到组合内部 → 命中提升到组合本身（A4）。
+    // 点到组合内部 → 命中提升到组合本身（A4）。promoteToTop 语义一个字不改。
     const hitId = promoteToTop(rawId, nodes);
     const hitNode = findNode(hitId);
 
     if (hitId !== null && hitNode) {
-      // 点击正在编辑的节点：保持编辑态，不重新 select（select 会退出编辑）。
-      if (rawId === editingId) return;
+      // S14-A：组合根 div 挡住子节点命中，用几何测试还原「实际点到的子节点」。
+      // 它只决定双击要不要穿透；单击 / 拖动 / 多选 / 吸附继续用 hitId，语义不变。
+      const geoChild = childAtPoint(hitNode, point.x, point.y, nodes);
+      // 点击正在编辑的节点（含组内子节点）：保持编辑态，不重新 select（select 会退出编辑）。
+      if (rawId === editingId || (geoChild !== null && geoChild.id === editingId)) return;
 
       // 双击靠自己在 pointerdown 里判定，不依赖浏览器原生 dblclick：
       // 原生 dblclick 会被 pointer capture、焦点切换吞掉，实测会出现
       // 「前两次能进编辑、第三次进不去」这种间歇性失效。
       //
-      // 表格要做「同一个单元格」才成立，所以判定键从节点 id 细化成 nodeId#cellIndex。
-      // S8-B：点在合并区域的任何位置都要落到「主格」，所以这里再映射一次 owner。
+      // 单击选区仍按「提升到组合」算：点组内表格不进单元格选区，单击语义一个字不变。
       const rawCell = hitNode.type === 'table' ? cellIndexAt(hitNode, point.x, point.y) : -1;
       const cellIndex = rawCell >= 0 && hitNode.type === 'table' ? tableOwnerIndex(hitNode, rawCell) : -1;
-      const hitKey = cellIndex >= 0 ? `${hitId}#${cellIndex}` : String(hitId);
+
+      // S14-A：双击穿透。只有「几何命中的是组内 text / table 子节点」时，才把编辑目标
+      // 换成那个子节点；其余情况编辑目标仍是 hitNode（组外行为完全不变）。
+      // 判定键同样细化到 nodeId#cellIndex，组内表格的不同单元格互不串。
+      const penetrate =
+        geoChild !== null && (geoChild.type === 'text' || geoChild.type === 'table');
+      const editId: ID = penetrate && geoChild !== null ? geoChild.id : hitId;
+      const editNode: Node = penetrate && geoChild !== null ? geoChild : hitNode;
+      const editRawCell = editNode.type === 'table' ? cellIndexAt(editNode, point.x, point.y) : -1;
+      const editCellIndex =
+        editRawCell >= 0 && editNode.type === 'table' ? tableOwnerIndex(editNode, editRawCell) : -1;
+      const hitKey = editCellIndex >= 0 ? `${editId}#${editCellIndex}` : String(editId);
       const now = Date.now();
       const prev = lastDownRef.current;
       lastDownRef.current = { id: hitKey, t: now };
       if (prev !== null && prev.id === hitKey && now - prev.t <= 350) {
         lastDownRef.current = null;
-        if (hitNode.type === 'text' && cellIndex < 0) {
+        if (editNode.type === 'text' && editCellIndex < 0) {
           // S9：取消这一次 pointerdown 的默认动作。不取消的话，紧随其后的 mousedown 默认动作
           // 会把焦点从「刚挂载的编辑器」抢回 body，触发 TextEditor 的 onBlur → stopEdit，
           // 编辑器闪一下就消失（PROGRESS 坑 5 的文本版；TableCellEditor 用「焦点抢两次 + armedRef」
           // 解决的是同一件事，但 TextEditor.tsx 不在 S9 的文件边界内）。
           // 只取消「真的进入编辑」的那一次按下：画布上其余的按下、编辑器内部的按下都不受影响。
           event.preventDefault();
-          startEdit(hitId);
+          if (penetrate) groupEditRestoreRef.current = { editedId: editId, groupId: hitId };
+          startEdit(editId);
           return;
         }
-        if (hitNode.type === 'table' && cellIndex >= 0) {
-          enterCellEdit(hitId, cellIndex);
+        if (editNode.type === 'table' && editCellIndex >= 0) {
+          if (penetrate) groupEditRestoreRef.current = { editedId: editId, groupId: hitId };
+          enterCellEdit(editId, editCellIndex);
           return;
         }
       }
@@ -565,6 +605,23 @@ export const useCanvasPointer = (): CanvasPointerState => {
     }
     bump();
   };
+
+  /**
+   * S14-A / P1-5：组内 text / table 双击穿透编辑后，退出编辑（Esc / 失焦）时把选中集
+   * 还给外层组合——既不能停在组内子节点，也不能什么都不选。
+   * 只有「退出时选中仍停在刚编辑的那个子节点」才恢复；用户主动点了别处
+   * （pointerdown 里已经改过选区）则不打扰。select / stopEdit 都不写文档，不多占撤销步骤。
+   */
+  useEffect(() => {
+    const restore = groupEditRestoreRef.current;
+    if (restore === null) return;
+    if (editingId !== null) return;
+    groupEditRestoreRef.current = null;
+    const selected = useUiStore.getState().selectedIds;
+    if (selected.length === 1 && selected[0] === restore.editedId) {
+      select(restore.groupId);
+    }
+  }, [editingId, select]);
 
   const activeDrag = dragRef.current;
   const marquee = marqueeRef.current;
