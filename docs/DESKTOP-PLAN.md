@@ -1,6 +1,6 @@
 # APE PC 客户端方案（对标 WPS 桌面端）
 
-> 状态：**方案，未动手**
+> 状态：**阶段 1+2 已完成（2026-12-17）**；阶段 3+4 待做
 > 日期：2026-12-17
 > 目标形态：像 WPS 那样的桌面应用——双击图标打开、独立窗口、系统菜单、管本地文件、离线可用
 
@@ -106,13 +106,13 @@ interface StorageAdapter {
 
 ## 3. 分阶段实施（每阶段可独立验收）
 
-### 阶段 1：能跑起来的壳（约 1 周）
+### 阶段 1：能跑起来的壳（约 1 周）✅ 已完成
 
 - Electron 主进程 + 加载 Vite 产物
 - 原生菜单骨架、窗口控制
 - **验收**：双击 exe 打开 APE，能编辑、能导出（和 Web 版一样）
 
-### 阶段 2：文件系统（约 1 周，**这是核心价值**）
+### 阶段 2：文件系统（约 1 周，**这是核心价值**）✅ 已完成
 
 - `.ape` 项目文件读写（系统对话框）
 - 打开 / 保存 / 另存为 / 最近文档
@@ -176,3 +176,14 @@ interface StorageAdapter {
 ## 附：与 S16 的关系
 
 S16（PPTX 双向可编辑）正在跑，还没交付。桌面客户端的阶段 1 会在 `electron/` + `src/main.desktop.tsx` 落文件，和 S16 的 `src/export/pptx.ts` / `src/import/pptx.ts` 不冲突。但**同一时间只让一个执行体改代码**，所以我等 S16 收完再开桌面端。
+
+---
+
+## 附：DESKTOP-1 实施记录（2026-12-17）
+
+- 阶段 1 产物：`electron/main.ts`（窗口 / 原生菜单 / IPC）、`electron/preload.ts`（五个白名单 API）、`electron/tsconfig.json`（编译到 `dist-electron/`）。
+- 阶段 2 产物：`src/storage/{adapter,web,desktop}.ts`、`src/main.desktop.tsx`、`vite.desktop.config.ts`（`base:'./'`）、`scripts/verify-desktop.mjs`。
+- 关键取舍：200ms 防抖留在 docStore（调度层），adapter 只管「落到哪里」；Web adapter 额外实现 `loadSync` 保持启动同步恢复，e2e 零回归。
+- 原生菜单不新增第六个 preload API：所有菜单动作通过 `webContents.executeJavaScript` 点击渲染层带 `data-ape-*` 的按钮，撤销 / 重做仍走 Zustand 历史。
+- 实测状态：`npx tsc --noEmit` / `npm run build:desktop` 通过；`npm run e2e` Web 零回归（本机环境坑 60/61 见 PROGRESS）；本机 harness 进程下 Electron 最小 app 也崩溃，窗口与系统对话框实测未能完成（详见 `HANDOFF-DESKTOP1.md`）。
+

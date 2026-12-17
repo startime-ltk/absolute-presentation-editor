@@ -14,7 +14,11 @@ import {
   staticExportFileName,
 } from '../export/renderHTML';
 import { printDocHTML } from '../export/print';
+import { exportDocToPptx, pptxFileName } from '../export/pptx';
+import { importPptx } from '../import/pptx';
 import TopBarTemplates from './TopBarTemplates';
+import { isDesktop } from '../storage/adapter';
+import { setCurrentPath } from '../storage/desktop';
 
 const TEXT_W = 420;
 const TEXT_H = 120;
@@ -84,6 +88,9 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const addImage = useDocStore((s) => s.addImage);
   const addLine = useDocStore((s) => s.addLine);
   const addTable = useDocStore((s) => s.addTable);
+  /** S16：导入 PPTX 走 replaceDoc（进撤销栈，一步 Ctrl+Z 可回退）。 */
+  const replaceDoc = useDocStore((s) => s.replaceDoc);
+  const resetDoc = useDocStore((s) => s.resetDoc);
   const undo = useDocStore((s) => s.undo);
   const redo = useDocStore((s) => s.redo);
   // 选择器返回布尔值：只有「能不能撤销 / 重做」真的翻面时才重渲染本组件。
@@ -98,7 +105,11 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const startEdit = useUiStore((s) => s.startEdit);
 
   const fileRef = useRef<HTMLInputElement | null>(null);
+  /** S16：导入 PPTX 的隐藏文件输入。 */
+  const pptxFileRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+  /** S16：导出 / 导入 PPTX 进行中，期间禁用两个按钮防连点。 */
+  const [pptxBusy, setPptxBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   /** 「导出静态版」进行中：读字体 + 拼长文档，禁用按钮防止连点。 */
   const [exportingStatic, setExportingStatic] = useState(false);
@@ -116,6 +127,10 @@ export default function TopBar({ onPresent }: TopBarProps) {
   /** 导出结果提示（实际体积）。空 = 不显示。 */
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
+  /** 桌面：仅在桌面环境渲染打开/保存按钮，Web 版 DOM 完全不变（e2e 零回归）。 */
+  const desktop = isDesktop();
+  /** 新建之后必须先另存为一次：主进程仍记着旧路径，不能让空白文档覆盖它。 */
+  const forceSaveAs = useRef(false);
 
   /** 顶栏标题原地编辑（P3）：编辑态 + 草稿 + 输入框引用。 */
   const [editingTitle, setEditingTitle] = useState(false);
@@ -148,6 +163,44 @@ export default function TopBar({ onPresent }: TopBarProps) {
       noticeTimer.current = null;
       setNotice(null);
     }, NOTICE_MS);
+  };
+
+  /** 桌面桥接失败文案：不吞错误，原样给用户看。 */
+  const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+  const pathBase = (p: string): string => {
+    const parts = p.split(/[\\/]/);
+    return parts[parts.length - 1] || p;
+  };
+
+  /** 打开 .ape 项目：系统对话框由主进程负责，渲染层只接管归一后的文档。 */
+  const onOpenApe = async (): Promise<void> => {
+    const bridge = window.ape;
+    if (!bridge) return;
+    try {
+      const result = await bridge.openFile();
+      if (!result) return; // 用户取消，静默
+      forceSaveAs.current = false;
+      setCurrentPath(result.path);
+      useDocStore.getState().loadDocument(result.doc);
+      showNotice(`已打开 ${pathBase(result.path)}`);
+    } catch (err) {
+      window.alert('打开失败：\n\n' + errText(err));
+    }
+  };
+
+  /** 保存 / 另存为 .ape；无路径或 saveAs=true 时主进程弹系统保存对话框。 */
+  const onSaveApe = async (saveAs = false): Promise<void> => {
+    const bridge = window.ape;
+    if (!bridge) return;
+    try {
+      const result = await bridge.saveFile(useDocStore.getState().doc, saveAs || forceSaveAs.current);
+      if (!result) return;
+      forceSaveAs.current = false;
+      setCurrentPath(result.path);
+      showNotice(`已保存 ${pathBase(result.path)}`);
+    } catch (err) {
+      window.alert('保存失败：\n\n' + errText(err));
+    }
   };
 
   /** 当前页的节点（只在「插入」这一刻读一次，不为此多订阅一次 store）。 */
@@ -275,6 +328,62 @@ export default function TopBar({ onPresent }: TopBarProps) {
   };
 
   /**
+   * 导出 PPTX（S16）：Doc → 原生 OOXML 对象包 → Blob → <a download>。
+   * 零新增运行时依赖：ZIP 手写（zlib 风格 store 模式），结构可导回。
+   */
+  const onExportPptx = () => {
+    if (pptxBusy) return;
+    setPptxBusy(true);
+    try {
+      const doc = useDocStore.getState().doc;
+      const { bytes, unrecognized } = exportDocToPptx(doc);
+      const blob = new Blob([bytes as BlobPart], {
+        type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = pptxFileName(doc);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const kb = (bytes.length / 1024).toFixed(1);
+      showNotice(
+        `已导出 PPTX ${kb} KB（可编辑对象）${unrecognized > 0 ? `；${unrecognized} 个对象未导出` : ''}`,
+      );
+    } catch (err) {
+      window.alert('导出 PPTX 失败：\n\n' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setPptxBusy(false);
+    }
+  };
+
+  /**
+   * 导入 PPTX（S16）：读文件 → 解析 OOXML → Doc → replaceDoc（可撤销）。
+   * 解析失败：弹原文，不替换文档，撤销栈不变。
+   */
+  const onImportPptx = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = ''; // 允许重复选同一个文件
+    if (!file) return;
+    setPptxBusy(true);
+    try {
+      const buffer = await file.arrayBuffer();
+      const result = await importPptx(buffer);
+      replaceDoc(result.doc);
+      showNotice(
+        `已导入 PPTX：${result.doc.slides.length} 页` +
+          (result.unrecognized > 0 ? `；有 ${result.unrecognized} 个对象未识别` : ''),
+      );
+    } catch (err) {
+      window.alert('导入 PPTX 失败：\n\n' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setPptxBusy(false);
+    }
+  };
+
+  /**
    * 导出静态降级版（TASK-S14-BC · B）。
    *
    * 与「导出」唯一的差别是渲染函数：renderStaticHTML 产出无脚本、所有页顺序铺开的
@@ -381,6 +490,31 @@ export default function TopBar({ onPresent }: TopBarProps) {
 
   return (
     <header className="ape-topbar">
+      {desktop ? (
+        <div className="tb-group" data-desktop-only="true">
+          <button type="button" className="tb-btn" data-ape-open="true" onClick={() => void onOpenApe()} title="打开 .ape 项目 (Ctrl+O)">
+            打开
+          </button>
+          <button type="button" className="tb-btn" data-ape-save="true" onClick={() => void onSaveApe(false)} title="保存 .ape 项目 (Ctrl+S)">
+            保存
+          </button>
+          {/* 原生菜单专用触发器：不占可视位置，仍由同一套渲染层逻辑处理 */}
+          <button type="button" data-ape-save-as="true" style={{ display: 'none' }} aria-hidden="true" tabIndex={-1} onClick={() => void onSaveApe(true)} />
+          <button
+            type="button"
+            data-ape-new="true"
+            style={{ display: 'none' }}
+            aria-hidden="true"
+            tabIndex={-1}
+            onClick={() => {
+              forceSaveAs.current = true;
+              setCurrentPath(null);
+              resetDoc();
+            }}
+          />
+        </div>
+      ) : null}
+      {desktop ? <span className="tb-sep" data-desktop-only="true" /> : null}
       <div className="tb-group">
         <button type="button" className="tb-btn" onClick={insertText}>
           插入文本
@@ -428,6 +562,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
         <button
           type="button"
           className="tb-btn"
+          data-ape-undo="true"
           onClick={undo}
           disabled={!undoable}
           title="撤销 (Ctrl+Z)"
@@ -437,6 +572,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
         <button
           type="button"
           className="tb-btn"
+          data-ape-redo="true"
           onClick={redo}
           disabled={!redoable}
           title="重做 (Ctrl+Shift+Z)"
@@ -494,6 +630,34 @@ export default function TopBar({ onPresent }: TopBarProps) {
         >
           {exportingStatic ? '导出中…' : '导出静态版'}
         </button>
+        <button
+          type="button"
+          className="tb-btn"
+          data-export-pptx="true"
+          onClick={onExportPptx}
+          disabled={pptxBusy || exporting || exportingStatic}
+          title="导出可编辑的 PPTX（PowerPoint / WPS 原生对象，非截图）"
+        >
+          {pptxBusy ? '处理中…' : '导出 PPTX'}
+        </button>
+        <button
+          type="button"
+          className="tb-btn"
+          data-import-pptx="true"
+          onClick={() => pptxFileRef.current?.click()}
+          disabled={pptxBusy || exporting || exportingStatic}
+          title="导入 PPTX 并转成可编辑文档（可 Ctrl+Z 撤销）"
+        >
+          导入 PPTX
+        </button>
+        <input
+          ref={pptxFileRef}
+          type="file"
+          accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          style={{ display: 'none' }}
+          data-pptx-file-input="true"
+          onChange={onImportPptx}
+        />
         <div className="print-panel-wrap" ref={printWrapRef}>
           <button
             type="button"
@@ -584,7 +748,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
             </div>
           ) : null}
         </div>
-        <button type="button" className="tb-btn" onClick={onPresent} title="放映 (F5)">
+        <button type="button" className="tb-btn" data-ape-present="true" onClick={onPresent} title="放映 (F5)">
           放映
         </button>
       </div>
@@ -594,6 +758,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
       <button
         type="button"
         className={showJson ? 'tb-btn tb-btn--on' : 'tb-btn'}
+        data-ape-json="true"
         onClick={toggleJson}
         title="切换 JSON 面板"
       >

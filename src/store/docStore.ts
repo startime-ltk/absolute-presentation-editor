@@ -4,7 +4,7 @@
  * 分层约定（项目方案 5.2）：store 只做「把 UI 意图翻译成 ops 调用 + 落盘」，
  * 一切数据结构变更都发生在 model/ops.ts 的纯函数里。store 自己不写节点逻辑。
  *
- * 落盘：写入后 200ms 防抖调 saveDoc；resetDoc / undo / redo 立即写。
+ * 落盘：写入后 200ms 防抖调 adapter.save；resetDoc / undo / redo 立即写。
  *
  * ── 撤销 / 重做（S5）────────────────────────────────────────────────────────
  * 用「Doc 引用快照栈」，不是命令模式。
@@ -55,7 +55,7 @@ import {
   createTextNode,
 } from '../model/factory';
 import { findTemplate } from '../model/templates';
-import { loadDoc, saveDoc } from '../model/serialize';
+import { getAdapter } from '../storage/adapter';
 
 /** 落盘防抖窗口（毫秒）。 */
 export const SAVE_DEBOUNCE_MS = 200;
@@ -72,7 +72,7 @@ const scheduleSave = (doc: Doc): void => {
   if (saveTimer !== null) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    saveDoc(doc);
+    void getAdapter().save(doc);
   }, SAVE_DEBOUNCE_MS);
 };
 
@@ -86,7 +86,7 @@ const saveNow = (doc: Doc): void => {
     clearTimeout(saveTimer);
     saveTimer = null;
   }
-  saveDoc(doc);
+  void getAdapter().save(doc);
 };
 
 /** 立刻把当前文档写盘（关页面前、切换文档前调用）。 */
@@ -95,7 +95,7 @@ export const flushSave = (): void => {
     clearTimeout(saveTimer);
     saveTimer = null;
   }
-  saveDoc(useDocStore.getState().doc);
+  void getAdapter().save(useDocStore.getState().doc);
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -241,6 +241,8 @@ export interface DocStore extends SlideHost {
    * 走 `applyDoc`，因此**进撤销栈、一步可回退**；当前页切到新文档的第一页。
    */
   replaceDoc: (doc: Doc) => void;
+  /** 桌面端启动恢复 / 打开文件：整份替换 + 清空历史，不自动回写（文件已由 IPC 读出）。 */
+  loadDocument: (doc: Doc) => void;
 
   /** 撤销一步；栈空时不动作。 */
   undo: () => void;
@@ -250,7 +252,8 @@ export interface DocStore extends SlideHost {
   canRedo: () => boolean;
 }
 
-const initialDoc: Doc = loadDoc() ?? createDoc();
+// Web adapter 提供 loadSync（同步恢复，零回归）；桌面端由 main.desktop.tsx 异步注入。
+const initialDoc: Doc = getAdapter().loadSync?.() ?? createDoc();
 
 export const useDocStore = create<DocStore>()((set, get) => {
   /**
@@ -480,6 +483,14 @@ export const useDocStore = create<DocStore>()((set, get) => {
       // 空文档不合法（至少 1 页）——不猜，直接忽略，保持当前文档不动。
       if (!Array.isArray(doc.slides) || doc.slides.length === 0) return;
       applyDoc(doc, doc.slides[0].id);
+    },
+
+    loadDocument: (doc) => {
+      // 空文档不合法（至少 1 页）——不猜，保持当前文档不动。
+      if (!Array.isArray(doc.slides) || doc.slides.length === 0) return;
+      // 不进撤销栈、不 scheduleSave：刚打开的文档不该带「上一步」，
+      // 更不能把「另存为」的内容立刻写回旧路径。
+      set({ doc, currentSlideId: doc.slides[0].id, history: createHistory() });
     },
 
     resetDoc: () => {

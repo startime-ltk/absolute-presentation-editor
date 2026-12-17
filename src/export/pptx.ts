@@ -1,0 +1,499 @@
+import type { Doc, ImageNode, LineNode, Node, ShapeNode, Slide, TableNode, TextNode } from '../model/types';
+import { resolveColor } from '../components/NodeView';
+import { tableCellGrid } from '../model/ops';
+import { buildZip } from './zip';
+import type { ZipEntry } from './zip';
+
+export const PX_TO_EMU = 9525;
+const emu = (px: number): number => Math.round(px * PX_TO_EMU);
+const fontSz = (px: number): number => Math.round(px * 0.75 * 100);
+const linePct = (times: number): number => Math.round(times * 100000);
+
+const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+const NS_P = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const REL_NS = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const CT_NS = 'http://schemas.openxmlformats.org/package/2006/content-types';
+const TABLE_URI = 'http://schemas.openxmlformats.org/drawingml/2006/table';
+const TABLE_STYLE_GUID = '{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}';
+
+export const META_PREFIX = 'APEX1:';
+
+const esc = (s: string): string =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+const bytesToBase64 = (bytes: Uint8Array): string => {
+  const CHUNK = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(binary);
+};
+
+const nodeMeta = (node: Node): string => META_PREFIX + bytesToBase64(new TextEncoder().encode(JSON.stringify(node)));
+
+const colorHex = (value: string, doc: Doc): string => {
+  const raw = resolveColor(value, doc.theme);
+  const s = raw.trim();
+  let m = /^#([0-9a-f]{6})$/i.exec(s);
+  if (m) return m[1].toUpperCase();
+  m = /^#([0-9a-f]{3})$/i.exec(s);
+  if (m) return `${m[1][0]}${m[1][0]}${m[1][1]}${m[1][1]}${m[1][2]}${m[1][2]}`.toUpperCase();
+  m = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i.exec(s);
+  if (m) {
+    const hex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+    return `${hex(+m[1])}${hex(+m[2])}${hex(+m[3])}`.toUpperCase();
+  }
+  return '000000';
+};
+
+interface MediaInfo {
+  path: string;
+  ext: string;
+  bytes: Uint8Array | null;
+  url: string | null;
+}
+
+const MIME_EXT: Record<string, string> = {
+  'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/gif': 'gif',
+  'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/bmp': 'bmp',
+};
+
+const dataUrlParts = (src: string): { mime: string; bytes: Uint8Array } | null => {
+  const m = /^data:([^;,]+);base64,(.*)$/is.exec(src);
+  if (!m) return null;
+  try {
+    const bin = atob(m[2]);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+    return { mime: m[1].toLowerCase(), bytes: out };
+  } catch {
+    return null;
+  }
+};
+
+const TRANSPARENT_PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8, 0xcf, 0xc0, 0x00,
+  0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xdd, 0x8d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e,
+  0x44, 0xae, 0x42, 0x60, 0x82,
+]);
+
+const collectMedia = (doc: Doc): { infos: MediaInfo[]; indexBySrc: Map<string, number> } => {
+  const infos: MediaInfo[] = [];
+  const indexBySrc = new Map<string, number>();
+  for (const slide of doc.slides) {
+    for (const node of slide.nodes) {
+      if (node.type !== 'image') continue;
+      const src = (node as ImageNode).src;
+      if (indexBySrc.has(src)) continue;
+      const parsed = dataUrlParts(src);
+      if (parsed) {
+        const ext = MIME_EXT[parsed.mime] ?? 'png';
+        const idx = infos.length;
+        infos.push({ path: `ppt/media/image${idx + 1}.${ext}`, ext, bytes: parsed.bytes, url: null });
+        indexBySrc.set(src, idx);
+      } else if (/^https?:\/\//i.test(src)) {
+        const idx = infos.length;
+        infos.push({ path: `ppt/media/image${idx + 1}.png`, ext: 'png', bytes: null, url: src });
+        indexBySrc.set(src, idx);
+      } else {
+        const idx = infos.length;
+        infos.push({ path: `ppt/media/image${idx + 1}.png`, ext: 'png', bytes: TRANSPARENT_PNG, url: null });
+        indexBySrc.set(src, idx);
+      }
+    }
+  }
+  return { infos, indexBySrc };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 节点 → OOXML。cNvPr@descr 带 APE 元数据，shapeId 由调用方统一分配。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** cNvPr：shapeId 是本 slide 内唯一正整数；descr 编码原节点 JSON 供精确导回。 */
+const cNvPr = (node: Node, sid: number): string =>
+  `<p:cNvPr id="${sid}" name="${esc(node.type + ':' + node.id)}" descr="${esc(nodeMeta(node))}"/>`;
+
+const xfrm = (box: { x: number; y: number; w: number; h: number }): string =>
+  `<a:xfrm><a:off x="${emu(box.x)}" y="${emu(box.y)}"/><a:ext cx="${emu(box.w)}" cy="${emu(box.h)}"/></a:xfrm>`;
+
+const rotXfrm = (box: { x: number; y: number; w: number; h: number }, deg: number): string =>
+  `<a:xfrm rot="${Math.round(deg * 60000)}"><a:off x="${emu(box.x)}" y="${emu(box.y)}"/><a:ext cx="${emu(box.w)}" cy="${emu(box.h)}"/></a:xfrm>`;
+
+const alignCode = (a: 'left' | 'center' | 'right' | undefined): string =>
+  a === 'center' ? 'ctr' : a === 'right' ? 'r' : 'l';
+const anchorCode = (v: 'top' | 'middle' | 'bottom' | undefined): string =>
+  v === 'middle' ? 'ctr' : v === 'bottom' ? 'b' : 't';
+
+/** 文本 → p:sp + txBody（真文本，PowerPoint 里可选中/搜索/编辑）。 */
+const textXml = (node: TextNode, doc: Doc, sid: number): string => {
+  const bodyPr = `<a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchorCode(node.style.valign)}"/>`;
+  const pPr =
+    `<a:pPr algn="${alignCode(node.style.align)}"><a:lnSpc><a:spcPct val="${linePct(node.style.lineHeight)}"/></a:lnSpc></a:pPr>`;
+  const runs = node.runs
+    .map((run) => {
+      const color = run.color ? colorHex(run.color, doc) : colorHex(node.style.color, doc);
+      const b = run.b ?? node.style.bold;
+      const i = run.i ?? node.style.italic;
+      const rPr =
+        `<a:rPr lang="zh-CN" sz="${fontSz(node.style.size)}"${b ? ' b="1"' : ''}${i ? ' i="1"' : ''}>` +
+        `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>` +
+        `<a:latin typeface="${esc(doc.theme.fonts.latin)}"/><a:ea typeface="${esc(doc.theme.fonts.cjk)}"/></a:rPr>`;
+      const pieces = run.t.split('\n');
+      return pieces
+        .map((piece, k) => (k > 0 ? '<a:br/>' : '') + (piece.length > 0 ? `<a:r>${rPr}<a:t xml:space="preserve">${esc(piece)}</a:t></a:r>` : ''))
+        .join('');
+    })
+    .join('');
+  const txBody = `<p:txBody>${bodyPr}<a:lstStyle/><a:p>${pPr}${runs}</a:p></p:txBody>`;
+  const spPr = `${node.rotate ? rotXfrm(node.box, node.rotate) : xfrm(node.box)}` +
+    `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>`;
+  return `<p:sp><p:nvSpPr>${cNvPr(node, sid)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${spPr}</p:spPr>${txBody}</p:sp>`;
+};
+
+/** 形状 → p:sp + prstGeom（rect / ellipse / triangle）。 */
+const shapeXml = (node: ShapeNode, doc: Doc, sid: number): string => {
+  const prst = node.shape === 'ellipse' ? 'ellipse' : node.shape === 'triangle' ? 'triangle' : 'rect';
+  const fill = `<a:solidFill><a:srgbClr val="${colorHex(node.fill, doc)}"/></a:solidFill>`;
+  const line =
+    node.stroke && node.stroke.length > 0 && (node.strokeWidth ?? 0) > 0
+      ? `<a:ln w="${emu(node.strokeWidth ?? 1)}"><a:solidFill><a:srgbClr val="${colorHex(node.stroke, doc)}"/></a:solidFill></a:ln>`
+      : '<a:ln><a:noFill/></a:ln>';
+  const xf = node.rotate ? rotXfrm(node.box, node.rotate) : xfrm(node.box);
+  return `<p:sp><p:nvSpPr>${cNvPr(node, sid)}<p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
+    `<p:spPr>${xf}<a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${fill}${line}</p:spPr>` +
+    `<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>`;
+};
+
+/** 图片 → p:pic + a:blip（rid 指向本页 rel）。 */
+const imageXml = (node: ImageNode, sid: number, rid: string): string =>
+  `<p:pic><p:nvPicPr>${cNvPr(node, sid)}<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
+  `<p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+  `<p:spPr>${node.rotate ? rotXfrm(node.box, node.rotate) : xfrm(node.box)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+
+/** 线条 → p:cxnSp + prstGeom="line"（箭头 → a:tailEnd）。 */
+const lineXml = (node: LineNode, doc: Doc, sid: number): string => {
+  const flipH = node.x2 < node.x1 ? ' flipH="1"' : '';
+  const flipV = node.y2 < node.y1 ? ' flipV="1"' : '';
+  const arrow = node.arrow ? '<a:tailEnd type="triangle" w="med" len="med"/>' : '';
+  const ln = `<a:ln w="${emu(Math.max(1, node.strokeWidth))}"><a:solidFill><a:srgbClr val="${colorHex(node.stroke, doc)}"/></a:solidFill>${arrow}</a:ln>`;
+  const xf = `<a:xfrm${flipH}${flipV}><a:off x="${emu(node.box.x)}" y="${emu(node.box.y)}"/><a:ext cx="${emu(node.box.w)}" cy="${emu(node.box.h)}"/></a:xfrm>`;
+  return `<p:cxnSp><p:nvCxnSpPr>${cNvPr(node, sid)}<p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>` +
+    `<p:spPr>${xf}<a:prstGeom prst="line"><a:avLst/></a:prstGeom>${ln}</p:spPr></p:cxnSp>`;
+};
+
+const cellBorders = (node: TableNode, doc: Doc): string => {
+  const w = Math.max(0, emu(node.borderWidth));
+  if (w === 0) return '<a:lnL><a:noFill/></a:lnL><a:lnR><a:noFill/></a:lnR><a:lnT><a:noFill/></a:lnT><a:lnB><a:noFill/></a:lnB>';
+  const fill = `<a:solidFill><a:srgbClr val="${colorHex(node.borderColor, doc)}"/></a:solidFill>`;
+  const side = (tag: string) => `<a:${tag} w="${w}">${fill}</a:${tag}>`;
+  return side('lnL') + side('lnR') + side('lnT') + side('lnB');
+};
+
+/** 表格 → p:graphicFrame + a:tbl（gridCol / tr / tc，合并用 span + hMerge/vMerge）。 */
+const tableXml = (node: TableNode, doc: Doc, sid: number): string => {
+  const grid = tableCellGrid(node);
+  const cols = node.colWidths.slice(0, node.cols).map((w) => `<a:gridCol w="${emu(w)}"/>`).join('');
+  const rows: string[] = [];
+  for (let r = 0; r < node.rows; r += 1) {
+    const tcs: string[] = [];
+    for (let c = 0; c < node.cols; c += 1) {
+      const index = r * node.cols + c;
+      if (grid.covered[index]) {
+        const owner = grid.ownerAt[index];
+        const orow = Math.floor(owner / node.cols);
+        const attr = orow === r ? ' hMerge="1"' : ' vMerge="1"';
+        tcs.push(`<a:tc${attr}><a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody>${cellBorders(node, doc)}</a:tc>`);
+        continue;
+      }
+      const slot = grid.slots.find((s) => s.index === index);
+      const span = slot
+        ? `${slot.colspan > 1 ? ` gridSpan="${slot.colspan}"` : ''}${slot.rowspan > 1 ? ` rowSpan="${slot.rowspan}"` : ''}`
+        : '';
+      const cell = node.cells[index];
+      const algn = alignCode(cell && cell.align);
+      const anchor = anchorCode(cell && cell.valign);
+      const txt = esc(cell ? cell.t : '');
+      const rPr = `<a:rPr lang="zh-CN" sz="${fontSz(node.fontSize)}"${cell && cell.bold ? ' b="1"' : ''}>` +
+        `<a:solidFill><a:srgbClr val="${colorHex(doc.theme.colors.text, doc)}"/></a:solidFill></a:rPr>`;
+      const txBody = `<a:txBody><a:bodyPr anchor="${anchor}"/><a:lstStyle/><a:p><a:pPr algn="${algn}"/>` +
+        `<a:r>${rPr}<a:t xml:space="preserve">${txt}</a:t></a:r></a:p></a:txBody>`;
+      tcs.push(`<a:tc${span}>${txBody}${cellBorders(node, doc)}</a:tc>`);
+    }
+    rows.push(`<a:tr h="${emu(node.rowHeights[r] ?? 0)}">${tcs.join('')}</a:tr>`);
+  }
+  const tbl = `<a:tbl><a:tblPr firstRow="0" bandRow="0"><a:tableStyleId>${TABLE_STYLE_GUID}</a:tableStyleId></a:tblPr>` +
+    `<a:tblGrid>${cols}</a:tblGrid>${rows.join('')}</a:tbl>`;
+  return `<p:graphicFrame><p:nvGraphicFramePr>${cNvPr(node, sid)}` +
+    `<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
+    `${xfrm(node.box)}<a:graphic><a:graphicData uri="${TABLE_URI}">${tbl}</a:graphicData></a:graphic></p:graphicFrame>`;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 节点 → spTree（组合递归；未知类型跳过并计数）
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface SlideCtx {
+  doc: Doc;
+  nodeById: Map<string, Node>;
+  mediaIndex: Map<string, number>;
+  relBase: number;
+  nextId: { value: number };
+  unknown: { value: number };
+}
+
+/** 本页所有图片的 src（含组合内），按首次出现顺序去重。 */
+const collectSlideImages = (slide: Slide, nodeById: Map<string, Node>): string[] => {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const visit = (node: Node) => {
+    if (node.type === 'image') {
+      const src = (node as ImageNode).src;
+      if (!seen.has(src)) { seen.add(src); out.push(src); }
+    } else if (node.type === 'group') {
+      for (const cid of (node as Extract<Node, { type: 'group' }>).children) {
+        const child = nodeById.get(cid);
+        if (child) visit(child);
+      }
+    }
+  };
+  for (const node of slide.nodes) visit(node);
+  return out;
+};
+
+const nodeXml = (node: Node, ctx: SlideCtx): string => {
+  const sid = ctx.nextId.value++;
+  switch (node.type) {
+    case 'text': return textXml(node as TextNode, ctx.doc, sid);
+    case 'shape': return shapeXml(node as ShapeNode, ctx.doc, sid);
+    case 'image': {
+      const idx = ctx.mediaIndex.get((node as ImageNode).src) ?? 0;
+      return imageXml(node as ImageNode, sid, `rId${ctx.relBase + idx + 1}`);
+    }
+    case 'line': return lineXml(node as LineNode, ctx.doc, sid);
+    case 'table': return tableXml(node as TableNode, ctx.doc, sid);
+    case 'group': {
+      const g = node as Extract<Node, { type: 'group' }>;
+      // off/ext = 父坐标；chOff/chExt = 子坐标系（APE 子节点用绝对画布坐标，二者同系）。
+      const xf = `<a:xfrm><a:off x="${emu(g.box.x)}" y="${emu(g.box.y)}"/><a:ext cx="${emu(g.box.w)}" cy="${emu(g.box.h)}"/>` +
+        `<a:chOff x="${emu(g.box.x)}" y="${emu(g.box.y)}"/><a:chExt cx="${emu(g.box.w)}" cy="${emu(g.box.h)}"/></a:xfrm>`;
+      const children = g.children
+        .map((cid) => ctx.nodeById.get(cid))
+        .filter((n): n is Node => !!n)
+        .map((n) => nodeXml(n, ctx))
+        .join('');
+      return `<p:grpSp><p:nvGrpSpPr>${cNvPr(g, sid)}<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
+        `<p:grpSpPr>${xf}</p:grpSpPr>${children}</p:grpSp>`;
+    }
+    default:
+      ctx.unknown.value += 1;
+      return '';
+  }
+};
+
+/** 一页的 spTree：前两个元素必须依次是 p:nvGrpSpPr、p:grpSpPr。 */
+const slideSpTree = (slide: Slide, ctx: SlideCtx): string => {
+  const tops = slide.nodes.filter((n) => !n.parentId);
+  const body = tops.map((n) => nodeXml(n, ctx)).join('');
+  return '<p:spTree>' +
+    '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+    '<p:grpSpPr/>' + body + '</p:spTree>';
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 包内各 XML part
+// ─────────────────────────────────────────────────────────────────────────────
+
+const xmlDecl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+
+interface Rel { id: string; type: string; target: string; external?: boolean }
+const relsXml = (rels: Rel[]): string =>
+  xmlDecl + `<Relationships xmlns="${REL_NS}">` +
+  rels.map((r) => `<Relationship Id="${r.id}" Type="${r.type}" Target="${esc(r.target)}"${r.external ? ' TargetMode="External"' : ''}/>`).join('') +
+  '</Relationships>';
+
+const contentTypesXml = (slides: number, media: MediaInfo[]): string => {
+  const defaults = new Map<string, string>([
+    ['rels', 'application/vnd.openxmlformats-package.relationships+xml'],
+    ['xml', 'application/xml'],
+  ]);
+  for (const m of media) {
+    defaults.set(m.ext, m.ext === 'svg' ? 'image/svg+xml' : m.ext === 'jpg' ? 'image/jpeg' : `image/${m.ext}`);
+  }
+  const overrides: Array<[string, string]> = [
+    ['/ppt/presentation.xml', 'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml'],
+    ['/ppt/slideMasters/slideMaster1.xml', 'application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml'],
+    ['/ppt/slideLayouts/slideLayout1.xml', 'application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml'],
+    ['/ppt/theme/theme1.xml', 'application/vnd.openxmlformats-officedocument.theme+xml'],
+    ['/docProps/core.xml', 'application/vnd.openxmlformats-package.core-properties+xml'],
+    ['/docProps/app.xml', 'application/vnd.openxmlformats-officedocument.extended-properties+xml'],
+  ];
+  for (let i = 1; i <= slides; i += 1) {
+    overrides.push([`/ppt/slides/slide${i}.xml`, 'application/vnd.openxmlformats-officedocument.presentationml.slide+xml']);
+  }
+  return xmlDecl + `<Types xmlns="${CT_NS}">` +
+    Array.from(defaults, ([ext, ct]) => `<Default Extension="${ext}" ContentType="${ct}"/>`).join('') +
+    overrides.map(([part, ct]) => `<Override PartName="${part}" ContentType="${ct}"/>`).join('') + '</Types>';
+};
+
+/** 主题：写 doc.theme 的字体与颜色（字体嵌入本轮未做，见 HANDOFF）。 */
+const themeXml = (doc: Doc): string => {
+  const c = (hex: string) => `<a:srgbClr val="${hex}"/>`;
+  const accent = colorHex(doc.theme.colors.accent, doc);
+  const muted = colorHex(doc.theme.colors.muted, doc);
+  const text = colorHex(doc.theme.colors.text, doc);
+  const bg = colorHex(doc.theme.colors.bg, doc);
+  const latin = esc(doc.theme.fonts.latin);
+  const ea = esc(doc.theme.fonts.cjk);
+  return xmlDecl + `<a:theme xmlns="${NS_A}" name="APE Theme"><a:themeElements>` +
+    `<a:clrScheme name="APE"><a:dk1>${c(text)}</a:dk1><a:lt1>${c(bg)}</a:lt1>` +
+    `<a:dk2>${c(muted)}</a:dk2><a:lt2>${c(bg)}</a:lt2>` +
+    `<a:accent1>${c(accent)}</a:accent1><a:accent2>${c(muted)}</a:accent2>` +
+    `<a:accent3>${c(accent)}</a:accent3><a:accent4>${c(muted)}</a:accent4>` +
+    `<a:accent5>${c(accent)}</a:accent5><a:accent6>${c(muted)}</a:accent6>` +
+    `<a:hlink>${c(accent)}</a:hlink><a:folHlink>${c(muted)}</a:folHlink></a:clrScheme>` +
+    `<a:fontScheme name="APE"><a:majorFont><a:latin typeface="${latin}"/><a:ea typeface="${ea}"/><a:cs typeface=""/></a:majorFont>` +
+    `<a:minorFont><a:latin typeface="${latin}"/><a:ea typeface="${ea}"/><a:cs typeface=""/></a:minorFont></a:fontScheme>` +
+    `<a:fmtScheme name="APE">` +
+    `<a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>` +
+    `<a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>` +
+    `<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>` +
+    `<a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst>` +
+    `</a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>`;
+};
+
+const slideMasterXml = (): string =>
+  xmlDecl + `<p:sldMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:spTree>` +
+  '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+  '</p:spTree></p:cSld>' +
+  '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>' +
+  '<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>';
+
+const slideLayoutXml = (): string =>
+  xmlDecl + `<p:sldLayout xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>` +
+  '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+  '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>';
+
+const REL_OFFICE_DOC = `${NS_R}/officeDocument`;
+const REL_SLIDE = `${NS_R}/slide`;
+const REL_SLIDE_MASTER = `${NS_R}/slideMaster`;
+const REL_SLIDE_LAYOUT = `${NS_R}/slideLayout`;
+const REL_THEME = `${NS_R}/theme`;
+const REL_IMAGE = `${NS_R}/image`;
+const REL_CORE = 'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties';
+const REL_APP = `${NS_R}/extended-properties`;
+
+const slideXml = (slide: Slide, doc: Doc, ctx: SlideCtx): string => {
+  const bg = slide.bg
+    ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${colorHex(slide.bg, doc)}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>`
+    : '';
+  return xmlDecl + `<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}">` +
+    `<p:cSld name="${esc('APESLIDE:' + slide.id)}">${bg}${slideSpTree(slide, ctx)}</p:cSld>` +
+    '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
+};
+
+const coreXml = (doc: Doc): string =>
+  xmlDecl + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ' +
+  'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
+  `<dc:title>${esc(doc.meta.title)}</dc:title><dc:creator>APE</dc:creator>` +
+  `<dcterms:created xsi:type="dcterms:W3CDTF">${esc(doc.meta.created)}</dcterms:created>` +
+  `<dcterms:modified xsi:type="dcterms:W3CDTF">${esc(doc.meta.modified)}</dcterms:modified></cp:coreProperties>`;
+
+const appXml = (slideCount: number): string =>
+  xmlDecl + '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" ' +
+  'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>APE</Application><Slides>' +
+  slideCount + '</Slides></Properties>';
+
+const presentationXml = (doc: Doc): string => {
+  const sldIds = doc.slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join('');
+  return xmlDecl + `<p:presentation xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" saveSubsetFonts="1">` +
+    '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>' +
+    `<p:sldIdLst>${sldIds}</p:sldIdLst>` +
+    `<p:sldSz cx="${emu(doc.page.w)}" cy="${emu(doc.page.h)}"/>` +
+    '<p:notesSz cx="6858000" cy="9144000"/></p:presentation>';
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 导出入口
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface PptxExportResult {
+  bytes: Uint8Array;
+  /** 导出时被跳过/无法表达的对象数（正常六类文档为 0）。 */
+  unrecognized: number;
+}
+
+/** Doc → PPTX 字节。纯函数，不碰 DOM / store。 */
+export const exportDocToPptx = (doc: Doc): PptxExportResult => {
+  const { infos: media, indexBySrc } = collectMedia(doc);
+  const entries: ZipEntry[] = [];
+  const enc = (name: string, text: string) => entries.push({ name, data: new TextEncoder().encode(text) });
+  const unknown = { value: 0 };
+
+  const presRels: Rel[] = [
+    { id: 'rId1', type: REL_SLIDE_MASTER, target: 'slideMasters/slideMaster1.xml' },
+  ];
+  doc.slides.forEach((_, i) => presRels.push({ id: `rId${i + 2}`, type: REL_SLIDE, target: `slides/slide${i + 1}.xml` }));
+  presRels.push({ id: `rId${doc.slides.length + 2}`, type: REL_THEME, target: 'theme/theme1.xml' });
+
+  enc('[Content_Types].xml', contentTypesXml(doc.slides.length, media));
+  enc('_rels/.rels', relsXml([
+    { id: 'rId1', type: REL_OFFICE_DOC, target: 'ppt/presentation.xml' },
+    { id: 'rId2', type: REL_CORE, target: 'docProps/core.xml' },
+    { id: 'rId3', type: REL_APP, target: 'docProps/app.xml' },
+  ]));
+  enc('docProps/core.xml', coreXml(doc));
+  enc('docProps/app.xml', appXml(doc.slides.length));
+  enc('ppt/presentation.xml', presentationXml(doc));
+  enc('ppt/_rels/presentation.xml.rels', relsXml(presRels));
+  enc('ppt/theme/theme1.xml', themeXml(doc));
+  enc('ppt/slideMasters/slideMaster1.xml', slideMasterXml());
+  enc('ppt/slideMasters/_rels/slideMaster1.xml.rels', relsXml([
+    { id: 'rId1', type: REL_SLIDE_LAYOUT, target: '../slideLayouts/slideLayout1.xml' },
+    { id: 'rId2', type: REL_THEME, target: '../theme/theme1.xml' },
+  ]));
+  enc('ppt/slideLayouts/slideLayout1.xml', slideLayoutXml());
+  enc('ppt/slideLayouts/_rels/slideLayout1.xml.rels', relsXml([
+    { id: 'rId1', type: REL_SLIDE_MASTER, target: '../slideMasters/slideMaster1.xml' },
+  ]));
+
+  doc.slides.forEach((slide, si) => {
+    const nodeById = new Map<string, Node>();
+    for (const n of slide.nodes) nodeById.set(n.id, n);
+    const srcs = collectSlideImages(slide, nodeById);
+    const globalIdxOf = (src: string) => indexBySrc.get(src) ?? 0;
+    const mediaIndex = new Map<string, number>();
+    srcs.forEach((src, k) => mediaIndex.set(src, k));
+    const ctx: SlideCtx = { doc, nodeById, mediaIndex, relBase: 1, nextId: { value: 2 }, unknown };
+    enc(`ppt/slides/slide${si + 1}.xml`, slideXml(slide, doc, ctx));
+
+    const slideRels: Rel[] = [{ id: 'rId1', type: REL_SLIDE_LAYOUT, target: '../slideLayouts/slideLayout1.xml' }];
+    srcs.forEach((src, k) => {
+      const m = media[globalIdxOf(src)];
+      if (m.bytes === null && m.url) {
+        slideRels.push({ id: `rId${k + 2}`, type: REL_IMAGE, target: m.url, external: true });
+      } else {
+        slideRels.push({ id: `rId${k + 2}`, type: REL_IMAGE, target: `../media/${m.path.slice('ppt/media/'.length)}` });
+      }
+    });
+    enc(`ppt/slides/_rels/slide${si + 1}.xml.rels`, relsXml(slideRels));
+  });
+
+  for (const m of media) {
+    if (m.bytes !== null) entries.push({ name: m.path, data: m.bytes });
+  }
+
+  return { bytes: buildZip(entries), unrecognized: unknown.value };
+};
+
+/** 导出文件名：ape-<标题>-<时间戳>.pptx。 */
+export const pptxFileName = (doc: Doc): string => {
+  const raw = doc.meta.title.trim();
+  const safe = raw.replace(/[\\/:*?"<>|]/g, '_').replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').slice(0, 60) || '未命名';
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `ape-${safe}-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.pptx`;
+};

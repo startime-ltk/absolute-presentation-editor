@@ -1,0 +1,496 @@
+/**
+ * PPTX 导入器：OOXML 包 → Doc（S16 · 零运行时依赖）。
+ *
+ * ── 两条还原路径 ────────────────────────────────────────────────────────────
+ * 1) 对象 p:cNvPr@descr 带 `APEX1:<base64(JSON(node))>`（本导出器产出的包）：
+ *    直接解析还原，几何 / 文本 / 主题引用 / parentId / 合并 span 精确一致 —— 这是
+ *    round-trip 硬验收的根基。
+ * 2) 标准 PPTX（PowerPoint / WPS / LibreOffice 产出，无元数据）：按 OOXML 结构映射：
+ *    p:sp(txBox)→text / p:sp(prstGeom)→shape / p:pic→image / p:cxnSp→line /
+ *    p:grpSp→group / a:tbl→table。尽力而为，字体一致性不保证（见 HANDOFF）。
+ *
+ * 无法识别的对象（图表 / SmartArt / ActiveX / 其它 graphicFrame）→ 跳过并计数，
+ * 通过 ImportResult.unrecognized 返回给 UI 提示，不静默丢失、不崩溃。
+ *
+ * 本文件只产出 Doc 数据，不碰 store、不碰 DOM 事件；XML 解析用浏览器内置 DOMParser。
+ */
+import type { Doc, GroupNode, ImageNode, LineNode, Node, ShapeNode, Slide, TableCell, TableNode, TextNode } from '../model/types';
+import { createDoc, createTheme, DEFAULT_PAGE } from '../model/factory';
+import { unzip, entryByName, entryText } from '../utils/unzip';
+import type { UnzippedEntry } from '../utils/unzip';
+import { META_PREFIX, PX_TO_EMU } from '../export/pptx';
+
+/** XML 命名空间。 */
+const NS = {
+  p: 'http://schemas.openxmlformats.org/presentationml/2006/main',
+  a: 'http://schemas.openxmlformats.org/drawingml/2006/main',
+  r: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+  rel: 'http://schemas.openxmlformats.org/package/2006/relationships',
+};
+
+export interface ImportResult {
+  doc: Doc;
+  /** 被跳过、无法识别的对象数（图表 / SmartArt / ActiveX 等）。 */
+  unrecognized: number;
+}
+
+const parser = new DOMParser();
+
+const parseXml = (text: string, what: string): Document => {
+  const doc = parser.parseFromString(text, 'application/xml');
+  const err = doc.getElementsByTagName('parsererror')[0];
+  if (err) throw new Error(`${what} XML 解析失败：${err.textContent ?? '未知错误'}`);
+  return doc;
+};
+
+/** 直接子节点（按本地名过滤，避开命名空间前缀差异）。 */
+const kids = (el: Element, localName: string): Element[] =>
+  Array.from(el.children).filter((c) => c.localName === localName);
+
+/** 第一个后代（递归找某本地名）。 */
+const desc = (el: Element, localName: string): Element | null => {
+  if (el.localName === localName) return el;
+  for (const c of Array.from(el.children)) {
+    const hit = desc(c, localName);
+    if (hit) return hit;
+  }
+  return null;
+};
+
+/**  descendant 直接儿子里第一个。 */
+const firstKid = (el: Element, localName: string): Element | null => kids(el, localName)[0] ?? null;
+
+/** attr（带命名空间则用 getAttributeNS）。 */
+const attr = (el: Element, name: string): string => el.getAttribute(name) ?? '';
+const attrNs = (el: Element, ns: string, name: string): string => el.getAttributeNS(ns, name) ?? '';
+
+/** EMU → px。 */
+const fromEmu = (v: number): number => v / PX_TO_EMU;
+
+/** 读一个 xfrm（a:off / a:ext / a:chOff / a:chExt）→ box。 */
+const readXfrm = (xfrm: Element): { box: { x: number; y: number; w: number; h: number }; rot: number } => {
+  const off = firstKid(xfrm, 'off');
+  const ext = firstKid(xfrm, 'ext');
+  const x = off ? fromEmu(+attr(off, 'x') || 0) : 0;
+  const y = off ? fromEmu(+attr(off, 'y') || 0) : 0;
+  const w = ext ? Math.max(1, fromEmu(+attr(ext, 'cx') || 0)) : 1;
+  const h = ext ? Math.max(1, fromEmu(+attr(ext, 'cy') || 0)) : 1;
+  const rot = +attr(xfrm, 'rot') || 0;
+  return { box: { x, y, w, h }, rot: rot / 60000 };
+};
+
+/** 把 color element（a:srgbClr / a:schemeClr）转成 APE 颜色字符串。 */
+const readColor = (parent: Element | null): string => {
+  if (!parent) return '@text';
+  const srgb = desc(parent, 'srgbClr');
+  if (srgb) {
+    const v = attr(srgb, 'val');
+    if (/^[0-9a-fA-F]{6}$/.test(v)) return '#' + v.toLowerCase();
+  }
+  const scheme = desc(parent, 'schemeClr');
+  if (scheme) {
+    const map: Record<string, string> = {
+      tx1: '@text', dk1: '@text', bg1: '@bg', lt1: '@bg',
+      accent1: '@accent', accent2: '@muted', accent3: '@accent', accent4: '@muted',
+      accent5: '@accent', accent6: '@muted', hlink: '@accent', folHlink: '@muted',
+    };
+    return map[attr(scheme, 'val')] ?? '@text';
+  }
+  return '@text';
+};
+
+/** 从 a:rPr 读字号 → px。 */
+const readSz = (rPr: Element | null, fallback = 14): number => {
+  if (!rPr) return fallback;
+  const sz = +attr(rPr, 'sz') || 0;
+  return sz > 0 ? sz / 100 / 0.75 : fallback;
+};
+
+/** 从 a:pPr@algn → APE align。 */
+const readAlign = (pPr: Element | null): 'left' | 'center' | 'right' => {
+  if (!pPr) return 'left';
+  const v = attr(pPr, 'algn');
+  return v === 'ctr' ? 'center' : v === 'r' ? 'right' : 'left';
+};
+
+/** 从 a:bodyPr@anchor → APE valign。 */
+const readVAlign = (bodyPr: Element | null): 'top' | 'middle' | 'bottom' => {
+  if (!bodyPr) return 'top';
+  const v = attr(bodyPr, 'anchor');
+  return v === 'ctr' ? 'middle' : v === 'b' ? 'bottom' : 'top';
+};
+
+/** descr 元数据：尝试精确还原一个节点。 */
+const fromMeta = (descr: string): Node | null => {
+  if (!descr.startsWith(META_PREFIX)) return null;
+  try {
+    const b64 = descr.slice(META_PREFIX.length);
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    // atob 产出 Latin1 字节串，必须按 UTF-8 解码才是原来的中文。
+    const json = new TextDecoder('utf-8').decode(bytes);
+    const node = JSON.parse(json) as Node;
+    return node && typeof node === 'object' && typeof node.type === 'string' && node.type.length > 0 ? node : null;
+  } catch {
+    return null;
+  }
+};
+
+/** media 字节 → data URL。 */
+const toDataUrl = (mime: string, bytes: Uint8Array): string => {
+  const CHUNK = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  return `data:${mime};base64,${btoa(binary)}`;
+};
+
+/** slide rels: rId → { target, external } */
+const readRels = (text: string): Map<string, { target: string; external: boolean }> => {
+  const out = new Map<string, { target: string; external: boolean }>();
+  const doc = parseXml(text, 'rels');
+  for (const rel of kids(doc.documentElement, 'Relationship')) {
+    out.set(attr(rel, 'Id'), { target: attr(rel, 'Target'), external: attr(rel, 'TargetMode') === 'External' });
+  }
+  return out;
+};
+
+/** normalize 包内相对路径：../media/x → ppt/media/x；ppt/slides/../media/x → ppt/media/x。 */
+const resolvePart = (slidePart: string, relTarget: string): string => {
+  const base = slidePart.slice(0, slidePart.lastIndexOf('/') + 1); // ppt/slides/
+  const raw = `${base}${relTarget}`;
+  const parts = raw.split('/');
+  const stack: string[] = [];
+  for (const seg of parts) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') stack.pop();
+    else stack.push(seg);
+  }
+  return stack.join('/');
+};
+
+/** media 扩展名 → mime。 */
+const mimeOf = (name: string): string => {
+  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+  const map: Record<string, string> = {
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+    webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp',
+  };
+  return map[ext] ?? 'image/png';
+};
+
+/** 导入上下文。 */
+interface ImportCtx {
+  entries: UnzippedEntry[];
+  slidePart: string;
+  rels: Map<string, { target: string; external: boolean }>;
+  mediaCache: Map<string, string>;
+  unknown: { value: number };
+}
+
+const mediaDataUrl = (ctx: ImportCtx, rid: string): string | null => {
+  const rel = ctx.rels.get(rid);
+  if (!rel) return null;
+  if (rel.external) return rel.target; // 外链图片保留 URL
+  const name = resolvePart(ctx.slidePart, rel.target);
+  if (ctx.mediaCache.has(name)) return ctx.mediaCache.get(name) ?? null;
+  const entry = entryByName(ctx.entries, name);
+  if (!entry) return null;
+  const url = toDataUrl(mimeOf(name), entry.data);
+  ctx.mediaCache.set(name, url);
+  return url;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 无元数据时的结构映射（标准 PPTX）
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** p:sp(txBox) → TextNode。 */
+const parseTextShape = (sp: Element, xf: Element, uid: () => string): TextNode => {
+  const txBody = firstKid(sp, 'txBody');
+  const bodyPr = txBody ? firstKid(txBody, 'bodyPr') : null;
+  const runs: TextNode['runs'] = [];
+  let size = 14;
+  let color = '@text';
+  let bold = false;
+  let italic = false;
+  let align: 'left' | 'center' | 'right' = 'left';
+  if (txBody) {
+    for (const p of kids(txBody, 'p')) {
+      const pPr = firstKid(p, 'pPr');
+      align = readAlign(pPr);
+      for (const child of Array.from(p.children)) {
+        if (child.localName === 'r' || child.localName === 'fld') {
+          const rPr = firstKid(child, 'rPr');
+          const t = firstKid(child, 't');
+          const text = t ? (t.textContent ?? '') : '';
+          if (rPr) {
+            size = readSz(rPr, size);
+            color = readColor(rPr);
+            bold = attr(rPr, 'b') === '1';
+            italic = attr(rPr, 'i') === '1';
+          }
+          runs.push({ t: text, ...(bold ? { b: true } : {}), ...(italic ? { i: true } : {}), ...(color !== '@text' ? { color } : {}) });
+        } else if (child.localName === 'br') {
+          runs.push({ t: '\n' });
+        }
+      }
+    }
+  }
+  const { box, rot } = readXfrm(xf);
+  return {
+    id: uid(), type: 'text', box, ...(rot ? { rotate: rot } : {}),
+    runs: runs.length > 0 ? runs : [{ t: '' }],
+    style: { size, lineHeight: 1.4, color, align, valign: readVAlign(bodyPr), bold, italic },
+  };
+};
+
+/** p:sp(prstGeom) → ShapeNode。 */
+const parseShape = (sp: Element, xf: Element, xfrmEl: Element, uid: () => string, fallbackDoc: Doc): ShapeNode => {
+  const prst = desc(xfrmEl, 'prstGeom');
+  const kind = prst ? attr(prst, 'prst') : 'rect';
+  const shape = kind === 'ellipse' ? 'ellipse' : kind === 'triangle' ? 'triangle' : 'rect';
+  const spPr = firstKid(sp, 'spPr');
+  const fillEl = spPr ? firstKid(spPr, 'solidFill') : null;
+  const fill = readColor(fillEl);
+  const { box, rot } = readXfrm(xf);
+  const node: ShapeNode = { id: uid(), type: 'shape', box, shape, fill, ...(rot ? { rotate: rot } : {}) };
+  const ln = spPr ? firstKid(spPr, 'ln') : null;
+  if (ln) {
+    const stroke = readColor(ln);
+    if (stroke !== '@text' || desc(ln, 'srgbClr')) {
+      node.stroke = stroke;
+      node.strokeWidth = Math.max(1, fromEmu(+attr(ln, 'w') || 9525));
+    }
+  }
+  void fallbackDoc;
+  return node;
+};
+
+/** p:pic → ImageNode。 */
+const parsePic = (pic: Element, xf: Element, ctx: ImportCtx, uid: () => string): ImageNode => {
+  const blip = desc(pic, 'blip');
+  const rid = blip ? (attrNs(blip, NS.r, 'embed') || attrNs(blip, NS.r, 'link')) : '';
+  const src = mediaDataUrl(ctx, rid) ?? '';
+  const { box, rot } = readXfrm(xf);
+  return { id: uid(), type: 'image', box, src, fit: 'cover', ...(rot ? { rotate: rot } : {}) };
+};
+
+/** p:cxnSp → LineNode。 */
+const parseLine = (cxn: Element, xf: Element, uid: () => string): LineNode => {
+  const { box } = readXfrm(xf);
+  const ln = desc(cxn, 'ln');
+  const stroke = readColor(ln);
+  const width = ln ? Math.max(1, fromEmu(+attr(ln, 'w') || 9525)) : 2;
+  const arrow = !!ln && !!desc(ln, 'tailEnd');
+  const flipH = attr(xf, 'flipH') === '1';
+  const flipV = attr(xf, 'flipV') === '1';
+  const x1 = flipH ? box.w : 0;
+  const y1 = flipV ? box.h : 0;
+  const x2 = flipH ? 0 : box.w;
+  const y2 = flipV ? 0 : box.h;
+  return { id: uid(), type: 'line', box, x1, y1, x2, y2, stroke, strokeWidth: width, arrow };
+};
+
+/** a:tbl → TableNode。 */
+const parseTable = (frame: Element, xf: Element, uid: () => string): TableNode => {
+  const tbl = desc(frame, 'tbl');
+  const cols = tbl ? kids(firstKid(tbl, 'tblGrid') ?? tbl, 'gridCol').map((g) => Math.max(1, fromEmu(+attr(g, 'w') || 0))) : [];
+  const trs = tbl ? kids(tbl, 'tr') : [];
+  const rows = trs.length;
+  const colCount = cols.length;
+  const cells: TableCell[] = [];
+  const rowHeights: number[] = [];
+  for (const tr of trs) {
+    rowHeights.push(Math.max(1, fromEmu(+attr(tr, 'h') || 0)));
+    for (const tc of kids(tr, 'tc')) {
+      const cell: TableCell = { t: '' };
+      const txBody = firstKid(tc, 'txBody');
+      if (txBody) {
+        const p = firstKid(txBody, 'p');
+        const pPr = p ? firstKid(p, 'pPr') : null;
+        const algn = readAlign(pPr);
+        if (algn !== 'left') cell.align = algn;
+        const txt = Array.from(txBody.getElementsByTagNameNS(NS.a, 't')).map((e) => e.textContent ?? '').join('');
+        cell.t = txt;
+        const rPr = txBody.getElementsByTagNameNS(NS.a, 'rPr')[0] as Element | undefined;
+        if (rPr && attr(rPr, 'b') === '1') cell.bold = true;
+      }
+      const gs = +attr(tc, 'gridSpan') || 1;
+      const rs = +attr(tc, 'rowSpan') || 1;
+      // APE 用扁平 cells：主格写 span，被覆盖格也占位（后续按 owner 补齐）。
+      if (gs > 1) cell.colspan = gs;
+      if (rs > 1) cell.rowspan = rs;
+      cells.push(cell);
+    }
+  }
+  // 补齐/截断到 rows*cols（合并格在 PPT 里不产出覆盖位，这里补空格占位）。
+  const total = Math.max(1, rows) * Math.max(1, colCount);
+  while (cells.length < total) cells.push({ t: '' });
+  cells.length = total;
+  const { box, rot } = readXfrm(xf);
+  return {
+    id: uid(), type: 'table', box, ...(rot ? { rotate: rot } : {}),
+    rows: Math.max(1, rows), cols: Math.max(1, colCount),
+    colWidths: cols.length ? cols : [Math.max(1, box.w)],
+    rowHeights: rowHeights.length ? rowHeights : [Math.max(1, box.h)],
+    cells, borderColor: '@muted', borderWidth: 1, fontSize: 14,
+  };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// spTree → 节点列表（含组合递归）
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface IdGen { value: number }
+const makeUid = (g: IdGen) => () => `imp-n-${g.value++}`;
+
+const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId: string | null): Node[] => {
+  const out: Node[] = [];
+  const top = firstKid(spTree, 'grpSpPr');
+  void top;
+  for (const child of Array.from(spTree.children)) {
+    // 结构元素先过滤：它们的 cNvPr 属于“父对象”，深挖会造成重复解析（坑：组合自检）。
+    if (child.localName === 'nvGrpSpPr' || child.localName === 'grpSpPr') continue;
+    // 元数据只从对象专属 nv 容器的直接子 cNvPr 取，不能对整个对象 desc 全局搜。
+    const nvName: Record<string, string> = {
+      sp: 'nvSpPr', pic: 'nvPicPr', cxnSp: 'nvCxnSpPr',
+      grpSp: 'nvGrpSpPr', graphicFrame: 'nvGraphicFramePr',
+    };
+    const nv = nvName[child.localName] ? firstKid(child, nvName[child.localName]) : null;
+    const cnv = nv ? firstKid(nv, 'cNvPr') : null;
+    const metaStr = cnv ? attr(cnv, 'descr') : '';
+    const exact = fromMeta(metaStr);
+    if (exact) {
+      if (exact.type === 'group') {
+        // 组合即使带元数据，也必须递归解析 PPTX 里的子节点（grpSp 内嵌 spTree），
+        // 否则组内子节点会在 round-trip 中丢失。children 用元数据里的原始顺序。
+        const children = parseTree(child, ctx, uid, exact.id);
+        const gnode: GroupNode = {
+          ...exact,
+          children: children.length ? children.map((n) => n.id) : (exact as GroupNode).children,
+          parentId: parentId ?? (exact as GroupNode).parentId ?? null,
+        };
+        // 子节点已由递归收集（parentId 在递归里已设为 exact.id），这里整批并入一次。
+        out.push(gnode, ...children);
+      } else {
+        out.push({ ...exact, parentId: parentId ?? exact.parentId ?? null });
+      }
+      continue;
+    }
+    const xfEl = firstKid(child, 'spPr') ? firstKid(firstKid(child, 'spPr')!, 'xfrm') : firstKid(child, 'xfrm');
+    const xf = xfEl ?? firstKid(child, 'grpSpPr')?.firstElementChild ?? null;
+    const local = child.localName;
+    if (local === 'sp') {
+      const spPr = firstKid(child, 'spPr');
+      const prst = spPr ? desc(spPr, 'prstGeom') : null;
+      const txBox = desc(child, 'cNvSpPr');
+      const isText = txBox ? attr(txBox, 'txBox') === '1' : !!firstKid(child, 'txBody');
+      if ((!prst && isText) || (txBox && attr(txBox, 'txBox') === '1')) {
+        if (xf) out.push(parseTextShape(child, xf, uid));
+      } else if (xf && xfEl) {
+        out.push(parseShape(child, xf, xfEl, uid, createDoc()));
+      } else {
+        ctx.unknown.value += 1;
+      }
+    } else if (local === 'pic') {
+      if (xf) out.push(parsePic(child, xf, ctx, uid));
+      else ctx.unknown.value += 1;
+    } else if (local === 'cxnSp') {
+      if (xf) out.push(parseLine(child, xf, uid));
+      else ctx.unknown.value += 1;
+    } else if (local === 'graphicFrame') {
+      const tbl = desc(child, 'tbl');
+      const gfXf = firstKid(child, 'xfrm');
+      if (tbl && gfXf) out.push(parseTable(child, gfXf, uid));
+      else ctx.unknown.value += 1; // 图表 / SmartArt / OLE
+    } else if (local === 'grpSp') {
+      const grpSpPr = firstKid(child, 'grpSpPr');
+      const grpXf = grpSpPr ? firstKid(grpSpPr, 'xfrm') : null;
+      const groupBox = grpXf ? readXfrm(grpXf).box : { x: 0, y: 0, w: DEFAULT_PAGE.w, h: DEFAULT_PAGE.h };
+      const id = uid();
+      const innerTree: Element = child;
+      const children = parseTree(innerTree, ctx, uid, id);
+      const group: GroupNode = {
+        id, type: 'group', box: groupBox, children: children.map((n) => n.id),
+        ...(parentId ? { parentId } : {}),
+      };
+      out.push(group);
+      for (const c of children) out.push({ ...c, parentId: id });
+    } else if (local !== 'nvGrpSpPr' && local !== 'grpSpPr') {
+      ctx.unknown.value += 1;
+    }
+  }
+  return out;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 导入入口
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 从文件名排序取 slideN.xml（自然序）。 */
+const slidePartNames = (entries: UnzippedEntry[]): string[] =>
+  entries
+    .map((e) => e.name)
+    .filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+    .sort((a, b) => {
+      const na = +/slide(\d+)\.xml$/.exec(a)![1];
+      const nb = +/slide(\d+)\.xml$/.exec(b)![1];
+      return na - nb;
+    });
+
+/** PPTX ArrayBuffer → ImportResult。解析失败抛错（原文展示、不替换文档）。 */
+export const importPptx = async (buffer: ArrayBuffer): Promise<ImportResult> => {
+  const entries = await unzip(buffer);
+  const unknown = { value: 0 };
+  const idg: IdGen = { value: 1 };
+  const uid = makeUid(idg);
+
+  // 文档级：标题（core.xml）、页面尺寸（presentation.xml）。
+  let title = '导入的演示文稿';
+  const core = entryByName(entries, 'docProps/core.xml');
+  if (core) {
+    const coreDoc = parseXml(entryText(core), 'core.xml');
+    const t = coreDoc.getElementsByTagNameNS('http://purl.org/dc/elements/1.1/', 'title')[0];
+    if (t && t.textContent && t.textContent.trim().length > 0) title = t.textContent.trim();
+  }
+  const base = createDoc(title);
+  const pres = entryByName(entries, 'ppt/presentation.xml');
+  if (pres) {
+    const presDoc = parseXml(entryText(pres), 'presentation.xml');
+    const sldSz = desc(presDoc.documentElement, 'sldSz');
+    if (sldSz) {
+      const w = fromEmu(+attr(sldSz, 'cx') || 0);
+      const h = fromEmu(+attr(sldSz, 'cy') || 0);
+      if (w >= 1 && h >= 1) base.page = { w: Math.round(w), h: Math.round(h) };
+    }
+  }
+
+  const parts = slidePartNames(entries);
+  const slides: Slide[] = [];
+  for (const part of parts) {
+    const slideEntry = entryByName(entries, part)!;
+    const slideDoc = parseXml(entryText(slideEntry), part);
+    const relPart = part.replace('/slides/', '/slides/_rels/') + '.rels';
+    const relEntry = entryByName(entries, relPart);
+    const rels = relEntry ? readRels(entryText(relEntry)) : new Map();
+    const ctx: ImportCtx = { entries, slidePart: part, rels, mediaCache: new Map(), unknown };
+
+    const cSld = desc(slideDoc.documentElement, 'cSld');
+    const spTree = cSld ? firstKid(cSld, 'spTree') : desc(slideDoc.documentElement, 'spTree');
+    const nodes = spTree ? parseTree(spTree, ctx, uid, null) : [];
+
+    // 背景：p:bg/p:bgPr/a:solidFill。
+    const bgEl = cSld ? firstKid(cSld, 'bg') : null;
+    let bg: string | null = null;
+    if (bgEl) bg = readColor(bgEl);
+
+    slideDoc.documentElement.getAttribute('name');
+    slides.push({ id: `imp-s-${slides.length + 1}`, nodes, bg });
+  }
+
+  if (slides.length === 0) throw new Error('PPTX 里没有可识别的幻灯片（slide）。');
+  base.slides = slides;
+  base.theme = createTheme();
+  return { doc: base, unrecognized: unknown.value };
+};

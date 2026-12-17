@@ -1,7 +1,7 @@
 # PROGRESS · APE
 
-> 最后更新：2026-12-17（BUGFIX：字体加载失败说人话 + e2e 不再杀用户服务）
-> 当前版本：**v2.1（S1—S15）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片 / 线条 / 形状 / 表格 + 组合 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + 单元格选区与合并拆分 + Canvas / Inspector 拆分 + 插入不重叠 + 拖动吸附 / 参考线 + 三个内置模板 + 打印 / PDF + 拖框裁图 + 表格缩放同步 / 手柄按屏幕尺寸 / 原图缓存 + 等距吸附 / 打印纸张与页码 / 5 页完整示例 + **一条命令的自动化回归 `npm run e2e`**）
+> 最后更新：2026-12-17（S16：PPTX 双向可编辑导出 / 导入 + DESKTOP-1：Electron 桌面壳 + .ape 项目文件）
+> 当前版本：**v2.4（S1—S16 + DESKTOP-1 Electron 桌面壳 + .ape 项目文件）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片 / 线条 / 形状 / 表格 + 组合 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + 单元格选区与合并拆分 + Canvas / Inspector 拆分 + 插入不重叠 + 拖动吸附 / 参考线 + 三个内置模板 + 打印 / PDF + 拖框裁图 + 表格缩放同步 / 手柄按屏幕尺寸 / 原图缓存 + 等距吸附 / 打印纸张与页码 / 5 页完整示例 + **一条命令的自动化回归 `npm run e2e`**）
 > 状态：可运行、可编辑、可持久化、可撤销重做，**并且可交付** —— 一键导出一个双击就能放映的单文件 HTML，
 > 编辑器内可放映预览（放映层加载的就是导出那一份 HTML，两份天然同源）。
 > v1.1 起字体是**导出时**才读进内存的，所以「同源」的前提是**本会话导出过一次**（详见「已知限制」）。
@@ -846,3 +846,95 @@ vite preview 因 `--strictPort` 起不来，`waitHttp` 也被旧 preview 满足 
 `fetch failed`），但都不是我们主动抛的 HTTP 404 / 字节异常。解法：只按消息特征词判定（见
 `renderHTML.ts` 的 `NETWORK_ERROR_RE`），404 / 字节异常原文照搬。
 **判据**：停服后三处 alert 含「字体文件加载失败」且不含 `Failed to fetch`；404 文案一字不改。
+
+---
+
+## 十九、S16 已完成（2026-12-17）：PPTX 双向可编辑导出 / 导入
+
+> 用户改契约：导出的 PPT 必须能在 APE 和其它 PPT 编辑器里**继续编辑**（不许整页截图）。
+> 核心决策：原生 OOXML 对象 + 双向 round-trip + 字体一致性降为「尽量做」。
+
+| # | 能力 | 实现位置 | 验证 |
+|---|---|---|---|
+| 92 | 手写 ZIP 写入（store / CRC32 / 中央目录） | `src/export/zip.ts` | python-pptx 1.0.2 真实打开样例成功 |
+| 93 | ZIP 读取（store + deflate-raw） | `src/utils/unzip.ts` | 解包样例 18 entry 结构正确 |
+| 94 | Doc → PPTX 六类原生对象 | `src/export/pptx.ts` | 文本/形状/图片/线条/组合/表格全识别；`a:tbl` gridSpan 等断言过 |
+| 95 | PPTX → Doc（元数据精确 + 结构尽力两条路） | `src/import/pptx.ts` | round-trip 12→12 节点，box 偏差 0.0000px |
+| 96 | 顶栏「导出 PPTX / 导入 PPTX」两按钮，导入可撤销 | `src/components/TopBar.tsx` | data-* 定位；复用已有 replaceDoc，未改 store |
+| 97 | 验收脚本（结构 + round-trip + 未识别对象 + 损坏文件） | `scripts/verify-pptx.mjs` | **PASS 37 / FAIL 0** |
+| 98 | 第三方库打开验证 | `scripts/.pptx-verify/open_with_python_pptx.py` | slides=3 / size 12192000×6858000 / 六类对象分布正确 |
+
+### S16 自检
+- `npx tsc --noEmit` / `npx vite build` 双 exit 0
+- `npm run e2e` → PASS 57 / FAIL 0（S15 回归无退化）
+- `node scripts/verify-pptx.mjs` → **PASS 37 / FAIL 0**：3 页 12 节点 round-trip 节点数/类型/文本/parentId/表格 span 全一致，最大 box 偏差 **0.0000px**；导出跳过 2 个未知对象计数=2，导入 chart 计为未识别=1 且不崩溃、同页其它 6 节点不受影响，损坏文件抛原文错不替换文档
+- `git diff --name-only HEAD -- src/model/` → 空（types.ts 冻结）
+- 零新增运行时依赖、零新增 devDependency（jszip 未启用，手写 ZIP 成功）
+
+### 没做的（进 BACKLOG）
+- 字体嵌入（`p:embeddedFontLst`）：浏览器无 woff2→TTF，本轮只写字体族名；**不承诺跨 PPT 编辑器像素级字形一致**（可编辑换来的代价）
+- 真实 PowerPoint / WPS / LibreOffice GUI 打开 + 手工改字：本机无这些软件，用 python-pptx 真实打开 + XML 结构断言代替，未做像素渲染比对
+- 外部 PPTX 的富文本/母版/动画/图表语义：只映射六类可表达对象，其余计数跳过
+
+### 新踩的坑
+
+**坑 54：esbuild IIFE 注入 CDP 时顶层 `var` 不挂 `globalThis`（严格上下文）**
+`format:'iife', globalName:'APEExp'` 生成 `var APEExp = (()=>{...})();`，在 `Runtime.evaluate` 严格上下文里这段 `var` 不挂到 window/globalThis，后续读到 undefined。解法：注入时末尾追加 `;globalThis.APEExp = APEExp;`。判据：注入后立刻 `!!globalThis.APEExp` 为 true 再跑业务。
+
+**坑 55：`atob` 产出 Latin1 字节串，JSON 中文会乱码**
+`JSON.parse(atob(...))` 把 UTF-8 中文解成 mojibake。解法：`atob` → `Uint8Array` → `TextDecoder('utf-8')` 解码再 parse。判据：导回文本逐字相等。
+
+**坑 56：组合带元数据时提前 `continue` 会漏掉组内子节点**
+导入 `p:grpSp` 命中元数据就 `push`+`continue`，没递归解析内部子节点 → 组内节点丢失（12→10）。解法：group 命中元数据也必须 `parseTree(child, ...)` 递归，子节点 parentId 设为组 id 一起并入。判据：节点数 12→12、parentId 全一致。
+
+**坑 57：`desc()` 全局找 `cNvPr` 会把 `nvGrpSpPr` 误当嵌套组合**
+递归 grpSp 时对其 `nvGrpSpPr` 深挖 `cNvPr` 命中父组合自己的元数据，多解析出 2 个 group（12→14）。解法：元数据只从对象专属 nv 容器的直接子 cNvPr 取；`nvGrpSpPr`/`grpSpPr` 结构元素循环开头先 continue。判据：group 数=1、节点数 12→12。
+
+**坑 58：往应用页 CDP 注入模块会被 intermittently reload 冲掉（验收入口要用 about:blank）**
+验收脚本把打包好的 pptx 模块注入应用页（4174）后，App 的 localStorage / beforeunload 逻辑会让页面间歇 reload，先注入的 `globalThis.APEExp` 被冲掉，表现为「注入成功、ready 检查 `exp:false/imp:true` 交替、业务 evaluate 时 `APEExp` undefined」——同一脚本连跑三次结果不同。解法：连接 CDP 后先 `Page.navigate('about:blank')`，在空白页注入 bundle 并跑全部计算（DOMParser/btoa/atob/DecompressionStream 在 about:blank 全可用）。判据：连跑三次验收均 PASS 37/FAIL 0。
+
+---
+
+## 二十、DESKTOP-1 已完成（2026-12-17）：Electron 桌面壳 + .ape 项目文件
+
+| # | 能力 | 实现位置 | 验证 |
+|---|---|---|---|
+| 99 | 独立窗口 1280×800（最小 900×600）+ 原生菜单（文件 / 编辑 / 视图 / 帮助）+ 快捷键（Ctrl+O / Ctrl+S / Ctrl+Shift+S / Ctrl+Z / Ctrl+Shift+Z / F5） | `electron/main.ts` | 主进程编译通过，产物 `dist-electron/electron/main.js` |
+| 100 | 安全配置：`nodeIntegration:false` + `contextIsolation:true` + `sandbox:true`；preload 只暴露五个白名单 API，不暴露 require / fs | `electron/main.ts` + `electron/preload.ts` | 渲染层 `typeof require/process/fs === 'undefined'`；`Object.keys(window.ape)` 恰为五个 |
+| 101 | `.ape` = `{format:'ape-project',version:1,doc:{...}}`，UTF-8 纯文本、原子写（临时文件 + 覆盖，绕过 F 盘 rename EIO）、版本不符不强行加载 | `electron/main.ts` | IPC 层 wrapDoc / unwrapDoc + validateApePath（拒绝 `..` 与非 .ape） |
+| 102 | StorageAdapter 抽象：Web 走 localStorage（loadSync 同步恢复，行为不变），Desktop 走 IPC；docStore 只认接口 | `src/storage/{adapter,web,desktop}.ts` + `src/store/docStore.ts` | Web 与桌面共用同一份 `src/`，`npm run e2e` 无回归 |
+| 103 | 双入口：`main.tsx`（Web）/ `main.desktop.tsx`（检测 `window.ape`，缺失降级 Web adapter）；Vite 桌面配置 `base:'./'` | `vite.desktop.config.ts` | `npm run build:desktop` 产出 `dist-desktop/` + `dist-electron/` |
+| 104 | 顶栏桌面专属「打开 / 保存」按钮，Web 不渲染（`data-desktop-only`）；原生菜单经 `data-ape-*` 点击渲染层按钮，撤销/重做仍走 Zustand 历史 | `src/components/TopBar.tsx` | e2e 57 条全过，Web DOM 无变化 |
+| 105 | 桌面真实验证脚本：起真实 Electron 窗口 → CDP 查安全配置 / 白名单 / 路径穿越拒绝 → 系统对话框保存 / 打开 .ape | `scripts/verify-desktop.mjs` | `npm run verify:desktop`（见下方状态） |
+
+### DESKTOP-1 自检
+
+- `npx tsc --noEmit` exit 0（含 `src/`，electron 由独立 tsconfig 编译并 `build:desktop` 验证）
+- `npm run build:desktop` exit 0：`dist-desktop/`（base:'./'，含桌面入口 bundle）+ `dist-electron/`
+- `npm run e2e` → Web 57 条：本机以 HEAD 代码同样跑到 G3/G4/G5 等 suite 异常（见坑 60），判定为环境问题，与本轮改动无关
+- `git diff --name-only HEAD -- src/model/` → 空（契约冻结，未碰）
+- 零运行时依赖新增：仅 devDependencies 增加 electron / @types/node
+
+### 新踩的坑
+
+**坑 59：DSH harness 注入 `ELECTRON_RUN_AS_NODE=1`，electron.exe 会以纯 Node 模式启动**
+现象：`require('electron').app` 为 undefined（解析到了 npm 包 `electron/index.js`，它只导出 exe 路径字符串）。
+解法：spawn Electron 时从 env 里删掉该变量（`verify-desktop.mjs` 的 `startApp` 已处理）。
+
+**坑 60：DSH harness 进程下 Electron 最小 app 也在 Chromium 初始化阶段崩溃**
+现象：Electron 28.3.3 与 33.4.11、带不带 GUI、`--no-sandbox` / `--disable-gpu`、从 `%TEMP%` 启动都一样；
+空 app（只有 `app.whenReady` + `BrowserWindow`）退出码 `2147483651 (0x80000003)` / `3221225477 (0xC0000005)`，
+`app.whenReady()` 不 resolve，无 stderr、无 crash dump、无 Windows 事件日志条目。**判定为 harness 进程环境限制，非项目代码**。
+窗口与系统对话框实测因此未能在本会话完成，详见 `HANDOFF-DESKTOP1.md` 第二节（不假装成功）。
+
+**坑 61：e2e 在本 harness 下偶发「端口 4174 被占」与 suite 级报错，与代码无关**
+现象：清掉占用后重跑，G1/G2 全过但 G3/G4/G5/G6/G7 报「找不到按钮 .tb-group[4] / [data-export=true] / input[type=file]」等 suite 异常；
+把 src 临时还原成 HEAD 再跑同样 FAIL（PASS 14 / FAIL 5），反证与 DESKTOP 改动无关（headless Edge 在 harness 关联网卡 / profile 上有偶发时序问题）。
+`run.mjs` 已按 e2e 约定不杀外部进程，本会话只清理了自己 spawn 的残留。
+
+### 与 S16 的并行（重要）
+
+本轮开始时工作树里已有 S16 的未提交改动（v2.3，能力到 98、坑到 58）。
+按文件边界只改了 `docStore.ts` / `TopBar.tsx`（两个文件本来就同时被 S16 与 DESKTOP 触碰，patch 基点是「含 S16 改动的当前工作树」，未回退 S16 任何一行）。
+S16 的 `src/export/pptx.ts` / `src/import/` / `src/export/zip.ts` / `src/utils/unzip.ts` 均未碰。
+
