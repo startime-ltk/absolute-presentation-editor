@@ -66,6 +66,41 @@ const toInches = (px: number): string => {
 };
 
 /**
+ * 打印选项（S13-P2）。只做两个：纸张与页码。
+ *
+ * 定义放在 styleSheet 而不是 renderHTML：样式表要用它，而 renderHTML 已经 import 本文件，
+ * 反过来定义会形成循环（即使只是类型也没必要）。renderHTML 会把它再导出一次给调用方。
+ */
+export interface PrintOptions {
+  /** wide = 16:9（跟随画布尺寸）；a4l = A4 横向。 */
+  pageSize: 'wide' | 'a4l';
+  /** 页码开 / 关。默认关。 */
+  pageNumbers: boolean;
+}
+
+export const DEFAULT_PRINT_OPTIONS: PrintOptions = { pageSize: 'wide', pageNumbers: false };
+
+/**
+ * A4 横向在 CSS 像素下的尺寸（96dpi）：297mm × 210mm。
+ * 297 / 25.4 × 96 = 1122.52，210 / 25.4 × 96 = 793.70。
+ *
+ * `@page` 里用关键字 `A4 landscape`（比手写尺寸可靠，任务书第 10 节），
+ * 但**页面盒**（打印态的 .ape-slide 宽高）必须给具体 px，否则内容无从缩放居中。
+ */
+const A4L_W = 1122.52;
+const A4L_H = 793.7;
+
+/**
+ * A4 横向下内容的缩放系数：宽 / 高各能放多少，取小的那个。
+ * 1280×720 放 A4 横向：1122.52/1280 = 0.877 < 793.7/720 = 1.102 ⇒ 0.877，
+ * 于是内容上下留白（这就是任务书说的「A4 要缩放居中」）。
+ */
+const a4Scale = (page: { w: number; h: number }): number => {
+  const k = Math.min(A4L_W / page.w, A4L_H / page.h);
+  return Math.round(k * 1e6) / 1e6;
+};
+
+/**
  * `@media print` 整块（TASK-S10 第 2.2 节）。
  *
  * 屏幕态与打印态的四处根本差异，必须逐条掰回来：
@@ -87,11 +122,29 @@ const toInches = (px: number): string => {
  * 固定成 720px 会让后两页变成「溢出容器」，分页结果依赖浏览器对溢出内容的处理；
  * auto 让容器高度正好等于 N × 页高，分页由每页自己的 break-after 决定（可预测）。
  */
-const printMediaBlock = (doc: Doc): string => {
+const printMediaBlock = (doc: Doc, options: PrintOptions): string => {
   const w = doc.page.w;
   const h = doc.page.h;
+  // 纸张：16:9 用画布尺寸折成英寸；A4 横向用关键字（手写尺寸会被某些驱动再换算一次）。
+  const paper = options.pageSize === 'a4l' ? 'A4 landscape' : `${toInches(w)} ${toInches(h)}`;
+  // 打印态的「纸」有多大：A4 固定，16:9 就是画布本身。
+  const paperW = options.pageSize === 'a4l' ? A4L_W : w;
+  const paperH = options.pageSize === 'a4l' ? A4L_H : h;
+  // 内容承载层的打印规则：wide 保持铺满；a4l 缩放并居中（上下留白）。
+  const stageCss =
+    options.pageSize === 'a4l'
+      ? `  .ape-slide-stage {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: ${w}px;
+    height: ${h}px;
+    transform: translate(-50%, -50%) scale(${a4Scale(doc.page)});
+    transform-origin: center center;
+  }`
+      : `  .ape-slide-stage { width: 100%; height: 100%; }`;
   return `@media print {
-  @page { size: ${toInches(w)} ${toInches(h)}; margin: 0; }
+  @page { size: ${paper}; margin: 0; }
 
   html, body { height: auto !important; background: #ffffff !important; }
   body {
@@ -105,7 +158,8 @@ const printMediaBlock = (doc: Doc): string => {
     transform: none !important;
     transform-origin: 0 0 !important;
     display: block !important;
-    width: ${w}px;
+    /* width 在元素上是 inline style（doc.page.w），只有 !important 能压住（与 transform 同理） */
+    width: ${paperW}px !important;
     height: auto !important;
     background: transparent;
   }
@@ -115,14 +169,33 @@ const printMediaBlock = (doc: Doc): string => {
     display: block !important;
     left: auto;
     top: auto;
-    width: ${w}px;
-    height: ${h}px;
+    width: ${paperW}px;
+    height: ${paperH}px;
     animation: none !important;
     opacity: 1 !important;
     break-after: page;
     page-break-after: always;
   }
   .ape-slide:last-child { break-after: auto; page-break-after: auto; }
+
+  /* 内容承载层（S13-P2）：屏幕态 100% 铺满；打印态按纸张决定是否缩放居中 */
+${stageCss}
+
+  /* 页码：只在打印时出现（任务书第 10 节）。屏幕上 .ape-page-no 是 display:none */
+  .ape-page-no {
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: ${Math.round(paperH * 0.024)}px;
+    text-align: center;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    color: ${resolveColor(doc.theme.colors.muted, doc.theme)};
+  }
 
   .ape-hud, .ape-warn, #ape-warn, .ape-print-btn { display: none !important; }
 
@@ -144,7 +217,11 @@ const printMediaBlock = (doc: Doc): string => {
  *
  * @param fontFaceCss 已经拼好的 @font-face 块（含 data URL）。空字符串 = 不嵌字体（纯形状文档）。
  */
-export const buildStyleSheet = (doc: Doc, fontFaceCss = ''): string => {
+export const buildStyleSheet = (
+  doc: Doc,
+  fontFaceCss = '',
+  options: PrintOptions = DEFAULT_PRINT_OPTIONS,
+): string => {
   const bg = resolveColor(doc.theme.colors.bg, doc.theme);
   const text = resolveColor(doc.theme.colors.text, doc.theme);
   const faces = fontFaceCss.length > 0 ? `${fontFaceCss}\n` : '';
@@ -184,6 +261,16 @@ body {
   display: block;
   animation: ape-fade-in 200ms ease both;
 }
+/* 内容承载层：屏幕态铺满整页（节点仍是绝对定位，坐标不受影响） */
+.ape-slide-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+/* 页码只在打印时出现：屏幕上不占位、不可见 */
+.ape-page-no { display: none; }
 @keyframes ape-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -272,5 +359,5 @@ body {
   border-bottom: calc(var(--ape-arrow) * 0.5) solid transparent;
   border-left: var(--ape-arrow) solid var(--ape-color);
 }
-${printMediaBlock(doc)}`;
+${printMediaBlock(doc, options)}`;
 };

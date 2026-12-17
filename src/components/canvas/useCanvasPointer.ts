@@ -27,7 +27,7 @@ import { useUiStore } from '../../store/uiStore';
 import { isHandleKey, resizeBox } from '../../model/resize';
 import type { HandleKey } from '../../model/resize';
 import { computeSnap } from '../../model/snap';
-import type { Guide } from '../../model/snap';
+import type { GapMark, Guide } from '../../model/snap';
 import { cellIndexAt, setCellFocus } from '../TableCellEditor';
 import { tableOwnerIndex, tableScaledParts } from '../../model/ops';
 import { getCellSelection, setCellSelection } from '../inspector/CellRangeBar';
@@ -199,6 +199,8 @@ export interface CanvasPointerState {
   marqueeBox: Box | null;
   /** 当前吸附参考线（文档坐标）。空数组 = 没有吸附，Canvas 不画任何线。 */
   guides: Guide[];
+  /** 当前等距标记（S13-P1）。空数组 = 没有等距吸附。 */
+  gaps: GapMark[];
   /** 正在被缩放的节点 id（渲染预览盒用）。 */
   resizingId: ID | null;
   /** 缩放预览盒（只给正在被缩放的那一个节点）。 */
@@ -237,6 +239,8 @@ export const useCanvasPointer = (): CanvasPointerState => {
   const lastDownRef = useRef<{ id: ID; t: number } | null>(null);
   /** 吸附参考线（渲染态，不进 store、不进撤销栈）。 */
   const guidesRef = useRef<Guide[]>([]);
+  /** 等距标记（与参考线同生命周期：拖拽中才有，松手立刻清空）。 */
+  const gapsRef = useRef<GapMark[]>([]);
   /** 只为让 ref 里的临时位移能触发重渲染，位移本身不进 state。 */
   const [, bump] = useReducer((n: number) => n + 1, 0);
 
@@ -485,6 +489,8 @@ export const useCanvasPointer = (): CanvasPointerState => {
       if (lockedAxis !== 'y') dy += snap.dy;
       guidesRef.current =
         lockedAxis === null ? snap.guides : snap.guides.filter((guide) => guide.axis !== lockedAxis);
+      // Shift 锁轴时，被锁那条轴的等距标记也一并去掉（它的位移已被归零，标记会骗人）。
+      gapsRef.current = lockedAxis === null ? snap.gaps : snap.gaps.filter((mark) => mark.axis !== lockedAxis);
 
       // 吸附位移叠加在原有临时位移上，pointerup 时一起提交（一次拖动仍只占一步撤销）。
       const next: { id: ID; dx: number; dy: number }[] = [];
@@ -503,6 +509,7 @@ export const useCanvasPointer = (): CanvasPointerState => {
     dragRef.current = null;
     // 参考线是拖拽反馈：松手或取消必须立刻消失（任务书 2.4）。
     guidesRef.current = [];
+    gapsRef.current = [];
 
     if (drag.mode === 'resize') {
       const next = drag.box;
@@ -568,6 +575,7 @@ export const useCanvasPointer = (): CanvasPointerState => {
     offsets: offsetsRef.current,
     marqueeBox: marquee ? rectOf(marquee.x0, marquee.y0, marquee.x1, marquee.y1) : null,
     guides: guidesRef.current,
+    gaps: gapsRef.current,
     resizingId: activeDrag !== null && activeDrag.mode === 'resize' ? activeDrag.id : null,
     resizePreview: activeDrag !== null && activeDrag.mode === 'resize' ? activeDrag.box : null,
     toModel,

@@ -45,7 +45,14 @@ import type {
 } from '../model/types';
 import { alignToFlex, resolveColor, textBoxStyle, valignToFlex } from '../components/NodeView';
 import { tableCellGrid } from '../model/ops';
-import { EMBED_FONT_FAMILY, buildStyleSheet } from './styleSheet';
+import { DEFAULT_PRINT_OPTIONS, EMBED_FONT_FAMILY, buildStyleSheet } from './styleSheet';
+import type { PrintOptions } from './styleSheet';
+
+/**
+ * 打印选项（S13-P2）。类型定义在 styleSheet（那里也要用），这里再导出一次，
+ * 让调用方（TopBar / print.ts）只 import 一个文件就够。
+ */
+export type { PrintOptions };
 import { buildRuntimeScript } from './runtime';
 // `?url` 只把「资源地址」编进 bundle（vite 把 woff2 复制进 dist/assets 并返回带 hash 的路径），
 // 字体本体不进 JS。
@@ -449,7 +456,7 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
 };
 
 /** 一页：position: relative 的容器（.ape-slide），内部节点全部绝对定位。 */
-const renderSlide = (slide: Slide, doc: Doc, index: number): string => {
+const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOptions, total: number): string => {
   const background = slide.bg ? resolveColor(slide.bg, doc.theme) : doc.theme.colors.bg;
   const nodes = slide.nodes
     .map((node, nodeIndex) => renderNode(node, doc.theme, nodeIndex))
@@ -457,7 +464,18 @@ const renderSlide = (slide: Slide, doc: Doc, index: number): string => {
     .join('');
   const style: CSSProperties = { background };
   const className = index === 0 ? 'ape-slide is-active' : 'ape-slide';
-  return `<section class="${className}" data-index="${index}"${styleAttr(style)}>${nodes}</section>`;
+  /**
+   * 节点外面套一层 .ape-slide-stage（S13-P2）：
+   * - 屏幕态：100% 铺满，节点仍是绝对定位，坐标不受影响（导出与编辑器仍然逐像素一致）；
+   * - A4 横向打印态：这一层按 min(纸宽/画布宽, 纸高/画布高) 缩放并居中，
+   *   于是 16:9 的内容在 A4 纸上上下留白、不被裁切。
+   */
+  const stage = `<div class="ape-slide-stage">${nodes}</div>`;
+  // 页码：只在选项开启时产出；屏幕上 display:none，打印时才显形（任务书第 10 节）。
+  const pageNo = options.pageNumbers
+    ? `<div class="ape-page-no">${index + 1} / ${total}</div>`
+    : '';
+  return `<section class="${className}" data-index="${index}"${styleAttr(style)}>${stage}${pageNo}</section>`;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -527,9 +545,13 @@ const PRINT_BUTTON_MARKUP =
  * 同步函数：字体 CSS 取的是「当前已拉到的」（embeddedFontCss()）。
  * 需要「保证带字体」的调用方（顶栏的导出）先 `await loadFontFaceCss()` 再调本函数。
  */
-export const renderDocHTML = (doc: Doc): string => {
+export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OPTIONS): string => {
   const title = doc.meta.title.trim().length > 0 ? doc.meta.title.trim() : '未命名';
-  const slides = doc.slides.length > 0 ? doc.slides.map((slide, i) => renderSlide(slide, doc, i)) : [renderSlide({ id: 'empty', nodes: [], bg: null }, doc, 0)];
+  const total = doc.slides.length;
+  const slides =
+    doc.slides.length > 0
+      ? doc.slides.map((slide, i) => renderSlide(slide, doc, i, options, total))
+      : [renderSlide({ id: 'empty', nodes: [], bg: null }, doc, 0, options, 1)];
   const pageStyle: CSSProperties = { width: doc.page.w, height: doc.page.h };
   const needsFonts = fontsUsedBy(doc).length > 0;
   const fontCss = needsFonts ? embeddedFontCss() : '';
@@ -547,7 +569,7 @@ export const renderDocHTML = (doc: Doc): string => {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <style>
-${buildStyleSheet(doc, fontCss)}</style>
+${buildStyleSheet(doc, fontCss, options)}</style>
 </head>
 <body>
 <div id="ape-deck" data-w="${doc.page.w}" data-h="${doc.page.h}"${styleAttr(pageStyle)}>

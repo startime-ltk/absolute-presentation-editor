@@ -236,6 +236,11 @@ export interface DocStore extends SlideHost {
   applyTemplate: (id: string) => boolean;
   /** 重置为空白文档并立即落盘。 */
   resetDoc: () => void;
+  /**
+   * 用一整份新文档替换当前文档（S13-P3：「完整示例」用）。
+   * 走 `applyDoc`，因此**进撤销栈、一步可回退**；当前页切到新文档的第一页。
+   */
+  replaceDoc: (doc: Doc) => void;
 
   /** 撤销一步；栈空时不动作。 */
   undo: () => void;
@@ -469,6 +474,12 @@ export const useDocStore = create<DocStore>()((set, get) => {
       // build() 返回的 Slide 只取 nodes：页 id / 背景沿用当前页（任务书 3.2）。
       const built = tpl.build(get().doc.page);
       return applySlide((slide) => setSlideNodes(slide, built.nodes)) !== null;
+    },
+
+    replaceDoc: (doc) => {
+      // 空文档不合法（至少 1 页）——不猜，直接忽略，保持当前文档不动。
+      if (!Array.isArray(doc.slides) || doc.slides.length === 0) return;
+      applyDoc(doc, doc.slides[0].id);
     },
 
     resetDoc: () => {

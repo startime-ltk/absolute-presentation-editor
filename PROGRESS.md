@@ -1,7 +1,7 @@
 # PROGRESS · APE
 
 > 最后更新：2026-12-17
-> 当前版本：**v1.7（S1—S12：字体嵌入 + 表格合并单元格 + 拆文件 + 对齐吸附 + 模板 + 打印 / PDF + 图片裁剪 + 补局限）**
+> 当前版本：**v1.8（S1—S13）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片 / 线条 / 形状 / 表格 + 组合 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + 单元格选区与合并拆分 + Canvas / Inspector 拆分 + 插入不重叠 + 拖动吸附 / 参考线 + 三个内置模板 + 打印 / PDF + 拖框裁图 + 表格缩放同步 / 手柄按屏幕尺寸 / 原图缓存 + 等距吸附 / 打印纸张与页码 / 5 页完整示例）
 > 状态：可运行、可编辑、可持久化、可撤销重做，**并且可交付** —— 一键导出一个双击就能放映的单文件 HTML，
 > 编辑器内可放映预览（放映层加载的就是导出那一份 HTML，两份天然同源）。
 > v1.1 起字体是**导出时**才读进内存的，所以「同源」的前提是**本会话导出过一次**（详见「已知限制」）。
@@ -711,3 +711,52 @@ PowerShell 把 `` ` `` 当转义符：`` `src` `` 变成 `src`，`\b` 更会变�
 `PROGRESS.md` 里 S11 那三行就是这样坏掉的（读出来是 `\box`、`\fit`）。
 **以后改文档一律「`write` 到 `temp/` 下的片段文件 → node 读文件后 splice」**，不在命令行里拼字符串；
 改完扫一遍控制字符（`charCode < 32` 且不是 `\n` / `\t`）确认干净。
+
+---
+
+## 十六、S13 已完成（2026-12-17）：最后三个功能项
+
+> 不加新功能（除了这三项本身）。P1 → P2 → P3 顺序做，每项做完单独验。
+
+| # | 能力 | 实现位置 | 验证 |
+|---|---|---|---|
+| 83 | 等距吸附：夹在两个邻居之间时吸到「左右间距相等」；一轴只允许一个候选生效（`edge > center > page > gap`，位移取绝对值最小） | `model/snap.ts`（`computeGapSnap` + `pickAxis`）、`canvas/useCanvasPointer.ts`（透出 `gaps`）、`Canvas.tsx`（两段等距虚线，`data-snap-gap`） | P1-1 — P1-6（15 条） |
+| 84 | 打印选项：页码开关、纸张 16:9 / A4 横向；`renderDocHTML(doc, options)`；A4 用 `@page { size: A4 landscape }` 且内容按 0.877 缩放居中；页码只在打印时出现 | `export/styleSheet.ts`（`PrintOptions` / A4 常量 / 打印块）、`export/renderHTML.ts`（`.ape-slide-stage` 包装 + `.ape-page-no`）、`TopBar.tsx`（选项面板） | P2-1 — P2-6（23 条，含 3 份真实 PDF） |
+| 85 | 完整示例：5 页（封面 / 要点 / 图文 / 表格 / 结尾），表格页含一处 2×2 合并；替换整份文档且可撤销 | `model/templates.ts`（`buildExampleDoc`）、`store/docStore.ts`（`replaceDoc`）、`TopBarTemplates.tsx`（分隔线 + 入口） | P3-1 — P3-6（24 条） |
+
+### S13 自检
+
+- `npx tsc --noEmit` exit 0、`npx vite build` exit 0（原始输出见 `HANDOFF-S13.md` 第 2 节）
+- P1 **15 条**、P2 **23 条**、P3 **24 条**，全过 / 0 失败
+- P2 的 PDF 是**真打出来的**（`Page.printToPDF` + `preferCSSPageSize`）：页码开会多出文本算符且 `1 /` `2` 全在 ToUnicode 里；页码关则**整份 PDF 零文本算符**（测试文档只有形状，所以这等于「没有页码」）
+- A4 的 MediaBox 实测 **841.89 × 595.28 pt**（≈842×595），内容层按 0.877 缩放、上下各留 81px
+- 回归：`temp/s13/verify-reg.mjs`（边缘 / 画布吸附 + 三个单页模板，8 条）、`temp/s8/regress.mjs`（35 条）、`temp/s12/verify-a1.mjs`（表格缩放，14 条）、`temp/s12/verify-a3.mjs`（手柄，8 条）、`temp/s8/b10-compare`（逐像素）、`temp/s13/verify-parity.mjs`（编辑器 vs 导出几何，3 条）全绿
+
+### 新踩的坑
+
+**坑 44：`.ape-topbar { overflow-x: auto }` 会把顶栏里的下拉面板裁进 44px 的条里**
+
+S12-B3 为了「窄窗口不挤压」给顶栏加了 `overflow-x: auto`（并 `overflow-y: hidden`）。
+CSS 规定一个轴不是 `visible` 时，另一个轴的 `visible` 会算成 `auto` —— 于是**绝对定位在顶栏内部**的下拉面板
+（模板面板、打印面板）被裁在 44px 高的条里：DOM 里在、`getBoundingClientRect` 也对，但
+`document.elementFromPoint(panel 中心)` 命中的是 `.canvas-layer`，**点不到**。
+解法：面板改 `position: fixed`，打开时按触发按钮的 `getBoundingClientRect()` 算左上角
+（fixed 元素不会被祖先 overflow 裁掉，与坑 37 同一个原理）。
+**判据**：`elementFromPoint(面板中心).closest(面板) !== null` —— 只看 DOM 存在 / 只看坐标都会漏。
+
+**坑 45：`Page.printToPDF` 不加 `preferCSSPageSize: true`，`@page` 就是白写**
+
+默认按 Letter/A4 出纸，A4 横向的 MediaBox 也就测不出来。三份 PDF 都用
+`{ printBackground: true, preferCSSPageSize: true, 四边 margin: 0 }`。
+
+**坑 46：headless 里打印 iframe 的 `afterprint` 不一定自己来 → 按钮一直 disabled**
+
+`printDocHTML` 要等 `afterprint` 或 60 秒兜底才把 `printing` 放回 false；在 headless 里
+`win.print()` 返回后就没人派发 afterprint 了，于是「打印」按钮长时间 disabled，
+**下一次点面板毫无反应**（测试里表现为「找不到面板按钮」）。
+测试脚本里要主动给打印 iframe 派发一次 `afterprint` 再等按钮恢复。
+
+**坑 47：等距吸附的阈值是 4 屏幕像素，「偏 5px」在 100% 缩放下其实不吸**
+
+阈值一直是 `4 / zoom`（S9 定的）。100% 下 5px > 4px，不触发；要验「偏一点点能吸」得用 3px，
+或者把画布缩到 50%（那时 4 屏幕像素 = 8 文档像素）。验收表里写的「偏 5px」按 3px 实测。

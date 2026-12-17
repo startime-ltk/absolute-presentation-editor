@@ -20,6 +20,8 @@
 
 import type { Doc } from '../model/types';
 import { fontsUsedBy, loadFontFaceCss, renderDocHTML } from './renderHTML';
+import { DEFAULT_PRINT_OPTIONS } from './styleSheet';
+import type { PrintOptions } from './styleSheet';
 
 /** 隐藏 iframe 的身份标记：既给自检用，也给"不留残留"用。 */
 export const PRINT_FRAME_ATTR = 'data-ape-print-frame';
@@ -163,12 +165,14 @@ const printHTML = (html: string, w: number, h: number): Promise<void> =>
  * 字体先 await 再渲染 —— 与顶栏「导出」完全同一条路径；字体读不到会直接 reject，
  * 绝不"悄悄打一份回退字体的 PDF"（那种 PDF 到了别人手里排版已经变了，比报错更难查）。
  */
-export const printDocHTML = async (doc: Doc): Promise<void> => {
+export const printDocHTML = async (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OPTIONS): Promise<void> => {
   if (printing) return;
   printing = true;
   try {
     if (fontsUsedBy(doc).length > 0) await loadFontFaceCss();
-    await printHTML(renderDocHTML(doc), doc.page.w, doc.page.h);
+    // S13-P2：纸张 / 页码只影响产物，不影响这条 iframe 流程。
+    // iframe 的尺寸仍取画布尺寸：真正的纸张由产物的 @page 决定（preferCSSPageSize 生效）。
+    await printHTML(renderDocHTML(doc, options), doc.page.w, doc.page.h);
   } finally {
     printing = false;
   }

@@ -85,6 +85,15 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const [exporting, setExporting] = useState(false);
   /** 「导出 PDF」进行中：从读字体到打印对话框关闭为止都算，防止连点弹两个对话框。 */
   const [printing, setPrinting] = useState(false);
+  /** S13-P2：打印选项面板。面板开着时点「开始打印」才真的打印。 */
+  const [printPanel, setPrintPanel] = useState(false);
+  /** 打印面板位置（fixed）：顶栏 overflow 会裁掉绝对定位的下拉层，理由同 TopBarTemplates。 */
+  const [printPos, setPrintPos] = useState<{ left: number; top: number } | null>(null);
+  const printWrapRef = useRef<HTMLDivElement | null>(null);
+  /** 纸张：16:9（跟随画布）/ A4 横向。 */
+  const [printPaper, setPrintPaper] = useState<'wide' | 'a4l'>('wide');
+  /** 页码：默认关（任务书 3.1 的默认值）。 */
+  const [printNumbers, setPrintNumbers] = useState(false);
   /** 导出结果提示（实际体积）。空 = 不显示。 */
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -250,12 +259,13 @@ export default function TopBar({ onPresent }: TopBarProps) {
    * 三步：渲染出与「导出」逐字相同的 HTML → 塞进离屏 iframe → 请浏览器弹打印对话框。
    * 不下载文件；用户取消 → 无副作用（iframe 由 afterprint 拆除）。
    */
-  const onExportPdf = async () => {
+  const runPrint = async () => {
     if (printing) return;
     const doc = useDocStore.getState().doc;
+    setPrintPanel(false);
     setPrinting(true);
     try {
-      await printDocHTML(doc);
+      await printDocHTML(doc, { pageSize: printPaper, pageNumbers: printNumbers });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       window.alert(`打印失败：${message}\n\n没有弹出打印对话框。`);
@@ -263,6 +273,25 @@ export default function TopBar({ onPresent }: TopBarProps) {
       setPrinting(false);
     }
   };
+
+  /** 面板开着时：点面板外面 / 按 Esc 关掉（照模板面板的写法）。 */
+  useEffect(() => {
+    if (!printPanel) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && typeof target.closest === 'function' && target.closest('.print-panel-wrap')) return;
+      setPrintPanel(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPrintPanel(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [printPanel]);
 
   /** 点标题 → 原地换成 input（不弹窗、不模态）。 */
   const beginTitleEdit = () => {
@@ -406,15 +435,96 @@ export default function TopBar({ onPresent }: TopBarProps) {
         >
           {exporting ? '导出中…' : '导出'}
         </button>
-        <button
-          type="button"
-          className="tb-btn"
-          onClick={onExportPdf}
-          disabled={printing || exporting}
-          title="打印当前文档（在对话框里选另存为 PDF，每页一张、文字可选中）"
-        >
-          {printing ? '打印中…' : '打印'}
-        </button>
+        <div className="print-panel-wrap" ref={printWrapRef}>
+          <button
+            type="button"
+            className={printPanel ? 'tb-btn tb-btn--on' : 'tb-btn'}
+            data-print-open="true"
+            onClick={() => {
+              if (printPanel) {
+                setPrintPanel(false);
+                return;
+              }
+              const el = printWrapRef.current;
+              if (el !== null) {
+                const rect = el.getBoundingClientRect();
+                setPrintPos({ left: Math.round(rect.left), top: Math.round(rect.bottom + 6) });
+              }
+              setPrintPanel(true);
+            }}
+            disabled={printing || exporting}
+            title="打印当前文档（在对话框里选另存为 PDF，每页一张、文字可选中）"
+            aria-haspopup="dialog"
+            aria-expanded={printPanel}
+          >
+            {printing ? '打印中…' : '打印'}
+          </button>
+
+          {printPanel ? (
+            <div
+              className="print-panel"
+              data-print-panel="true"
+              role="dialog"
+              aria-label="打印选项"
+              style={
+                printPos === null
+                  ? { position: 'fixed' }
+                  : { position: 'fixed', left: printPos.left, top: printPos.top }
+              }
+            >
+              <div className="print-row">
+                <span className="print-label">页码</span>
+                <div className="seg-row">
+                  <button
+                    type="button"
+                    className={printNumbers ? 'seg' : 'seg seg--on'}
+                    data-print-numbers="off"
+                    onClick={() => setPrintNumbers(false)}
+                  >
+                    关
+                  </button>
+                  <button
+                    type="button"
+                    className={printNumbers ? 'seg seg--on' : 'seg'}
+                    data-print-numbers="on"
+                    onClick={() => setPrintNumbers(true)}
+                  >
+                    开
+                  </button>
+                </div>
+              </div>
+              <div className="print-row">
+                <span className="print-label">纸张</span>
+                <div className="seg-row">
+                  <button
+                    type="button"
+                    className={printPaper === 'wide' ? 'seg seg--on' : 'seg'}
+                    data-print-paper="wide"
+                    onClick={() => setPrintPaper('wide')}
+                  >
+                    16:9
+                  </button>
+                  <button
+                    type="button"
+                    className={printPaper === 'a4l' ? 'seg seg--on' : 'seg'}
+                    data-print-paper="a4l"
+                    onClick={() => setPrintPaper('a4l')}
+                  >
+                    A4 横向
+                  </button>
+                </div>
+              </div>
+              <div className="print-actions">
+                <button type="button" className="tb-btn" data-print-cancel="true" onClick={() => setPrintPanel(false)}>
+                  取消
+                </button>
+                <button type="button" className="tb-btn tb-btn--on" data-print-start="true" onClick={runPrint}>
+                  开始打印
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
         <button type="button" className="tb-btn" onClick={onPresent} title="放映 (F5)">
           放映
         </button>

@@ -29,8 +29,25 @@ export interface Guide {
   /** 参考线延伸范围（竖线是 y 区间，横线是 x 区间）。 */
   from: number;
   to: number;
-  /** edge = 贴别人的边，center = 对齐中线，page = 画布自身的中线 / 边。 */
-  kind: 'edge' | 'center' | 'page';
+  /** edge = 贴别人的边，center = 对齐中线，page = 画布自身的中线 / 边，gap = 等距。 */
+  kind: 'edge' | 'center' | 'page' | 'gap';
+}
+
+/**
+ * 等距标记（S13-P1）：两条「一样长」的间隙示意线。
+ *
+ * 与 `Guide` 分开是因为语义不同：参考线是「对齐到某条线」，等距线是「这两段一样长」。
+ * 画法共用同一套（细虚线、按 1/zoom 反算），但 DOM 上分别打 `data-snap-guide` / `data-snap-gap`。
+ */
+export interface GapMark {
+  /** x = 水平的两段虚线（表示横向两个间隙），y = 竖直的两段。 */
+  axis: 'x' | 'y';
+  /** 线所在的位置：x 轴用 y（横线的高度），y 轴用 x（竖线的横向位置）。 */
+  at: number;
+  /** 起点（轴线坐标）。 */
+  from: number;
+  /** 终点（轴线坐标）。 */
+  to: number;
 }
 
 export interface SnapResult {
@@ -39,6 +56,8 @@ export interface SnapResult {
   dy: number;
   /** 本次吸附产生的参考线（最多 2 条：x 一条、y 一条）。空数组 = 没吸上。 */
   guides: Guide[];
+  /** 等距吸附产生的示意线（最多 4 条：每轴两段）。空数组 = 没有等距吸附。 */
+  gaps: GapMark[];
 }
 
 /**
@@ -144,6 +163,93 @@ const pickNearest = (moving: Line[], refs: Line[], threshold: number): AxisHit |
 };
 
 /**
+ * 等距候选（S13-P1）：在 `axis` 轴上，把 `moving` 调整到「左右两个邻居的间隙相等」的位置。
+ *
+ * 邻居的定义（任务书 2.2）：
+ * - 左邻 = `A.right <= moving.left` 里 `A.right` 最大的那个；
+ * - 右邻 = `B.left >= moving.right` 里 `B.left` 最小的那个；
+ * - 两个都存在才算候选（只有一侧有邻居时，交给边缘 / 中心吸附）。
+ *
+ * 目标：`moving.left - A.right === B.left - moving.right`
+ *   ⇒ 目标左间隙 = (可分配空间 - moving.w) / 2
+ *   ⇒ delta = 目标左间隙 - 当前左间隙
+ *
+ * 阈值判据用 `|delta| <= threshold`（含等号，任务书第 10 节）：边界上直接吸住，
+ * **不在边界做二次修正**，否则指针在阈值附近抖动时对象会来回跳。
+ *
+ * 邻居太近（可分配空间放不下 moving）时返回 null —— 那种情况无论怎么放都会重叠。
+ */
+export function computeGapSnap(
+  moving: Box,
+  others: Box[],
+  axis: 'x' | 'y',
+  threshold: number,
+): { delta: number; gap: number; leftEdge: Box; rightEdge: Box } | null {
+  if (!Number.isFinite(threshold) || threshold <= 0) return null;
+
+  const lo = (b: Box): number => (axis === 'x' ? b.x : b.y);
+  const hi = (b: Box): number => (axis === 'x' ? b.x + b.w : b.y + b.h);
+  const size = axis === 'x' ? moving.w : moving.h;
+  const m0 = lo(moving);
+  const m1 = hi(moving);
+
+  let leftEdge: Box | null = null;
+  let leftMax = -Infinity;
+  let rightEdge: Box | null = null;
+  let rightMin = Infinity;
+
+  for (const b of others) {
+    const bLo = lo(b);
+    const bHi = hi(b);
+    if (bHi <= m0 && bHi > leftMax) {
+      leftEdge = b;
+      leftMax = bHi;
+    }
+    if (bLo >= m1 && bLo < rightMin) {
+      rightEdge = b;
+      rightMin = bLo;
+    }
+  }
+
+  if (leftEdge === null || rightEdge === null) return null;
+
+  const span = rightMin - leftMax;
+  if (!Number.isFinite(span) || span <= 0) return null;
+
+  const targetGap = (span - size) / 2;
+  if (targetGap <= 0) return null;
+
+  const currentGap = m0 - leftMax;
+  const delta = targetGap - currentGap;
+  if (Math.abs(delta) > threshold + EPS) return null;
+
+  return { delta, gap: targetGap, leftEdge, rightEdge };
+}
+
+/**
+ * 一轴上「线候选」与「等距候选」的**唯一裁决**（S13-P1 第 2.3 节）。
+ *
+ * 规则：比较位移绝对值，取更小的那个；**相同（差 < EPS）时线候选胜出**，
+ * 于是优先级自动是 `edge / center / page > gap`。
+ * 关键点：一轴只有一个 delta 生效 —— 绝不允许两个候选的位移叠加（那会让对象滑走）。
+ */
+const pickAxis = (
+  moving: Box,
+  pool: Box[],
+  axis: 'x' | 'y',
+  lineHit: AxisHit | null,
+  threshold: number,
+): { delta: number; gap: { gap: number; leftEdge: Box; rightEdge: Box } | null } => {
+  const gapHit = computeGapSnap(moving, pool, axis, threshold);
+  if (gapHit === null) return { delta: lineHit === null ? 0 : lineHit.delta, gap: null };
+  if (lineHit === null) return { delta: gapHit.delta, gap: gapHit };
+  if (Math.abs(gapHit.delta) < Math.abs(lineHit.delta) - EPS) {
+    return { delta: gapHit.delta, gap: gapHit };
+  }
+  return { delta: lineHit.delta, gap: null };
+};
+
+/**
  * 算一次吸附。
  *
  * @param moving    移动后的候选盒（**已含**本次拖动的原始位移）
@@ -158,7 +264,7 @@ export const computeSnap = (
   page: { w: number; h: number },
   threshold: number,
 ): SnapResult => {
-  const none: SnapResult = { dx: 0, dy: 0, guides: [] };
+  const none: SnapResult = { dx: 0, dy: 0, guides: [], gaps: [] };
   if (!Number.isFinite(threshold) || threshold <= 0) return none;
   if (!Number.isFinite(moving.x) || !Number.isFinite(moving.y)) return none;
 
@@ -178,25 +284,65 @@ export const computeSnap = (
   const hitX = pickNearest(linesX(moving), refsX, threshold);
   const hitY = pickNearest(linesY(moving), refsY, threshold);
 
+  // 一轴只允许一个位移生效（S13-P1 第 2.3 节）：线候选与等距候选比大小，小的赢。
+  const axisX = pickAxis(moving, pool, 'x', hitX, threshold);
+  const axisY = pickAxis(moving, pool, 'y', hitY, threshold);
+
   // 位移先归一：吸附后的坐标只保留 2 位小数，避免把 1e-13 这种浮点尾巴写进文档。
-  const targetX = hitX === null ? moving.x : round2(moving.x + hitX.delta);
-  const targetY = hitY === null ? moving.y : round2(moving.y + hitY.delta);
+  const targetX = round2(moving.x + axisX.delta);
+  const targetY = round2(moving.y + axisY.delta);
   const dx = targetX - moving.x;
   const dy = targetY - moving.y;
 
   const guides: Guide[] = [];
-  if (hitX !== null) {
+  // 等距生效的那条轴不再画对齐参考线：两条等距虚线已经说明「这两段一样长」，
+  // 再叠一条对齐线反而让人以为吸到了邻居的边上（另一条轴的参考线照常画）。
+  if (hitX !== null && axisX.gap === null) {
     // 竖线：纵向跨度取「移动盒」（吸附后的 y）与「产生吸附的参考盒」的并集；
     // 画布线则贯穿整页高度（pageLinesX 的 lo/hi 已经是 0..page.h）。
     const top = Math.min(targetY, hitX.line.lo);
     const bottom = Math.max(targetY + moving.h, hitX.line.hi);
     guides.push({ axis: 'x', at: targetX + (hitX.movingValue - moving.x), from: top, to: bottom, kind: hitX.line.kind });
   }
-  if (hitY !== null) {
+  if (hitY !== null && axisY.gap === null) {
     const left = Math.min(targetX, hitY.line.lo);
     const right = Math.max(targetX + moving.w, hitY.line.hi);
     guides.push({ axis: 'y', at: targetY + (hitY.movingValue - moving.y), from: left, to: right, kind: hitY.line.kind });
   }
 
-  return { dx, dy, guides };
+  // 等距标记：每个生效的轴画两段虚线（左 / 右或上 / 下两个间隙），
+  // 线画在移动盒的中线上 —— 两段同高（同列），一眼能比长短。
+  const gaps: GapMark[] = [];
+  if (axisX.gap !== null) {
+    const at = round2(targetY + moving.h / 2);
+    gaps.push({
+      axis: 'x',
+      at,
+      from: round2(axisX.gap.leftEdge.x + axisX.gap.leftEdge.w),
+      to: round2(targetX),
+    });
+    gaps.push({
+      axis: 'x',
+      at,
+      from: round2(targetX + moving.w),
+      to: round2(axisX.gap.rightEdge.x),
+    });
+  }
+  if (axisY.gap !== null) {
+    const at = round2(targetX + moving.w / 2);
+    gaps.push({
+      axis: 'y',
+      at,
+      from: round2(axisY.gap.leftEdge.y + axisY.gap.leftEdge.h),
+      to: round2(targetY),
+    });
+    gaps.push({
+      axis: 'y',
+      at,
+      from: round2(targetY + moving.h),
+      to: round2(axisY.gap.rightEdge.y),
+    });
+  }
+
+  return { dx, dy, guides, gaps };
 };

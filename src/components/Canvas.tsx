@@ -234,6 +234,36 @@ export default function Canvas() {
             );
           })}
 
+          {pointer.gaps.map((mark, index) => {
+            // 等距虚线：与参考线同一套画法（细虚线 + 按 1/zoom 反算），但更淡（opacity .55），
+            // 用来示意「这两段一样长」。data-snap-gap 供验收定位。
+            const thickness = 1 / z;
+            const dash = 5 / z;
+            const gapLen = 4 / z;
+            const vertical = mark.axis === 'y';
+            const accent = theme.colors.accent;
+            const len = Math.max(mark.to - mark.from, 1);
+            return (
+              <div
+                key={`gap-${mark.axis}-${index}`}
+                data-snap-gap={mark.axis}
+                style={{
+                  position: 'absolute',
+                  left: vertical ? mark.at - thickness / 2 : mark.from,
+                  top: vertical ? mark.from : mark.at - thickness / 2,
+                  width: vertical ? thickness : len,
+                  height: vertical ? len : thickness,
+                  backgroundImage: vertical
+                    ? `repeating-linear-gradient(to bottom, ${accent} 0 ${dash}px, transparent ${dash}px ${dash + gapLen}px)`
+                    : `repeating-linear-gradient(to right, ${accent} 0 ${dash}px, transparent ${dash}px ${dash + gapLen}px)`,
+                  opacity: 0.55,
+                  pointerEvents: 'none',
+                  zIndex: overlayZ + 2,
+                }}
+              />
+            );
+          })}
+
           {editingNode && editingNode.type === 'text' ? (
             <div
               style={{
