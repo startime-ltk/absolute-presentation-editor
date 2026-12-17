@@ -1,34 +1,26 @@
 appId: com.ape.editor
-productName: APE - Absolute Presentation Editor
+productName: APE
 
 directories:
   output: release/
 
-# 本机已有 electron 28.3.3 二进制，指向它避免 electron-builder 重复下载
+# 本机已有 electron 二进制，指向它避免重复下载
 electronDist: node_modules/electron/dist
 
-# 桌面 bundle + 主进程编译产物一起进 app.asar；package.json 由 electron-builder 注入
 files:
   - dist-desktop/**/*
   - dist-electron/**/*
   - package.json
 
-# 主进程入口：electron 读 app.asar 内 package.json 的 main
 extraMetadata:
   main: dist-electron/electron/main.js
 
 win:
   target:
-    - nsis
     - portable
-  artifactName: ${productName}-${version}-${arch}.${ext}
+  # 关键：文件名不能含空格。NSIS 自解压用文件名建临时目录，
+  # 空格会导致 "Error writing temporary file"。
+  artifactName: APE-${version}-${arch}-portable.${ext}
 
-nsis:
-  createDesktopShortcut: true
-  createStartMenuShortcut: true
-  oneClick: false
-  allowToChangeInstallationDirectory: true
-
-# portable 单独命名，避免与 NSIS 共用 artifactName 互相覆盖
 portable:
-  artifactName: ${productName}-${version}-${arch}-portable.${ext}
+  artifactName: APE-${version}-${arch}-portable.${ext}

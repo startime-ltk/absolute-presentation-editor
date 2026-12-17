@@ -11,3 +11,5 @@ dist-desktop/
 dist-electron/
 scripts/.pptx-verify/
 release/
+APE-Windows/
+APE-Windows.zip
