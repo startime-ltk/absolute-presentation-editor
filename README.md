@@ -84,6 +84,11 @@ pm run e2e（57 条断言，零依赖） | 完成 |
 
 ---
 
+## 桌面版
+
+Windows 单文件版：`npm run dist:win` 后在 `release/` 找到 `APE-0.0.0-x64-portable.exe`（约 75MB），双击即用，无需安装、无需 Node、无需浏览器。
+
+在真实桌面可用 `npm run verify:desktop` 验证窗口、菜单、`.ape` 项目文件读写。本仓库的自动化验证无法启动 GUI 窗口，真机双击验证需用户完成。
 ## 产物样本
 
 不想装环境就想看效果？直接打开 [samples/demo.html](samples/demo.html)（放映版）或

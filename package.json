@@ -11,7 +11,8 @@
     "e2e": "node tests/e2e/run.mjs",
     "build:desktop": "tsc -p electron/tsconfig.json && vite build --config vite.desktop.config.ts",
     "dev:desktop": "npm run build:desktop && electron dist-electron/electron/main.js",
-    "verify:desktop": "node scripts/verify-desktop.mjs"
+    "verify:desktop": "node scripts/verify-desktop.mjs",
+    "dist:win": "npm run build:desktop && set \"ELECTRON_RUN_AS_NODE=\" && electron-builder --win"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -24,6 +25,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.3",
     "electron": "^28.3.3",
+    "electron-builder": "^26.18.0",
     "subset-font": "^2.10.0",
     "typescript": "^5.6.3",
     "vite": "^5.4.10"

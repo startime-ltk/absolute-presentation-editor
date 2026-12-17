@@ -10,3 +10,4 @@ Thumbs.db
 dist-desktop/
 dist-electron/
 scripts/.pptx-verify/
+release/
