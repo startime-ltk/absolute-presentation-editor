@@ -7,3 +7,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.local
+dist-desktop/
+dist-electron/
+scripts/.pptx-verify/
