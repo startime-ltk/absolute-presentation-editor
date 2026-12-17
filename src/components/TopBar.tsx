@@ -308,8 +308,13 @@ export default function TopBar({ onPresent }: TopBarProps) {
         <button type="button" className="tb-btn" onClick={insertText}>
           插入文本
         </button>
-        <button type="button" className="tb-btn" onClick={insertShape}>
-          插入矩形
+        <button
+          type="button"
+          className="tb-btn"
+          onClick={insertShape}
+          title="插入图形（默认矩形，可在右侧改成椭圆 / 三角形）"
+        >
+          插入图形
         </button>
         <button type="button" className="tb-btn" onClick={insertLine}>
           插入线条
