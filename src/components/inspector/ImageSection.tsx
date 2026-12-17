@@ -1,12 +1,24 @@
 /**
- * 图片属性：填充方式（cover / contain）/ 换一张 / 数据量。
- * 从 Inspector.tsx 原样搬出（S8-A，纯搬家）。
+ * 图片属性：填充方式（cover / contain）/ 换一张 / 裁剪 / 数据量。
+ * 从 Inspector.tsx 原样搬出（S8-A，纯搬家）；S11 增加「裁剪」入口。
+ *
+ * 裁剪对话框挂在这里（条件渲染）：它是 `position: fixed` 的全屏层，放哪都能盖住全屏，
+ * 所以不需要改 `App.tsx` / `Canvas.tsx`（任务书第 4 节的建议做法）。
  */
 
 import { useRef, useState } from 'react';
 import type { ImageNode, Theme } from '../../model/types';
 import type { NodePatch } from '../../model/ops';
 import { fileToDataUrl } from '../../utils/image';
+import ImageCropDialog from '../ImageCropDialog';
+import type { CropResult } from '../ImageCropDialog';
+
+/**
+ * 是不是矢量图。
+ * `utils/image.ts` 对 SVG 是原样保留 data URL 的，所以这里既能认出内嵌的 SVG，
+ * 也能认出用户直接贴进来的 `.svg` 外链。矢量图不能裁剪（裁剪会把它栅格化）。
+ */
+const isSvgSrc = (src: string): boolean => src.startsWith('data:image/svg') || /\.svg(\?|#|$)/i.test(src);
 
 export interface ImageSectionProps {
   node: ImageNode;
@@ -17,6 +29,11 @@ export interface ImageSectionProps {
 export default function ImageSection({ node, theme, onPatch }: ImageSectionProps) {
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  /** 正在裁剪哪张图（记 id 而不是布尔：换选中对象时对话框自动收起，不会「串图」）。 */
+  const [croppingId, setCroppingId] = useState<string | null>(null);
+
+  const svg = isSvgSrc(node.src);
+  const cropping = croppingId === node.id;
 
   const replace = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -31,6 +48,15 @@ export default function ImageSection({ node, theme, onPatch }: ImageSectionProps
     } finally {
       setBusy(false);
     }
+  };
+
+  /**
+   * 应用裁剪结果：**一次 `onPatch` 同时写 src 与 box**。
+   * 分两次（先 src 再 setBox）会占两步撤销栈，验收第 10 条（一步回退）会挂。
+   */
+  const applyCrop = (result: CropResult) => {
+    setCroppingId(null);
+    onPatch({ src: result.src, box: result.box });
   };
 
   return (
@@ -52,6 +78,16 @@ export default function ImageSection({ node, theme, onPatch }: ImageSectionProps
         <button type="button" className="seg" disabled={busy} onClick={() => fileRef.current?.click()}>
           {busy ? '处理中…' : '换一张'}
         </button>
+        <button
+          type="button"
+          className="seg"
+          data-image-crop="true"
+          disabled={svg}
+          title={svg ? '矢量图不支持裁剪' : '拖框裁出想要的那一块'}
+          onClick={() => setCroppingId(node.id)}
+        >
+          裁剪
+        </button>
         <input
           ref={fileRef}
           type="file"
@@ -70,6 +106,10 @@ export default function ImageSection({ node, theme, onPatch }: ImageSectionProps
           {node.src.startsWith('data:') ? '内嵌' : '外链'}
         </span>
       </div>
+
+      {cropping ? (
+        <ImageCropDialog node={node} onCancel={() => setCroppingId(null)} onConfirm={applyCrop} />
+      ) : null}
     </div>
   );
 }

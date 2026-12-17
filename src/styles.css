@@ -589,3 +589,200 @@ body {
 .tb-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tb-menu-name { display: block; font-size: 12px; }
 .tb-menu-hint { display: block; margin-top: 1px; color: var(--ink-2); font-size: 10.5px; }
+
+/* ── S11 新增：图片裁剪对话框（全屏模态） ─────────────────────────────────────
+   层级：必须压过顶栏（50）、缩略图插入指示线（60）、放映层（9000）与模板面板（9500），
+   所以用 9600。上下文菜单（9999）不参与：模态开着时画布点不到。
+   颜色沿用顶栏的深色变量之外的自定义色，避免与编辑器面板颜色混淆。
+   -------------------------------------------------------------------------- */
+
+.crop-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9600;
+  display: flex;
+  flex-direction: column;
+  background: rgba(0, 0, 0, 0.72);
+  color: #f2efe9;
+  user-select: none;
+}
+
+.crop-head {
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.crop-title { font-size: 13px; letter-spacing: 0.04em; }
+
+.crop-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--r);
+  background: transparent;
+  color: #f2efe9;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.crop-close:hover { background: rgba(255, 255, 255, 0.12); }
+
+.crop-stage {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 16px 24px;
+  overflow: hidden;
+}
+
+/* 原图的「显示盒」：裁剪框、压暗块都在它内部按百分比像素定位 */
+.crop-canvas {
+  position: relative;
+  flex: 0 0 auto;
+  touch-action: none;
+  cursor: move;
+}
+
+.crop-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.crop-shade {
+  position: absolute;
+  background: rgba(0, 0, 0, 0.58);
+  pointer-events: none;
+}
+
+.crop-box {
+  position: absolute;
+  box-sizing: border-box;
+  cursor: move;
+  /* 用 inset 阴影而不是 1.5px 边框：CSS 的 border 宽会被取整到整像素（PROGRESS 坑 24） */
+  box-shadow: inset 0 0 0 1.5px #f7d774, 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+/* 三分线：只画线不挡指针，帮助构图 */
+.crop-box::before,
+.crop-box::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.crop-box::before { left: 33.33%; top: 0; bottom: 0; width: 1px; }
+.crop-box::after { top: 33.33%; left: 0; right: 0; height: 1px; }
+
+.crop-handle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  box-sizing: border-box;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  border-radius: 3px;
+  background: #f7d774;
+  touch-action: none;
+}
+
+.crop-handle:hover { background: #fff3c4; }
+
+.crop-placeholder {
+  padding: 14px 18px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+}
+
+.crop-error {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 48px));
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: #f6e3a0;
+  color: #3a2f0c;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.crop-foot {
+  flex: 0 0 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.crop-ratios { display: flex; align-items: center; gap: 6px; }
+.crop-ratio-label { color: rgba(242, 239, 233, 0.66); font-size: 11px; }
+
+.crop-ratios .seg {
+  flex: 0 0 auto;
+  width: 52px;
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f2efe9;
+}
+
+.crop-ratios .seg:hover { border-color: rgba(255, 255, 255, 0.45); }
+
+.crop-ratios .seg--on,
+.crop-ratios .seg--on:hover {
+  border-color: #f7d774;
+  background: rgba(247, 215, 116, 0.18);
+  color: #f7d774;
+}
+
+.crop-size {
+  margin-left: 6px;
+  color: rgba(242, 239, 233, 0.66);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.crop-actions { display: flex; align-items: center; gap: 8px; }
+
+.crop-actions .seg {
+  flex: 0 0 auto;
+  min-width: 82px;
+  height: 28px;
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f2efe9;
+}
+
+.crop-actions .seg:hover { border-color: rgba(255, 255, 255, 0.45); }
+
+.crop-actions .seg--primary,
+.crop-actions .seg--primary:hover {
+  border-color: #f7d774;
+  background: #f7d774;
+  color: #2b2410;
+  font-weight: 600;
+}
+
+.crop-actions .seg:disabled { opacity: 0.4; cursor: default; }
