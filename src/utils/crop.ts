@@ -136,5 +136,45 @@ export function boxAfterCrop(box: Box, cropW: number, cropH: number): Box {
 /** 由裁剪框算出比例（w / h）；用于「原图」预设与 Shift 锁比例。 */
 export const ratioOfRect = (rect: Rect): number => (rect.h > 0 ? rect.w / rect.h : 1);
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 原图缓存（S12-A4）：同一会话内反复裁剪都从**最初那张原图**出发
+//
+// 裁剪 = 重编码替换 src（S11 的既定做法），裁三次就压三次。这里用一份**模块级、只在内存里**
+// 的映射把「节点最初的原图」记下来，再裁时从原图重来，画质不递减。
+//
+// 三条边界：
+// 1. 不进文档模型（types.ts 冻结）、不进 localStorage —— 刷新即清空；
+// 2. 确认裁剪后**不写缓存**（缓存永远保留最初那张）；
+// 3. 跨刷新仍然会有累积损失（原图没存进文档），这是刻意接受的取舍。
+// ─────────────────────────────────────────────────────────────────────────────
+
+const originalSrcCache = new Map<string, string>();
+
+/**
+ * 取这个节点「最初的原图」。第一次调用会把当前 `src` 记下来，之后一直返回它。
+ *
+ * @param nodeId     节点 id（缓存键；节点被删掉后条目会自然失效成一个孤儿，会话结束即清空）
+ * @param currentSrc 当前 src（首次裁剪时它就是原图）
+ */
+export function originalSrcFor(nodeId: string, currentSrc: string): string {
+  const cached = originalSrcCache.get(nodeId);
+  if (cached !== undefined) return cached;
+  originalSrcCache.set(nodeId, currentSrc);
+  return currentSrc;
+}
+
+/**
+ * 丢掉某个节点的原图缓存。`ImageSection` 在「换一张」之后必须调用它 ——
+ * 否则下一次裁剪会拿**上一张图**当原图，裁出来的内容完全不对。
+ */
+export function forgetOriginalSrc(nodeId: string): void {
+  originalSrcCache.delete(nodeId);
+}
+
+/** 这个节点是否已经有缓存的原图（测试与调试用）。 */
+export function hasOriginalSrc(nodeId: string): boolean {
+  return originalSrcCache.has(nodeId);
+}
+
 /** 把比例收敛成「保留 6 位小数」的数，避免 4/3 这类值把框算成 0.0001 的抖动。 */
 export const tidyRatio = (value: number): number => Math.round(value * 1e6) / 1e6;

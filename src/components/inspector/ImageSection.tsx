@@ -10,6 +10,7 @@ import { useRef, useState } from 'react';
 import type { ImageNode, Theme } from '../../model/types';
 import type { NodePatch } from '../../model/ops';
 import { fileToDataUrl } from '../../utils/image';
+import { forgetOriginalSrc } from '../../utils/crop';
 import ImageCropDialog from '../ImageCropDialog';
 import type { CropResult } from '../ImageCropDialog';
 
@@ -42,6 +43,8 @@ export default function ImageSection({ node, theme, onPatch }: ImageSectionProps
     setBusy(true);
     try {
       const img = await fileToDataUrl(file);
+      // 换了一张图：旧的「原图缓存」必须作废，否则下次裁剪会拿上一张图当原图（S12-A4）。
+      forgetOriginalSrc(node.id);
       onPatch({ src: img.src });
     } catch (err) {
       window.alert(err instanceof Error ? err.message : '图片替换失败');

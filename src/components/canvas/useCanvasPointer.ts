@@ -29,7 +29,7 @@ import type { HandleKey } from '../../model/resize';
 import { computeSnap } from '../../model/snap';
 import type { Guide } from '../../model/snap';
 import { cellIndexAt, setCellFocus } from '../TableCellEditor';
-import { tableOwnerIndex } from '../../model/ops';
+import { tableOwnerIndex, tableScaledParts } from '../../model/ops';
 import { getCellSelection, setCellSelection } from '../inspector/CellRangeBar';
 
 /** 当前页没有任何节点时用的稳定空数组（避免每次渲染新引用）。 */
@@ -217,6 +217,7 @@ export const useCanvasPointer = (): CanvasPointerState => {
   const page = useDocStore((state) => state.doc.page);
   const moveMany = useDocStore((state) => state.moveMany);
   const setBox = useDocStore((state) => state.setBox);
+  const updateNode = useDocStore((state) => state.updateNode);
 
   const selectedIds = useUiStore((state) => state.selectedIds);
   const editingId = useUiStore((state) => state.editingId);
@@ -508,8 +509,24 @@ export const useCanvasPointer = (): CanvasPointerState => {
       const start = drag.startBox;
       const changed =
         next.x !== start.x || next.y !== start.y || next.w !== start.w || next.h !== start.h;
-      // 一次拖拽 = 撤销栈一步：这里只调一次 setBox（P1-5）。
-      if (commit && changed) setBox(drag.id, next);
+      // 一次拖拽 = 撤销栈一步：这里只提交一次（P1-5）。
+      if (commit && changed) {
+        const target = findNode(drag.id);
+        if (target !== undefined && target.type === 'table') {
+          // S12-A1：表格要把 colWidths / rowHeights 一起缩。
+          // 预览盒（drag.box）与这里的 parts.box 是同一个盒子、同一套算法，
+          // 所以「松手后不会跳」。docStore 本轮不许动，因此仍然走现成的 updateNode
+          // （它天然支持 patch 带 box + 两个数组，且只占一步撤销）。
+          const parts = tableScaledParts(target, next);
+          updateNode(drag.id, {
+            box: parts.box,
+            colWidths: parts.colWidths,
+            rowHeights: parts.rowHeights,
+          });
+        } else {
+          setBox(drag.id, next);
+        }
+      }
     } else if (drag.mode === 'move') {
       const moves = offsetsRef.current;
       offsetsRef.current = [];

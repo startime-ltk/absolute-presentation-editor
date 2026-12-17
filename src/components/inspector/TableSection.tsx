@@ -44,6 +44,33 @@ export default function TableSection({ node, theme, onPatch, onCells, onRow, onC
   })();
   const [scope, setScope] = useState<'all' | 'cell'>('all');
 
+  /** 这张表里有多少个「合并出来的主格」（rowspan / colspan > 1）。 */
+  const spanCount = node.cells.reduce(
+    (count, cell) => ((cell.rowspan ?? 1) > 1 || (cell.colspan ?? 1) > 1 ? count + 1 : count),
+    0,
+  );
+
+  /**
+   * 增删行列前的闸门（S12-A2）。
+   *
+   * 模型层执行增删之前会 `stripSpans` 把所有合并拆回 1×1 —— 那是对的（不变量不能破），
+   * 但对用户来说就是「点一下加行，我辛苦合并的格全散了」。所以：
+   * - 没有合并 → 直接执行，**不弹框**（不打扰）；
+   * - 有合并 → 说清楚会拆几个，用户点「确定」才动手。
+   *
+   * 刻意不做「智能保留合并」（按位置调 span）：那是新功能，本轮范围外。
+   */
+  const guardSpans = (action: () => void): void => {
+    if (spanCount === 0) {
+      action();
+      return;
+    }
+    const proceed = window.confirm(
+      `这张表里有 ${spanCount} 个合并单元格，继续会先把它们全部拆开。确定继续吗？`,
+    );
+    if (proceed) action();
+  };
+
   const useCell = scope === 'cell' && cellIndex >= 0;
   const target: TableCellTarget = useCell ? [cellIndex] : 'all';
   const cell = cellIndex >= 0 ? node.cells[cellIndex] : undefined;
@@ -74,25 +101,33 @@ export default function TableSection({ node, theme, onPatch, onCells, onRow, onC
       <CellRangeBar node={node} />
 
       <div className="insp-btn-grid">
-        <button type="button" className="seg" onClick={() => onRow('add', row >= 0 ? row + 1 : node.rows)}>
+        <button
+          type="button"
+          className="seg"
+          onClick={() => guardSpans(() => onRow('add', row >= 0 ? row + 1 : node.rows))}
+        >
           加行
         </button>
         <button
           type="button"
           className="seg"
           disabled={node.rows <= 1}
-          onClick={() => onRow('remove', row >= 0 ? row : node.rows - 1)}
+          onClick={() => guardSpans(() => onRow('remove', row >= 0 ? row : node.rows - 1))}
         >
           删行
         </button>
-        <button type="button" className="seg" onClick={() => onCol('add', col >= 0 ? col + 1 : node.cols)}>
+        <button
+          type="button"
+          className="seg"
+          onClick={() => guardSpans(() => onCol('add', col >= 0 ? col + 1 : node.cols))}
+        >
           加列
         </button>
         <button
           type="button"
           className="seg"
           disabled={node.cols <= 1}
-          onClick={() => onCol('remove', col >= 0 ? col : node.cols - 1)}
+          onClick={() => guardSpans(() => onCol('remove', col >= 0 ? col : node.cols - 1))}
         >
           删列
         </button>

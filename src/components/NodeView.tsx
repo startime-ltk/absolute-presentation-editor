@@ -442,16 +442,41 @@ const HANDLE_SPOTS: { key: string; x: number; y: number; cursor: string }[] = [
 /** 手柄命中区（屏幕像素）：比 8px 的可视方块大一圈，鼠标才抓得住；小节点上也不至于把本体挤没。 */
 const HANDLE_HIT = 14;
 
+/**
+ * 手柄的「最小屏幕尺寸」门槛（S12-A3）。
+ *
+ * 14px 的命中区在**屏幕上**不足 28px 的节点上会互相重叠：上下两个手柄（n / s）几乎贴在一起，
+ * 甚至整块把节点本体盖住，鼠标抓不准。所以按屏幕尺寸（box × zoom）裁掉那一对，
+ * 四角始终保留 —— 缩放这件事靠角就够了。
+ *
+ * 注意判据是 `box.w * zoom`，不是 `box.w`：同一个 24px 高的线条，在 200% 下屏幕上有 48px，
+ * 应该恢复上下手柄。
+ */
+const HANDLE_MIN_SCREEN = 28;
+
+/** 按屏幕尺寸筛掉会互相打架的手柄。 */
+const visibleHandles = (screenW: number, screenH: number) =>
+  HANDLE_SPOTS.filter((spot) => {
+    if (spot.key === 'n' || spot.key === 's') return screenH >= HANDLE_MIN_SCREEN;
+    if (spot.key === 'e' || spot.key === 'w') return screenW >= HANDLE_MIN_SCREEN;
+    return true;
+  });
+
 /** 说明：环线 1px、手柄 8px、旋转点 10px、旋转杆 18px，全部除以 zoom。 */
 function SelectionFrame({
   zoom,
   theme,
   showHandles,
+  boxW,
+  boxH,
 }: {
   zoom: number;
   theme: Theme;
   /** 组合传 false：只留选中环与旋转杆，不渲染 8 个手柄（见文件头约定）。 */
   showHandles: boolean;
+  /** 节点在**文档坐标**下的宽高；屏幕尺寸 = 它 × zoom（A3 的门槛按屏幕尺寸算）。 */
+  boxW: number;
+  boxH: number;
 }) {
   const z = zoom > 0 ? zoom : 1;
   const ring = 1 / z;
@@ -460,6 +485,7 @@ function SelectionFrame({
   const knob = 10 / z;
   const arm = 18 / z;
   const accent = theme.colors.accent;
+  const handles = visibleHandles(boxW * z, boxH * z);
 
   return (
     <>
@@ -477,7 +503,7 @@ function SelectionFrame({
         }}
       />
       {showHandles
-        ? HANDLE_SPOTS.map((spot) => (
+        ? handles.map((spot) => (
             <div
               key={spot.key}
               data-handle={spot.key}
@@ -624,7 +650,13 @@ export default function NodeView({
     <div data-node-id={node.id} data-node-type={node.type} style={rootStyle}>
       {renderContent(node, theme, editing, cellRange)}
       {selected ? (
-        <SelectionFrame zoom={zoom} theme={theme} showHandles={node.type !== 'group'} />
+        <SelectionFrame
+          zoom={zoom}
+          theme={theme}
+          showHandles={node.type !== 'group'}
+          boxW={box.w}
+          boxH={box.h}
+        />
       ) : null}
     </div>
   );

@@ -16,7 +16,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ImageNode } from '../model/types';
 import type { Rect } from '../utils/crop';
-import { CROP_MIN, boxAfterCrop, clampCropRect, cropToDataUrl, ratioOfRect, tidyRatio } from '../utils/crop';
+import {
+  CROP_MIN,
+  boxAfterCrop,
+  clampCropRect,
+  cropToDataUrl,
+  originalSrcFor,
+  ratioOfRect,
+  tidyRatio,
+} from '../utils/crop';
 
 type HandleKey = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
@@ -90,6 +98,14 @@ export default function ImageCropDialog({ node, onCancel, onConfirm }: ImageCrop
   }));
   const dragRef = useRef<DragState | null>(null);
 
+  /**
+   * 裁剪的**源图**：优先用本会话缓存下来的最初原图（S12-A4）。
+   *
+   * 这样即使这个节点已经被裁过两次，第三次仍然从原图重裁 —— 不会「压上加压」。
+   * 刷新页面后缓存为空，第一次裁剪就从当前 src 开始（可接受，见交接说明）。
+   */
+  const cropSource = originalSrcFor(node.id, node.src);
+
   // ── 载入原图 ───────────────────────────────────────────────────────────────
   useEffect(() => {
     let alive = true;
@@ -110,11 +126,11 @@ export default function ImageCropDialog({ node, onCancel, onConfirm }: ImageCrop
     el.onerror = () => {
       if (alive) setError('图片无法解码，不能裁剪');
     };
-    el.src = node.src;
+    el.src = cropSource;
     return () => {
       alive = false;
     };
-  }, [node.src]);
+  }, [cropSource]);
 
   // ── 视口尺寸（原图按 80% 视口等比缩放；小图不放大）──────────────────────────
   useEffect(() => {
@@ -352,7 +368,7 @@ export default function ImageCropDialog({ node, onCancel, onConfirm }: ImageCrop
             style={{ width: stage.dispW, height: stage.dispH }}
             onPointerDown={(event) => beginDrag('move', event)}
           >
-            <img className="crop-img" src={node.src} alt="" draggable={false} />
+            <img className="crop-img" src={cropSource} alt="" draggable={false} />
 
             {/* 框外压暗：四块拼出来，比 clip-path 更好量、也好调试 */}
             <div className="crop-shade" style={{ left: 0, top: 0, width: '100%', height: boxTop }} />

@@ -411,9 +411,9 @@ export default function TopBar({ onPresent }: TopBarProps) {
           className="tb-btn"
           onClick={onExportPdf}
           disabled={printing || exporting}
-          title="导出 PDF · 走系统打印，在对话框里选「另存为 PDF」（每页一张、文字可选中）"
+          title="打印当前文档（在对话框里选另存为 PDF，每页一张、文字可选中）"
         >
-          {printing ? '打印中…' : '导出 PDF'}
+          {printing ? '打印中…' : '打印'}
         </button>
         <button type="button" className="tb-btn" onClick={onPresent} title="放映 (F5)">
           放映

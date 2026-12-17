@@ -707,6 +707,90 @@ export const tableRemoveCol = (slide: Slide, id: ID, at?: number): Slide => {
   );
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 表格缩放（S12-A1）：box 与 colWidths / rowHeights 一起变
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 2 位小数：与 `model/resize.ts` 的 round2 同一精度，避免浮点尾巴进文档。 */
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+export interface TableScaledParts {
+  /** 归一后的新盒子（宽高下限 1）。 */
+  box: Box;
+  colWidths: number[];
+  rowHeights: number[];
+}
+
+/**
+ * 把一个列表按 `total` 等比缩放，保证**缩放后的和正好等于 total**。
+ *
+ * 为什么不是简单的「每项 × total / box.w」：
+ * 1. 历史文档里 `sum(colWidths)` 与 `box.w` 可能已经漂移（BACKLOG T6），拿 box.w 当分母
+ *    会让误差越滚越大；这里拿**列表自己的和**当分母，缩完必然自洽。
+ * 2. 逐项四舍五入会有累积误差，所以最后一项用「总额 − 前面各项之和」反算，
+ *    这样 `sum === total` 精确成立（误差只来自 2 位小数舍入，≤ 0.005）。
+ * 3. 每项下限 1（`colWidths` / `rowHeights` 的下限与 assertTable 的语义一致）。
+ */
+const scaleList = (list: number[], total: number): number[] => {
+  const sum = list.reduce((acc, v) => acc + v, 0);
+  if (sum <= 0 || list.length === 0) return list.slice();
+  const k = total / sum;
+  const out: number[] = [];
+  let used = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    if (i === list.length - 1) {
+      out.push(Math.max(1, round2(total - used)));
+      break;
+    }
+    const v = Math.max(1, round2(list[i] * k));
+    out.push(v);
+    used = round2(used + v);
+  }
+  return out;
+};
+
+/**
+ * 表格缩放的**唯一算法**：给定新盒子，算出新的 colWidths / rowHeights。
+ *
+ * 预览（拖手柄时的 `ResizeDrag.box`）与提交都用这一个盒子和这一份算法，
+ * 所以不会出现「松手后跳一下」。`tableScaleTo` 与本函数共用它，不存在第二套实现。
+ */
+export const tableScaledParts = (n: TableNode, box: Box): TableScaledParts => {
+  const next = normalizeBox(box);
+  return {
+    box: next,
+    colWidths: scaleList(n.colWidths, next.w),
+    rowHeights: scaleList(n.rowHeights, next.h),
+  };
+};
+
+/**
+ * 表格缩放：把 `box` 设成新值，同时按比例缩放 `colWidths` / `rowHeights`（S12-A1）。
+ *
+ * 不变量：缩放后 `sum(colWidths) === box.w`、`sum(rowHeights) === box.h`（±0.01 的 2 位小数舍入）。
+ * 不是表格、或算完与原来完全一致时**原样返回入参**（引用不变，上层据此判断「没有变化」）。
+ */
+export const tableScaleTo = (slide: Slide, id: ID, box: Box): Slide => {
+  const n = asTable(slide, id);
+  if (!n) return slide;
+
+  const parts = tableScaledParts(n, box);
+  const sameBox =
+    parts.box.x === n.box.x && parts.box.y === n.box.y && parts.box.w === n.box.w && parts.box.h === n.box.h;
+  const sameCols =
+    parts.colWidths.length === n.colWidths.length && parts.colWidths.every((v, i) => v === n.colWidths[i]);
+  const sameRows =
+    parts.rowHeights.length === n.rowHeights.length && parts.rowHeights.every((v, i) => v === n.rowHeights[i]);
+  if (sameBox && sameCols && sameRows) return slide;
+
+  return writeTable(
+    slide,
+    id,
+    { ...n, box: parts.box, colWidths: parts.colWidths, rowHeights: parts.rowHeights },
+    'tableScaleTo',
+  );
+};
+
 /**
  * 批量改单元格。`target` 为 `'all'` 时作用于全表（对齐 / 字号这类“整表设置”），
  * 为数字数组时只改命中的下标。越界下标直接忽略；一个都没命中时原样返回。
