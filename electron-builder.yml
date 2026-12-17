@@ -14,6 +14,11 @@ files:
 
 extraMetadata:
   main: dist-electron/electron/main.js
+  # 关键修复：项目根 package.json 是 "type": "module"，而主进程 main.js 是 CommonJS
+  # （tsconfig module:CommonJS，产物用 require/exports）。若不覆盖 type，
+  # electron-builder 会把根 package.json（type:module）打进出 asar，Electron 将 CJS
+  # 主进程当 ESM 解析 → require is not defined → 启动即崩（双击秒退）。
+  type: commonjs
 
 win:
   target:

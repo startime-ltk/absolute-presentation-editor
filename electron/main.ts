@@ -294,6 +294,10 @@ function createWindow(): void {
   });
 }
 
+// GPU 硬件加速在本机/部分显卡上会导致渲染进程崩溃（用户实测闪退，Lead 已定位）。
+// 应用内关闭：用户双击 exe 无需任何命令行参数。
+app.disableHardwareAcceleration();
+
 app.whenReady().then(() => {
   installIpc();
   installMenu();
