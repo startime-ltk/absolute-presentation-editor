@@ -96,8 +96,39 @@ Windows 下也可以直接双击项目根目录的 `启动.bat`。
 npm run typecheck   # tsc --noEmit
 npm run build       # 类型检查 + 打包到 dist/
 npm run preview     # 预览打包产物
+npm run e2e         # 一条命令跑完整自动化回归（见下）
 node scripts/build-font.mjs   # 重新生成内嵌字体子集（需要联网，见「第三方字体」）
 ```
+
+---
+
+## 自动化回归
+
+一条命令跑完所有核心回归：
+
+```bash
+npm run e2e
+```
+
+它会自动完成：`vite build` → 起 `vite preview:4173` → 起**全新 profile** 的 headless Edge
+（profile 放系统临时目录，不污染项目）→ 跑 G1—G7 共 **57 条断言** → 清理浏览器与 preview 进程。
+任一断言失败则 `exit 1`，全过 `exit 0`，可直接进 CI。
+
+覆盖的七组核心链路（从历轮 144 个一次性探针里挑「每轮都会重复验」的）：
+
+| 组 | 覆盖 |
+|---|---|
+| G1 基础编辑 | 插入 / 撤销 / 重做、连续输入一步撤销、输入框内 Ctrl+Z 不撤文档 |
+| G2 指针回归 | 手柄拖拽缩放、拖完手柄双击仍进编辑、连续三次双击（最易退化） |
+| G3 表格 | 2×2 合并与撤销、加行前拆 span、缩放同步列宽行高 |
+| G4 吸附 | 边缘 / 等距吸附、参考线出现与消失、Alt 临时关闭 |
+| G5 导出 | 放映版零外链 + 字体内嵌 + `file://` 可开、静态版零脚本、JS 禁用仍显示 |
+| G6 组合编辑 | 双击组内文本 / 单元格进编辑、Esc 后选中回到组合 |
+| G7 裁剪 | 四象限图裁左半的像素采样验证、一步撤销 |
+
+**零额外依赖**：只用 Node 内置 `node:assert` + 原生 CDP（WebSocket），不装 Playwright / Puppeteer / Vitest。
+代码在 `tests/e2e/`（`cdp.mjs` 公共客户端、`runner.mjs` 极简 runner、`groups.mjs` 断言、`run.mjs` 生命周期）。
+文档注入统一走 `beforeunload` 钩子，UI 定位一律 `data-*` / class，不依赖按钮文案。
 
 ---
 

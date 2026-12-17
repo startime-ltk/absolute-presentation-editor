@@ -1,7 +1,7 @@
 # PROGRESS · APE
 
 > 最后更新：2026-12-17
-> 当前版本：**v1.8（S1—S13）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片 / 线条 / 形状 / 表格 + 组合 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + 单元格选区与合并拆分 + Canvas / Inspector 拆分 + 插入不重叠 + 拖动吸附 / 参考线 + 三个内置模板 + 打印 / PDF + 拖框裁图 + 表格缩放同步 / 手柄按屏幕尺寸 / 原图缓存 + 等距吸附 / 打印纸张与页码 / 5 页完整示例）
+> 当前版本：**v2.1（S1—S15）**（骨架 + 画布交互 + 文本编辑 + 属性面板 + 图片 / 线条 / 形状 / 表格 + 组合 + 撤销重做 + 导出单文件 HTML + 放映 + 字体随文件走 + 手柄拖拽缩放 / 多页排序 / 改文档标题 + 单元格选区与合并拆分 + Canvas / Inspector 拆分 + 插入不重叠 + 拖动吸附 / 参考线 + 三个内置模板 + 打印 / PDF + 拖框裁图 + 表格缩放同步 / 手柄按屏幕尺寸 / 原图缓存 + 等距吸附 / 打印纸张与页码 / 5 页完整示例 + **一条命令的自动化回归 `npm run e2e`**）
 > 状态：可运行、可编辑、可持久化、可撤销重做，**并且可交付** —— 一键导出一个双击就能放映的单文件 HTML，
 > 编辑器内可放映预览（放映层加载的就是导出那一份 HTML，两份天然同源）。
 > v1.1 起字体是**导出时**才读进内存的，所以「同源」的前提是**本会话导出过一次**（详见「已知限制」）。
@@ -760,3 +760,52 @@ CSS 规定一个轴不是 `visible` 时，另一个轴的 `visible` 会算成 `a
 
 阈值一直是 `4 / zoom`（S9 定的）。100% 下 5px > 4px，不触发；要验「偏一点点能吸」得用 3px，
 或者把画布缩到 50%（那时 4 屏幕像素 = 8 文档像素）。验收表里写的「偏 5px」按 3px 实测。
+
+---
+
+## 十七、S15 已完成（2026-12-17）：自动化回归（`npm run e2e`）
+
+> 零产品代码改动。把 14 轮验收积累的 144 个一次性 CDP 脚本收敛成一条命令。
+
+| # | 能力 | 位置 | 验证 |
+|---|---|---|---|
+| 86 | 一条 `npm run e2e`：vite build → preview:4173 → 全新 profile headless Edge → G1—G7 → 清理 → 失败 exit 非 0 | `tests/e2e/run.mjs` | 57 条断言全过 / 0 失败，exit 0；故意改坏一条 → exit 1，改回 → exit 0 |
+| 87 | 公共 CDP 客户端：按 URL 含 4173 选 target（躲开 sync 弹窗）、设 1440×900 视口、beforeunload 注入、Blob 捕获导出 | `tests/e2e/cdp.mjs` | G1—G7 全部通过它驱动 |
+| 88 | 极简断言 runner（`node:assert`）：suite / check / finish，分组统计 + 总计 | `tests/e2e/runner.mjs` | 零依赖（无 playwright / puppeteer / vitest） |
+| 89 | G1—G7 核心回归 57 条（编辑 / 指针 / 表格 / 吸附 / 导出 / 组合 / 裁剪） | `tests/e2e/groups.mjs` | G1 7 + G2 6 + G3 8 + G4 8 + G5 11 + G6 7 + G7 9 + 生命周期 1 |
+
+### S15 自检
+
+- `npm run e2e` 全过：`PASS 57 / FAIL 0`，exit 0
+- 故意把 G1-1 断言改坏 → `PASS 56 / FAIL 1`，exit 1；改回 → 恢复全绿
+- 跑完：无 msedge、无 4173 监听；`git diff --name-only HEAD -- src/` 为空
+- `npx tsc --noEmit` / `npx vite build` 双 exit 0
+- `package.json` 只多一条 `e2e` script，dependencies / devDependencies 未动
+
+### 新踩的坑
+
+**坑 48：beforeunload 注入必须 `JSON.stringify(doc)`，不能把对象直接交给 `setItem`**
+
+`localStorage.setItem('ape.doc.v1', window.__apeInjectDoc)` 会把对象转成 `"[object Object]"`，
+App 启动时 `JSON.parse` 抛错 → 回退成空文档。表现是「注入后节点全找不到」（G2/G3/G4/G6 集体
+`Cannot read properties of null`）。正确写法见 `temp/s14-a/verify.mjs` 第 98 行：
+`localStorage.setItem('ape.doc.v1', JSON.stringify(window.__apeInjectDoc))`。
+
+**坑 49：残留的旧 headless Edge 会占住固定 CDP 端口，测试偷偷跑在旧进程上**
+
+历史会话留下一个 `--remote-debugging-port=9222` 的 Edge（profile 在 `temp/edge-s14b`）和一个
+4173 的 preview。新起的 Edge 因端口被占而连不上，CDP `connect(9222)` 却连到了**旧的**那个；
+vite preview 因 `--strictPort` 起不来，`waitHttp` 也被旧 preview 满足 —— 测试看似全过，
+其实没验证新起的进程。解法：CDP 端口用 `net.createServer().listen(0)` 动态取空闲端口，
+启动前按 4173 / CDP 端口 / 所有带 `--remote-debugging-port` 的 msedge 先清一遍，结束时再扫尾。
+
+**坑 50：`.insp-btn-grid` 会先命中合并/拆分那个 grid**
+
+`CellRangeBar` 的 div 是 `class="insp-btn-grid insp-btn-grid--2"`，在 DOM 里排在表格
+「加行/删行」的 `.insp-btn-grid` 前面。`document.querySelector('.insp-btn-grid')` 抓到的是合并按钮，
+点它不会加行（rows 仍是 3）。定位加行要用 `.insp-btn-grid:not(.insp-btn-grid--2)`。
+
+**坑 51：ESM 顶层 import 先于 `main()` 执行，端口 env 在 import 时还没设**
+
+`groups.mjs` 顶层读 `process.env.APE_E2E_CDP_PORT` 时，`run.mjs` 的 `main()` 还没跑，拿到的是默认值
+9222（已失效）。`file://` 开产物的 `openTarget` 因此找不到 target。解法：端口在使用时（函数体内）再读 env。
