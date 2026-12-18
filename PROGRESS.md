@@ -1097,3 +1097,9 @@ P2 排练：按 R 进 data-rehearsal，切页累计写 slide.rehearsalMs（Prese
 
 P1 spellCheckDoc：错别字 51 对 + 重复字（29 叠词白名单）+ 多余空格；SpellcheckPanel 浮层点条目切页选中，只读不改文档。P2 ShortcutHelpDialog 18 条键位（按实际代码核对）+ ? 打开。入口全在 App footer（data-spellcheck-btn / data-shortcut-help-btn），TopBar 一行未动（顶栏已满）。
 验收：tsc 0 / build 0 / e2e 301/301（269+32）/ verify-shapes 68/68。
+
+**二十四节续 10 · GAP1F 母版轻量版（2026-12-18，v2.8 轮）**
+
+DocMaster（footer/pageNumber/watermark）+ Doc.master（可选）；共享 CSS 常量在 styleSheet.ts（Canvas 与 renderHTML 同一份），母版元素非 Node（data-master-el / pointer-events:none / 无 data-node-id）；Inspector 页面态编辑，replaceDoc 一步撤销。
+验收：tsc 0 / build 0 / e2e 335/335（301+34）/ verify-shapes 68/68。
+坑 80：水印用「外层不旋转 flex 居中 + 内层旋转文字」而非整块旋转——整块旋转会把 1280×720 外框转出页边界，裁切后文字漂移。

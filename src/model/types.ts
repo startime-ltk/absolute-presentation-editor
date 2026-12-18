@@ -127,6 +127,15 @@ export interface Doc {
   page: { w: number; h: number };
   theme: Theme;
   slides: Slide[];
+  /** GAP1F：文档级母版（页脚 / 页码 / 水印），所有页自动显示；可选，旧文档照常打开。 */
+  master?: DocMaster;
+}
+
+/** GAP1F：文档级母版元素（不是 Node，不进 slides.nodes，不参与选中/拖拽）。 */
+export interface DocMaster {
+  footer?: string;      // 页脚文字（每页底部居中）
+  pageNumber?: boolean; // 显示页码（右下 "n / N"）
+  watermark?: string;   // 水印文字（居中斜向、半透明）
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

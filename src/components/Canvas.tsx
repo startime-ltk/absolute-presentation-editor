@@ -30,6 +30,12 @@ import type { ContextMenuState } from './canvas/CanvasContextMenu';
 import { nodeIdFromEvent, promoteToTop, useCanvasPointer } from './canvas/useCanvasPointer';
 import { useCanvasKeyboard } from './canvas/useCanvasKeyboard';
 import { getCellSelection, setCellSelection, useCellSelection } from './inspector/CellRangeBar';
+import {
+  MASTER_WATERMARK_BOX_STYLE,
+  masterFooterStyle,
+  masterPageNumberStyle,
+  masterWatermarkTextStyle,
+} from '../export/styleSheet';
 
 export default function Canvas() {
   const doc = useDocStore((state) => state.doc);
@@ -105,6 +111,18 @@ export default function Canvas() {
   const theme = doc.theme;
   const page = doc.page;
   const z = zoom > 0 ? zoom : 1;
+
+  /**
+   * GAP1F：文档级母版叠层（页脚 / 页码 / 水印）。样式常量与导出共用 styleSheet 的同一份，
+   * 颜色口径也一致（resolveColor + 主题）。它们不是 Node：不带 data-node-id、
+   * pointer-events:none，不进选中集、不参与拖拽与命中测试（仅作视觉叠加）。
+   */
+  const master = doc.master;
+  const masterMuted = resolveColor(theme.colors.muted, theme);
+  const masterText = resolveColor(theme.colors.text, theme);
+  const masterSlideIndex = doc.slides.findIndex((s) => s.id === slide?.id);
+  const masterSlideNo = masterSlideIndex >= 0 ? masterSlideIndex + 1 : 1;
+  const masterSlideTotal = doc.slides.length;
 
   /**
    * GAP2B-P1：标尺常量与刻度。刻度值是**逻辑坐标**（1280×720），每 100px 一格；
@@ -316,6 +334,15 @@ export default function Canvas() {
             />
           ) : null}
 
+          {/* GAP1F：母版水印（不是 Node，pointer-events:none，处在节点之下）。 */}
+          {master && master.watermark ? (
+            <div data-master-el="watermark" style={MASTER_WATERMARK_BOX_STYLE}>
+              <span data-master-el="watermark-text" style={masterWatermarkTextStyle(masterText)}>
+                {master.watermark}
+              </span>
+            </div>
+          ) : null}
+
           {nodes.map((node, index) => (
             <NodeView
               key={node.id}
@@ -334,6 +361,18 @@ export default function Canvas() {
               }
             />
           ))}
+
+          {/* GAP1F：母版页脚 / 页码（不是 Node，pointer-events:none，永远在最上层可见）。 */}
+          {master && master.footer ? (
+            <div data-master-el="footer" style={masterFooterStyle(masterMuted)}>
+              {master.footer}
+            </div>
+          ) : null}
+          {master && master.pageNumber ? (
+            <div data-master-el="page-number" style={masterPageNumberStyle(masterMuted)}>
+              {masterSlideNo} / {masterSlideTotal}
+            </div>
+          ) : null}
 
           {marqueeBox ? (
             <div

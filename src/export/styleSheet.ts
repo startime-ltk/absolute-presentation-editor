@@ -14,6 +14,7 @@
  *   字体 CSS 由调用方（renderHTML.loadFontFaceCss）现算后传进来 —— 本文件不碰网络、不碰文件系统。
  */
 
+import type { CSSProperties } from 'react';
 import type { Doc } from '../model/types';
 import { NODE_ANIM_CSS, resolveColor } from '../components/NodeView';
 
@@ -25,6 +26,81 @@ import { NODE_ANIM_CSS, resolveColor } from '../components/NodeView';
  * 自定义名让内嵌字体成为一个独立的族，命中就全命中。
  */
 export const EMBED_FONT_FAMILY = 'APE Embed';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GAP1F：文档级母版（页脚 / 页码 / 水印）共享样式常量
+//
+// Canvas.tsx 的编辑叠加层与 renderHTML.renderSlide 的导出产物**都从这里取同一份**
+// CSSProperties，确保同一份文档在编辑器里与导出 HTML 里逐像素一致。样式值是纯数据，
+// 不含任何运行时依赖；颜色由调用方把 resolveColor() 的结果传进来（两边主题同一口径）。
+//
+// 母版元素不是 Node：不带 data-node-id、pointer-events:none、user-select:none，
+// 不进 selectedIds，不参与拖拽 / 命中测试。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 母版叠层元素的 data 标记（Canvas 与导出 HTML 同款；Inspector 输入框另用 data-master-*）。 */
+export const MASTER_EL_ATTR = 'data-master-el';
+
+/** 页脚：每页底部居中，10-12px、@muted。 */
+export const masterFooterStyle = (muted: string): CSSProperties => ({
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  bottom: 22,
+  textAlign: 'center',
+  color: muted,
+  fontSize: 11,
+  lineHeight: 1.4,
+  whiteSpace: 'pre-wrap',
+  pointerEvents: 'none',
+  userSelect: 'none',
+  zIndex: 5,
+});
+
+/** 页码：右下角 "n / N"，等宽字体、tabular-nums。 */
+export const masterPageNumberStyle = (muted: string): CSSProperties => ({
+  position: 'absolute',
+  right: 22,
+  bottom: 22,
+  color: muted,
+  fontFamily: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace',
+  fontSize: 11,
+  lineHeight: 1.4,
+  letterSpacing: '0.08em',
+  fontVariantNumeric: 'tabular-nums',
+  pointerEvents: 'none',
+  userSelect: 'none',
+  zIndex: 5,
+});
+
+/** 水印外层：铺满整页、flex 居中；外层不旋转，避免旋转整块导致超出页边界。 */
+export const MASTER_WATERMARK_BOX_STYLE: CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  top: 0,
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  overflow: 'hidden',
+  pointerEvents: 'none',
+  userSelect: 'none',
+  zIndex: 0,
+};
+
+/** 水印文字：居中大字号、旋转 -30deg、半透明 ~0.12。 */
+export const masterWatermarkTextStyle = (text: string): CSSProperties => ({
+  color: text,
+  fontSize: 44,
+  fontWeight: 700,
+  letterSpacing: '0.1em',
+  whiteSpace: 'nowrap',
+  opacity: 0.12,
+  transform: 'rotate(-30deg)',
+  pointerEvents: 'none',
+  userSelect: 'none',
+});
 
 /** 把字体名变成一个安全的 CSS 字符串字面量（去掉可能破坏声明块的字符）。 */
 const cssFamily = (name: string): string => `"${name.replace(/["\\;{}<>]/g, '')}"`;

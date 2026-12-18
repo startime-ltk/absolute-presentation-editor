@@ -59,7 +59,15 @@ import {
   valignToFlex,
 } from '../components/NodeView';
 import { tableCellGrid } from '../model/ops';
-import { DEFAULT_PRINT_OPTIONS, EMBED_FONT_FAMILY, buildStyleSheet } from './styleSheet';
+import {
+  DEFAULT_PRINT_OPTIONS,
+  EMBED_FONT_FAMILY,
+  MASTER_WATERMARK_BOX_STYLE,
+  buildStyleSheet,
+  masterFooterStyle,
+  masterPageNumberStyle,
+  masterWatermarkTextStyle,
+} from './styleSheet';
 import type { PrintOptions } from './styleSheet';
 
 /**
@@ -568,10 +576,35 @@ const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOption
   const pageNo = options.pageNumbers
     ? `<div class="ape-page-no">${index + 1} / ${total}</div>`
     : '';
+  /**
+   * GAP1F：文档级母版（页脚 / 页码 / 水印），所有页都带。
+   * 样式值来自 styleSheet 的共享常量（与 Canvas 编辑叠加层同一份），颜色走 resolveColor。
+   * 水印放在 stage 之前（zIndex 0）→ 处在节点之下；页脚/页码放 stage 之后（zIndex 5）→ 永远可见。
+   * 三种元素都带 data-master-el 标记，不带 data-node-id、pointer-events:none，不是 Node。
+   */
+  let watermarkHtml = '';
+  let masterChromeHtml = '';
+  const master = doc.master;
+  if (master) {
+    const muted = resolveColor(doc.theme.colors.muted, doc.theme);
+    if (typeof master.watermark === 'string' && master.watermark.length > 0) {
+      const textStyle = masterWatermarkTextStyle(resolveColor(doc.theme.colors.text, doc.theme));
+      watermarkHtml =
+        `<div data-master-el="watermark"${styleAttr(MASTER_WATERMARK_BOX_STYLE)}>` +
+        `<span data-master-el="watermark-text"${styleAttr(textStyle)}>${escapeHtml(master.watermark)}</span>` +
+        `</div>`;
+    }
+    if (typeof master.footer === 'string' && master.footer.length > 0) {
+      masterChromeHtml += `<div data-master-el="footer"${styleAttr(masterFooterStyle(muted))}>${escapeHtml(master.footer)}</div>`;
+    }
+    if (master.pageNumber === true) {
+      masterChromeHtml += `<div data-master-el="page-number"${styleAttr(masterPageNumberStyle(muted))}>${index + 1} / ${total}</div>`;
+    }
+  }
   // GAP1C：页切换效果（可选，默认没有 data-transition → 走 .ape-slide.is-active 的默认淡入）。
   const transition = slide.transition === 'fade' || slide.transition === 'slide' ? slide.transition : null;
   const transAttr = transition === null ? '' : ` data-transition="${transition}"`;
-  return `<section class="${className}" data-index="${index}"${transAttr}${styleAttr(style)}>${stage}${pageNo}</section>`;
+  return `<section class="${className}" data-index="${index}"${transAttr}${styleAttr(style)}>${watermarkHtml}${stage}${masterChromeHtml}${pageNo}</section>`;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

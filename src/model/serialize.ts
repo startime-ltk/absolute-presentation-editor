@@ -13,6 +13,7 @@ import type {
   Box,
   ChartNode,
   Doc,
+  DocMaster,
   GroupNode,
   ID,
   ImageNode,
@@ -475,6 +476,23 @@ const normalizeSlide = (raw: unknown): Slide | null => {
 };
 
 /**
+ * GAP1F：文档级母版归一。
+ * - footer / watermark：只有非空字符串才写入（空串 = 不显示，不落盘）；
+ * - pageNumber：只有布尔值才写入（非法值 / 旧文档没有该字段 → 保持 undefined，即不显示）；
+ * - 三个字段都没有时返回 undefined：旧文档不带 master，归一后也不凭空造一个空对象。
+ */
+const normalizeMaster = (raw: unknown): DocMaster | undefined => {
+  if (!isObj(raw)) return undefined;
+  const src = asRecord(raw);
+  const master: DocMaster = {};
+  if (typeof src.footer === 'string' && src.footer.length > 0) master.footer = src.footer;
+  const pageNumber = bool(src.pageNumber);
+  if (pageNumber !== undefined) master.pageNumber = pageNumber;
+  if (typeof src.watermark === 'string' && src.watermark.length > 0) master.watermark = src.watermark;
+  return Object.keys(master).length > 0 ? master : undefined;
+};
+
+/**
  * 文档归一（对外可见的 normalizeDoc，toJSON 也走它）。
  * slides 非数组或归一后为空 → 整体回退为空白文档。
  */
@@ -498,7 +516,7 @@ export const normalizeDoc = (raw: unknown): Doc => {
   const page = asRecord(src.page);
   const now = nowIso();
 
-  return {
+  const doc: Doc = {
     schema: DOC_VERSION,
     meta: {
       title: str(meta.title, DEFAULT_TITLE),
@@ -512,11 +530,14 @@ export const normalizeDoc = (raw: unknown): Doc => {
     theme: normalizeTheme(src.theme),
     slides,
   };
+  // GAP1F：母版是可选字段，只有真的有内容才写回（旧文档不带 master → 保持不带）。
+  const master = normalizeMaster(src.master);
+  if (master !== undefined) doc.master = master;
+  return doc;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 读写入口
-// ─────────────────────────────────────────────────────────────────────────────
 
 /** 序列化：先归一再输出，缩进 2 空格，便于 JsonPanel 直接展示与 diff。 */
 export const toJSON = (doc: Doc): string => JSON.stringify(normalizeDoc(doc), null, 2);

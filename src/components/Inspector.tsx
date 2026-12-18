@@ -9,7 +9,7 @@
  * 各类型的字段细节全部在 `inspector/` 下，本文件不再出现任何具体字段布局。
  */
 
-import type { ChartNode, MediaNode, Node, Slide, Theme } from '../model/types';
+import type { ChartNode, DocMaster, MediaNode, Node, Slide, Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
 import { THEME_PRESETS } from '../model/factory';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
@@ -49,6 +49,7 @@ export default function Inspector() {
   const slide = useDocStore(selectCurrentSlide);
   const page = useDocStore((s) => s.doc.page);
   const theme = useDocStore((s) => s.doc.theme);
+  const master = useDocStore((s) => s.doc.master);
   const setThemePreset = useDocStore((s) => s.setThemePreset);
   const setBox = useDocStore((s) => s.setBox);
   const updateNode = useDocStore((s) => s.updateNode);
@@ -119,6 +120,26 @@ export default function Inspector() {
     setCurrentSlide(current.id);
   };
 
+  /**
+   * GAP1F：文档级母版字段（页脚 / 页码 / 水印）。Doc.master 没有 store action →
+   * replaceDoc 整文档替换（applyDoc 一步撤销），再把 currentSlideId 还原到当前页。
+   * 空的 footer / watermark 直接删字段（与 serialize 归一「非空串才写」一致）。
+   */
+  const setMasterField = (patch: Partial<DocMaster>): void => {
+    const state = useDocStore.getState();
+    const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!current) return;
+    const next: DocMaster = { ...(state.doc.master ?? {}), ...patch };
+    if (next.footer !== undefined && next.footer.length === 0) delete next.footer;
+    if (next.watermark !== undefined && next.watermark.length === 0) delete next.watermark;
+    replaceDoc({
+      ...state.doc,
+      master: Object.keys(next).length > 0 ? next : undefined,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+    });
+    setCurrentSlide(current.id);
+  };
+
   const nodes = slide ? slide.nodes : [];
   const single = selectedIds.length === 1 ? nodes.find((n) => n.id === selectedIds[0]) : undefined;
   /** GAP2-P1：多选时把对齐 / 分布工具条放在 Inspector 顶部。 */
@@ -177,6 +198,43 @@ export default function Inspector() {
             value={slide?.section ?? ''}
             onChange={(e) => setSlideSection(e.target.value)}
           />
+        </div>
+        {/* GAP1F：文档级母版（页脚 / 页码 / 水印），所有页自动显示。改值走 replaceDoc，一步撤销。 */}
+        <div className="insp-section" data-master-section="true">
+          <div className="insp-title">母版（所有页）</div>
+          <div className="master-field">
+            <span className="field-label">页脚文字</span>
+            <input
+              className="num-input"
+              data-master-footer="true"
+              type="text"
+              aria-label="母版页脚文字"
+              placeholder="每页底部居中显示"
+              value={master?.footer ?? ''}
+              onChange={(e) => setMasterField({ footer: e.target.value })}
+            />
+          </div>
+          <label className="master-check">
+            <input
+              data-master-page-number="true"
+              type="checkbox"
+              checked={master?.pageNumber === true}
+              onChange={(e) => setMasterField({ pageNumber: e.target.checked })}
+            />
+            <span>显示页码（右下 n / N）</span>
+          </label>
+          <div className="master-field">
+            <span className="field-label">水印文字</span>
+            <input
+              className="num-input"
+              data-master-watermark="true"
+              type="text"
+              aria-label="母版水印文字"
+              placeholder="居中斜向、半透明"
+              value={master?.watermark ?? ''}
+              onChange={(e) => setMasterField({ watermark: e.target.value })}
+            />
+          </div>
         </div>
         <div className="insp-section">
           <div className="insp-title">主题色板</div>

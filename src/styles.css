@@ -315,6 +315,12 @@ body {
 .field-row .field-label { flex: 0 0 36px; }
 .field-label { color: var(--ink-2); font-size: 10.5px; line-height: 1; white-space: nowrap; }
 
+/* GAP1F：Inspector 页面态「母版」区块（页脚 / 页码 / 水印） */
+.master-field { display: flex; flex-direction: column; gap: 4px; margin-top: 7px; }
+.master-field:first-of-type { margin-top: 0; }
+.master-check { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--ink-2); font-size: 10.5px; cursor: pointer; }
+.master-check input { width: 13px; height: 13px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
 .num-input {
   width: 100%;
   height: 24px;
