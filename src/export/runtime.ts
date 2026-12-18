@@ -66,6 +66,20 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
     for (var k = 0; k < slides.length; k += 1) {
       slides[k].className = k === index ? 'ape-slide is-active' : 'ape-slide';
     }
+    var cur = slides[index];
+    if (cur) {
+      /* GAP1C：页切换效果重播 —— 先移除 .ape-transit 再强制 reflow 再挂回，动画才会重新开始 */
+      cur.classList.remove('ape-transit');
+      void cur.offsetWidth;
+      cur.classList.add('ape-transit');
+      /* GAP1C：对象进场动画重播 —— 当前页带 data-anim 的节点摘掉 .ape-anim 再挂回 */
+      var anims = cur.querySelectorAll('[data-anim]');
+      for (var a = 0; a < anims.length; a += 1) {
+        anims[a].classList.remove('ape-anim');
+        void anims[a].offsetWidth;
+        anims[a].classList.add('ape-anim');
+      }
+    }
     if (hud) hud.textContent = (index + 1) + ' / ' + slides.length;
   }
 

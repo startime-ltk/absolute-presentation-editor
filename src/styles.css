@@ -78,8 +78,8 @@ body {
   flex: 0 0 auto;
   height: 26px;
   /* GAP2B：顶栏按钮多了一个「标尺」后，10px 内边距会把末尾的「放映」挤出 1440px 视口；
-     8px 既保留点击面积，又让所有按钮留在可视区内（顶栏本身仍可横向滚动）。 */
-  padding: 0 8px;
+     GAP1C：再加「关系图 ▾」后 8px 仍会把放映挤出（右缘 1472 > 1440），再收到 5px 收回 138px。 */
+  padding: 0 5px;
   border: 1px solid var(--bar-3);
   border-radius: var(--r);
   background: var(--bar-2);
@@ -1199,3 +1199,43 @@ body {
   font-size: 11px;
   pointer-events: none;
 }
+
+/* ── GAP1C 新增：关系图（SmartArt 近似）模板面板 ───────────────────────────── */
+
+.smart-panel {
+  position: fixed;
+  z-index: 9600;
+  width: 240px;
+  padding: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+  user-select: none;
+}
+
+.smart-panel-title {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 11px;
+  letter-spacing: 0.4px;
+}
+
+.smart-menu-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.smart-menu-item:hover { border-color: var(--accent); background: rgba(168, 68, 42, 0.06); }
+.smart-menu-label { font-size: 12px; }
+.smart-menu-hint { font-size: 10.5px; color: var(--ink-2); }

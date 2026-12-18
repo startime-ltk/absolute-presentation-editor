@@ -506,7 +506,10 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
     WebkitUserSelect: 'text',
   };
 
-  return `<div data-node-type="${node.type}"${styleAttr(rootStyle)}>${content}</div>`;
+  // GAP1C：进场动画。data-anim 选动画；class="ape-anim" 只是标记，动画由 runtime 的 paint() 在翻页时加 .ape-anim 重播。
+  const anim = node.anim;
+  const animAttr = anim ? ` data-anim="${anim}" class="ape-anim"` : '';
+  return `<div data-node-type="${node.type}"${animAttr}${styleAttr(rootStyle)}>${content}</div>`;
 };
 
 /** 一页：position: relative 的容器（.ape-slide），内部节点全部绝对定位。 */
@@ -529,7 +532,10 @@ const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOption
   const pageNo = options.pageNumbers
     ? `<div class="ape-page-no">${index + 1} / ${total}</div>`
     : '';
-  return `<section class="${className}" data-index="${index}"${styleAttr(style)}>${stage}${pageNo}</section>`;
+  // GAP1C：页切换效果（可选，默认没有 data-transition → 走 .ape-slide.is-active 的默认淡入）。
+  const transition = slide.transition === 'fade' || slide.transition === 'slide' ? slide.transition : null;
+  const transAttr = transition === null ? '' : ` data-transition="${transition}"`;
+  return `<section class="${className}" data-index="${index}"${transAttr}${styleAttr(style)}>${stage}${pageNo}</section>`;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

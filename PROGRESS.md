@@ -1058,3 +1058,10 @@ S16 的 `src/export/pptx.ts` / `src/import/` / `src/export/zip.ts` / `src/utils/
 验收：tsc 0 / build:desktop 0 / e2e 125/125（108 既有 + 17 GAP2B）/ verify-shapes 68/68。
 坑 72：TopBar 加标尺按钮把放映按钮挤出 1440px 视口（中心 x=1462），既有 GAP3 8 条断言失败；.tb-btn padding 10px→8px 修复。新增顶栏按钮后必须复验视口内可点击性。
 坑 73：批量字号 e2e 用原生 setter 写草稿后必须 focus→blur 才派发提交。
+
+**二十四节续 4 · GAP1C SmartArt + 页切换 + 进场动画（2026-12-18）**
+
+差距1 收尾：P1 SmartArt 近似（factory.createSmartArt 4 模板 process/cycle/hierarchy/list，标准 shape/line/text 组合，走常规 addNode 路径）、P2 页切换（Slide.transition + data-transition + runtime paint() .ape-transit 重播 + SLIDE_TRANSITION_CSS）、P3 进场动画（BaseNode.anim + data-anim + 共用 NODE_ANIM_CSS）。
+验收：tsc 0 / build:desktop 0 / e2e 154/154（125 + 29 GAP1C）/ verify-shapes 68/68。
+坑 74：新增「关系图」按钮又挤爆顶栏（scrollW 1564 > 1440，放映按钮 right=1472 被挤出，GAP3 8 条挂）→ .tb-btn padding 8→5px 修复，加 GAP1C-P1-6 断言复验。
+坑 75：setSlideTransition 必须定义在 `if (!single)` early return 之前，否则页面态 onClick 闭包 TDZ ReferenceError。

@@ -9,7 +9,7 @@
  * 各类型的字段细节全部在 `inspector/` 下，本文件不再出现任何具体字段布局。
  */
 
-import type { ChartNode, Node, Theme } from '../model/types';
+import type { ChartNode, Node, Slide, Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
 import { THEME_PRESETS } from '../model/factory';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
@@ -59,6 +59,43 @@ export default function Inspector() {
   const patchCells = useDocStore((s) => s.patchCells);
   const selectedIds = useUiStore((s) => s.selectedIds);
 
+  /** GAP1C：页面切换效果的三个选项（Inspector 页面态用）。 */
+  const TRANSITION_OPTIONS: ReadonlyArray<{ id: 'none' | 'fade' | 'slide'; label: string }> = [
+    { id: 'none', label: '无' },
+    { id: 'fade', label: '淡入' },
+    { id: 'slide', label: '滑入' },
+  ];
+
+  /** GAP1C：节点进场动画的四个选项（Inspector 节点态用）。 */
+  const ANIM_OPTIONS: ReadonlyArray<{ id: 'none' | 'fadeIn' | 'slideUp' | 'zoomIn'; label: string }> = [
+    { id: 'none', label: '无' },
+    { id: 'fadeIn', label: '淡入' },
+    { id: 'slideUp', label: '上滑' },
+    { id: 'zoomIn', label: '缩放' },
+  ];
+
+  const currentTransition: 'none' | 'fade' | 'slide' = slide?.transition ?? 'none';
+
+  /**
+   * GAP1C：当前页切换效果。Slide.transition 没有 store action → replaceDoc 整文档替换（一步撤销）。
+   * 必须定义在 if (!single) early return 之前：页面态按钮的 onClick 闭包会引用它（否则 TDZ ReferenceError）。
+   */
+  const setSlideTransition = (value: 'none' | 'fade' | 'slide'): void => {
+    const state = useDocStore.getState();
+    const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!current) return;
+    const next: Slide = { ...current };
+    if (value === 'none') delete next.transition;
+    else next.transition = value;
+    const slides = state.doc.slides.map((s) => (s.id === current.id ? next : s));
+    replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    setCurrentSlide(current.id);
+  };
+
   const nodes = slide ? slide.nodes : [];
   const single = selectedIds.length === 1 ? nodes.find((n) => n.id === selectedIds[0]) : undefined;
   /** GAP2-P1：多选时把对齐 / 分布工具条放在 Inspector 顶部。 */
@@ -86,6 +123,24 @@ export default function Inspector() {
             <span className="kv-v">{nodes.length}</span>
           </div>
           {selectedIds.length > 1 ? <div className="insp-note">已选中 {selectedIds.length} 个对象</div> : null}
+        </div>
+        {/* GAP1C：当前页的切换效果（三选一，走 replaceDoc 一步撤销）。 */}
+        <div className="insp-section">
+          <div className="insp-title">切换效果</div>
+          <div className="seg-row" data-slide-transition-row="true">
+            {TRANSITION_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={currentTransition === opt.id ? 'seg seg--on' : 'seg'}
+                data-slide-transition={opt.id}
+                onClick={() => setSlideTransition(opt.id)}
+                title={`当前页切换效果：${opt.label}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="insp-section">
           <div className="insp-title">主题色板</div>
@@ -173,6 +228,25 @@ export default function Inspector() {
           </div>
         </div>
       )}
+
+      {/* GAP1C：当前节点进场动画（走 updateNode，一步撤销）。 */}
+      <div className="insp-section">
+        <div className="insp-title">进场动画</div>
+        <div className="seg-row" data-node-anim-row="true">
+          {ANIM_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={(single.anim ?? 'none') === opt.id ? 'seg seg--on' : 'seg'}
+              data-node-anim={opt.id}
+              onClick={() => patch({ anim: opt.id === 'none' ? undefined : opt.id })}
+              title={`进场动画：${opt.label}`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {textNode ? (
         <TextSection

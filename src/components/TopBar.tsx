@@ -3,6 +3,8 @@ import type { Box, Node, ShapeNode } from '../model/types';
 import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
 import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, createChartNode } from '../model/factory';
+import { SMART_ART_KINDS, createSmartArt } from '../model/factory';
+import type { SmartArtKind } from '../model/factory';
 import { centeredBox, fileToDataUrl } from '../utils/image';
 import {
   exportFileName,
@@ -31,6 +33,9 @@ const LINE_W = 360;
 const LINE_H = 24;
 const CHART_W = 480;
 const CHART_H = 300;
+/** GAP1C：关系图（SmartArt 近似）的默认占位框。 */
+const SMART_W = 760;
+const SMART_H = 380;
 
 /** 插入表格的默认规格（任务书 B1：3×3、列宽均分、行高 40）。 */
 const TABLE_ROWS = 3;
@@ -148,6 +153,10 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const [shapePanel, setShapePanel] = useState(false);
   const [shapePos, setShapePos] = useState<{ left: number; top: number } | null>(null);
   const shapeBtnRef = useRef<HTMLButtonElement | null>(null);
+  /** GAP1C：关系图（SmartArt 近似）下拉面板。同 shapePanel，fixed + 视口坐标。 */
+  const [smartPanel, setSmartPanel] = useState(false);
+  const [smartPos, setSmartPos] = useState<{ left: number; top: number } | null>(null);
+  const smartBtnRef = useRef<HTMLButtonElement | null>(null);
   /** 导出结果提示（实际体积）。空 = 不显示。 */
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -331,6 +340,34 @@ export default function TopBar({ onPresent }: TopBarProps) {
     });
     setCurrentSlide(slide.id);
     select(node.id);
+  };
+
+  /**
+   * GAP1C：插入关系图（SmartArt 近似）。
+   * createSmartArt 返回 [group, ...子节点]（全是标准 shape/line/text）。
+   * 一次要多节点，store 没有批量 addNode 的 action → 与 GAP1B 图表同款：
+   * replaceDoc 整文档替换（applyDoc 记历史、落盘、清 redo），随后恢复当前页与选区。
+   */
+  const insertSmartArt = (kind: SmartArtKind) => {
+    const state = useDocStore.getState();
+    const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!slide) return;
+    const box = avoidOverlap(
+      { x: Math.round((page.w - SMART_W) / 2), y: Math.round((page.h - SMART_H) / 2), w: SMART_W, h: SMART_H },
+      currentNodes(),
+    );
+    const nodes = createSmartArt(box, kind, state.doc.theme);
+    const slides = state.doc.slides.map((s) =>
+      s.id === slide.id ? { ...s, nodes: [...s.nodes, ...nodes] } : s,
+    );
+    replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    setCurrentSlide(slide.id);
+    select(nodes[0].id);
+    setSmartPanel(false);
   };
 
   const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -522,6 +559,26 @@ export default function TopBar({ onPresent }: TopBarProps) {
     };
   }, [shapePanel]);
 
+  /** GAP1C：关系图面板开着时，点外面 / Esc 关掉（照 shapePanel 的写法）。 */
+  useEffect(() => {
+    if (!smartPanel) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && typeof target.closest === 'function' &&
+          (target.closest('.smart-panel') || target.closest('[data-insert-smartart]'))) return;
+      setSmartPanel(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSmartPanel(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [smartPanel]);
+
   /** 面板开着时：点面板外面 / 按 Esc 关掉（照模板面板的写法）。 */
   useEffect(() => {
     if (!printPanel) return;
@@ -711,6 +768,58 @@ export default function TopBar({ onPresent }: TopBarProps) {
         >
           图表 ▾
         </button>
+        {/* GAP1C：关系图（SmartArt 近似）按钮，仍放插入组最后（图表之后），既有按钮序号不变。 */}
+        <button
+          ref={smartBtnRef}
+          type="button"
+          className={smartPanel ? 'tb-btn tb-btn--on' : 'tb-btn'}
+          data-insert-smartart="true"
+          onClick={() => {
+            if (smartPanel) {
+              setSmartPanel(false);
+              return;
+            }
+            const el = smartBtnRef.current;
+            if (el !== null) {
+              const rect = el.getBoundingClientRect();
+              setSmartPos({ left: Math.round(rect.left), top: Math.round(rect.bottom + 6) });
+            }
+            setSmartPanel(true);
+          }}
+          title="关系图：流程 / 循环 / 层级 / 列表 4 种模板（插入为可编辑组合）"
+          aria-haspopup="menu"
+          aria-expanded={smartPanel}
+        >
+          关系图 ▾
+        </button>
+        {smartPanel ? (
+          <div
+            className="smart-panel"
+            data-smartart-panel="true"
+            role="menu"
+            aria-label="插入关系图"
+            style={
+              smartPos === null
+                ? { position: 'fixed' }
+                : { position: 'fixed', left: smartPos.left, top: smartPos.top }
+            }
+          >
+            <div className="smart-panel-title">关系图模板 · {SMART_ART_KINDS.length} 种</div>
+            {SMART_ART_KINDS.map((spec) => (
+              <button
+                key={spec.id}
+                type="button"
+                className="smart-menu-item"
+                role="menuitem"
+                data-smartart={spec.id}
+                onClick={() => insertSmartArt(spec.id)}
+              >
+                <span className="smart-menu-label">{spec.label}</span>
+                <span className="smart-menu-hint">{spec.hint}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <span className="tb-sep" />

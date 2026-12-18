@@ -15,7 +15,7 @@
  */
 
 import type { Doc } from '../model/types';
-import { resolveColor } from '../components/NodeView';
+import { NODE_ANIM_CSS, resolveColor } from '../components/NodeView';
 
 /**
  * 内嵌字体的 CSS family 名。
@@ -207,6 +207,24 @@ ${stageCss}
 };
 
 /**
+ * GAP1C：页切换效果（fade / slide）。
+ * section 上的 data-transition 选择规则；runtime 的 paint() 每次翻页给 active slide 加 .ape-transit 重播。
+ * 没有 transition 的页仍走上面的 .ape-slide.is-active 默认 ape-fade-in。
+ */
+export const SLIDE_TRANSITION_CSS = `
+@keyframes ape-trans-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ape-trans-slide {
+  from { opacity: 0; transform: translateX(64px); }
+  to { opacity: 1; }
+}
+.ape-slide[data-transition="fade"].ape-transit { animation: ape-trans-fade 360ms ease both; }
+.ape-slide[data-transition="slide"].ape-transit { animation: ape-trans-slide 360ms ease both; }
+`;
+
+/**
  * 生成导出产物的全部样式。
  *
  * 结构约定：
@@ -359,5 +377,6 @@ body {
   border-bottom: calc(var(--ape-arrow) * 0.5) solid transparent;
   border-left: var(--ape-arrow) solid var(--ape-color);
 }
-${printMediaBlock(doc, options)}`;
+${printMediaBlock(doc, options)}
+${SLIDE_TRANSITION_CSS}${NODE_ANIM_CSS}`;
 };

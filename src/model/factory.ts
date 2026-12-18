@@ -15,6 +15,7 @@ import type {
   ID,
   ImageNode,
   LineNode,
+  Node,
   ShapeNode,
   Slide,
   TableCell,
@@ -258,6 +259,171 @@ export const createChartNode = (box: Box, chart: ChartNode['chart'] = 'bar'): Ch
   showValues: false,
   fontSize: 12,
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GAP1C：SmartArt 近似（关系图模板）
+//
+// 不做真 SmartArt：每种模板就是一组「绝对坐标的 shape / line / text + 一个 group」。
+// 插入后是普通可编辑的扁平节点（子节点 parentId 指向 group），不强求改数据自动重排。
+// 全部用现有 node 类型拼装，走标准 addNode 路径（不碰 ops 的 assertNode 判定）。
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type SmartArtKind = 'process' | 'cycle' | 'hierarchy' | 'list';
+
+/** 模板清单（TopBar 面板按这个顺序出按钮）。 */
+export const SMART_ART_KINDS: ReadonlyArray<{ id: SmartArtKind; label: string; hint: string }> = [
+  { id: 'process', label: '流程', hint: '步骤依次推进' },
+  { id: 'cycle', label: '循环', hint: '环形往复' },
+  { id: 'hierarchy', label: '层级', hint: '树形上下级' },
+  { id: 'list', label: '列表', hint: '并列条目' },
+];
+
+/**
+ * GAP1C：按模板生成一组节点（[group, ...子节点]）。
+ * box 是整组的占位区，子节点都用绝对文档坐标（相对 box 的 x/y 加偏移）。
+ * 返回数组里的 group 最先，其 children = 其余节点 id；子节点 parentId = group.id。
+ */
+export const createSmartArt = (box: Box, kind: SmartArtKind, theme: Theme): Node[] => {
+  const groupId = uid('n');
+  const parts: Node[] = [];
+  const { x: X, y: Y, w: W, h: H } = box;
+  const accent = theme.colors.accent;
+  const muted = theme.colors.muted;
+  const paper = theme.colors.bg;
+
+  const boxAt = (x: number, y: number, w: number, h: number): Box => ({
+    x: Math.round(x),
+    y: Math.round(y),
+    w: Math.max(1, Math.round(w)),
+    h: Math.max(1, Math.round(h)),
+  });
+
+  const addShape = (
+    x: number, y: number, w: number, h: number,
+    shape: ShapeNode['shape'], fill: string, stroke?: string,
+  ): void => {
+    const node = createShapeNode(boxAt(x, y, w, h), shape);
+    node.fill = fill;
+    if (stroke) {
+      node.stroke = stroke;
+      node.strokeWidth = 1;
+    }
+    node.parentId = groupId;
+    parts.push(node);
+  };
+
+  const addText = (
+    x: number, y: number, w: number, h: number,
+    t: string, size: number, color: string,
+    align: 'left' | 'center' | 'right' = 'center',
+    valign: 'top' | 'middle' | 'bottom' = 'middle',
+    bold = true,
+  ): void => {
+    const node = createTextNode(boxAt(x, y, w, h));
+    node.runs = [{ t, b: bold, color }];
+    node.style = { size, lineHeight: 1.2, color, align, valign };
+    node.parentId = groupId;
+    parts.push(node);
+  };
+
+  const addLine = (
+    x: number, y: number, w: number, h: number,
+    x1: number, y1: number, x2: number, y2: number,
+    arrow = true,
+  ): void => {
+    const node = createLineNode(boxAt(x, y, w, h));
+    node.x1 = Math.round(x1);
+    node.y1 = Math.round(y1);
+    node.x2 = Math.round(x2);
+    node.y2 = Math.round(y2);
+    node.stroke = muted;
+    node.strokeWidth = 2;
+    node.arrow = arrow;
+    node.parentId = groupId;
+    parts.push(node);
+  };
+
+  const fontSize = theme.scale[3];
+  const smallFont = theme.scale[4];
+  const pad = Math.max(16, Math.round(Math.min(W, H) * 0.06));
+  const gap = Math.max(10, Math.round(pad * 0.6));
+
+  if (kind === 'process') {
+    // 4 个横排框 + 3 个箭头
+    const n = 4;
+    const bw = Math.max(40, Math.round((W - pad * 2 - gap * (n - 1)) / n));
+    const bh = Math.max(48, Math.round(Math.min(H * 0.4, 120)));
+    const by = Y + Math.round((H - bh) / 2);
+    for (let i = 0; i < n; i += 1) {
+      const bx = X + pad + i * (bw + gap);
+      addShape(bx, by, bw, bh, 'rect', accent);
+      addText(bx + 4, by + 4, bw - 8, bh - 8, `步骤 ${i + 1}`, fontSize, paper);
+      if (i < n - 1) addShape(bx + bw, by + Math.round((bh - 16) / 2), gap, 16, 'arrowRight', muted);
+    }
+  } else if (kind === 'cycle') {
+    // 4 个圆环排布 + 4 条带箭头连线
+    const s = Math.max(40, Math.round(Math.min(W, H) * 0.24));
+    const cx = X + W / 2;
+    const cy = Y + H / 2;
+    const off = s + gap + 8;
+    const centers = [
+      { x: cx, y: cy - off, label: '计划' },
+      { x: cx + off, y: cy, label: '执行' },
+      { x: cx, y: cy + off, label: '检查' },
+      { x: cx - off, y: cy, label: '改进' },
+    ];
+    addLine(X, Y, W, H, centers[0].x - X, centers[0].y + s / 2 - Y, centers[1].x - s / 2 - X, centers[1].y - Y);
+    addLine(X, Y, W, H, centers[1].x + s / 2 - X, centers[1].y - Y, centers[2].x - X, centers[2].y - s / 2 - Y);
+    addLine(X, Y, W, H, centers[2].x - X, centers[2].y + s / 2 - Y, centers[3].x + s / 2 - X, centers[3].y - Y);
+    addLine(X, Y, W, H, centers[3].x - s / 2 - X, centers[3].y - Y, centers[0].x - X, centers[0].y - s / 2 - Y);
+    for (const c of centers) {
+      addShape(c.x - s / 2, c.y - s / 2, s, s, 'ellipse', accent);
+      addText(c.x - s / 2 + 3, c.y - s / 2 + 3, s - 6, s - 6, c.label, smallFont, paper);
+    }
+  } else if (kind === 'hierarchy') {
+    // 1 个根 + 3 个子 + 3 条连接线
+    const rootW = Math.max(80, Math.round(Math.min(W * 0.34, 240)));
+    const nodeW = Math.max(60, Math.round((W - pad * 2 - gap * 2) / 3));
+    const bh = Math.max(44, Math.round(Math.min(H * 0.22, 76)));
+    const rootX = X + Math.round((W - rootW) / 2);
+    const rootY = Y + pad;
+    const childY = Y + H - pad - bh;
+    const labels = ['甲', '乙', '丙'];
+    const childXs: number[] = [];
+    for (let i = 0; i < 3; i += 1) childXs.push(X + pad + i * (nodeW + gap));
+    const rx = rootX + rootW / 2 - X;
+    const ry = rootY + bh - Y;
+    for (let i = 0; i < 3; i += 1) {
+      addLine(X, Y, W, H, rx, ry, childXs[i] + nodeW / 2 - X, childY - Y, false);
+    }
+    addShape(rootX, rootY, rootW, bh, 'rect', accent);
+    addText(rootX + 4, rootY + 4, rootW - 8, bh - 8, '总览', fontSize, paper);
+    for (let i = 0; i < 3; i += 1) {
+      addShape(childXs[i], childY, nodeW, bh, 'rect', muted);
+      addText(childXs[i] + 4, childY + 4, nodeW - 8, bh - 8, labels[i], smallFont, paper);
+    }
+  } else {
+    // list：4 行并列条目（序号圆 + 横条 + 文本）
+    const rows = 4;
+    const rowH = Math.max(32, Math.round((H - pad * 2 - gap * (rows - 1)) / rows));
+    const circle = Math.max(20, Math.round(rowH * 0.7));
+    for (let i = 0; i < rows; i += 1) {
+      const ry = Y + pad + i * (rowH + gap);
+      addShape(X + pad, ry + Math.round((rowH - circle) / 2), circle, circle, 'ellipse', accent);
+      addText(X + pad, ry + Math.round((rowH - circle) / 2), circle, circle, String(i + 1), smallFont, paper);
+      addShape(X + pad + circle + gap, ry, W - pad * 2 - circle - gap, rowH, 'rect', muted);
+      addText(
+        X + pad + circle + gap + 8, ry + 2,
+        W - pad * 2 - circle - gap - 16, rowH - 4,
+        `条目 ${i + 1}`, smallFont, paper, 'left',
+      );
+    }
+  }
+
+  const group = createGroupNode(cloneBox(box), parts.map((p) => p.id));
+  group.id = groupId; // 子节点 parentId 用的就是 groupId，这里对齐 group 自己的 id
+  return [group, ...parts];
+};
 
 /** 新建空文档：1 页、页内无节点、默认主题。 */
 export const createDoc = (title: string = DEFAULT_TITLE): Doc => {

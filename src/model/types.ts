@@ -23,6 +23,7 @@ export interface BaseNode {
   parentId?: ID | null;  // 组合用扁平结构
   locked?: boolean;
   opacity?: number;
+  anim?: 'fadeIn' | 'slideUp' | 'zoomIn';   // GAP1C：进入动画（可选，默认无）
 }
 
 export interface TextNode extends BaseNode {
@@ -105,6 +106,7 @@ export interface Slide {
   nodes: Node[];   // 扁平列表，子节点用 parentId 指向父节点
   bg?: string | null;
   notes?: string;  // GAP3：演讲者备注（可选，旧文档没有该字段照常打开）
+  transition?: 'fade' | 'slide';   // GAP1C：页切换效果（可选，默认 none）
 }
 
 export interface Doc {

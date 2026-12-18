@@ -85,6 +85,12 @@ const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T)
   return (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
 };
 
+/** 可选枚举：非法值当「没写」丢弃，不塞默认值（旧文档没有该字段时保持 undefined）。 */
+const oneOfOptional = <T extends string>(v: unknown, allowed: readonly T[]): T | undefined => {
+  if (typeof v !== 'string') return undefined;
+  return (allowed as readonly string[]).includes(v) ? (v as T) : undefined;
+};
+
 const ALIGNS = ['left', 'center', 'right'] as const;
 const VALIGNS = ['top', 'middle', 'bottom'] as const;
 const SHAPES = [
@@ -108,6 +114,8 @@ const SHAPES = [
 ] as const;
 const FITS = ['cover', 'contain'] as const;
 const CHART_TYPES = ['bar', 'line', 'pie'] as const;
+const ANIMS = ['fadeIn', 'slideUp', 'zoomIn'] as const;
+const TRANSITIONS = ['fade', 'slide'] as const;
 
 const clamp01 = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 
@@ -200,6 +208,7 @@ interface BaseFields {
   parentId?: ID | null;
   locked?: boolean;
   opacity?: number;
+  anim?: 'fadeIn' | 'slideUp' | 'zoomIn';
 }
 
 const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields => {
@@ -215,6 +224,9 @@ const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields 
   if (locked !== undefined) out.locked = locked;
   const opacity = finiteNum(src.opacity);
   if (opacity !== undefined) out.opacity = clamp01(opacity);
+  // GAP1C：进场动画是可选字段，非法值当没写；旧节点没有该字段保持 undefined。
+  const anim = oneOfOptional(src.anim, ANIMS);
+  if (anim !== undefined) out.anim = anim;
   return out;
 };
 
@@ -424,6 +436,9 @@ const normalizeSlide = (raw: unknown): Slide | null => {
   else if (raw.bg === null) slide.bg = null;
   // GAP3-P1：备注是可选字段，只有非空字符串才写入（旧文档没有 notes → 保持 undefined）。
   if (typeof raw.notes === 'string' && raw.notes.length > 0) slide.notes = raw.notes;
+  // GAP1C：页切换效果可选；非法值当没写。
+  const transition = oneOfOptional(raw.transition, TRANSITIONS);
+  if (transition !== undefined) slide.transition = transition;
   return slide;
 };
 

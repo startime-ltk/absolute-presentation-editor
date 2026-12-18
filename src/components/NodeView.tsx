@@ -74,6 +74,37 @@ export const shapeClipPath = (shape: ShapeNode['shape']): string | undefined => 
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// GAP1C：对象进场动画（编辑器 NodeView 与导出 HTML 共用同一份 keyframes 常量）
+//
+// 唯一源就是下面这个字符串：NodeView 在有 anim 的节点里 <style> 注入它，
+// styleSheet.ts 的 buildStyleSheet 把它拼进导出 HTML 的 <style>。
+// 两边选择器一致：节点根元素挂 class="ape-anim" + data-anim="fadeIn|slideUp|zoomIn"。
+// keyframes 的 to 不写 transform —— 浏览器会插值回元素自身的 inline transform（rotate 不丢）。
+// 导出侧初始没有 .ape-anim，由 runtime 的 paint() 在翻页时 add（重播动画）。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 三种进场动画的取值（data-anim 的合法值，顺序即 Inspector 按钮顺序）。 */
+export const NODE_ANIM_NAMES = ['fadeIn', 'slideUp', 'zoomIn'] as const;
+
+export const NODE_ANIM_CSS = `
+@keyframes ape-anim-fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ape-anim-slideUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; }
+}
+@keyframes ape-anim-zoomIn {
+  from { opacity: 0; transform: scale(0.82); }
+  to { opacity: 1; }
+}
+.ape-anim[data-anim="fadeIn"] { animation: ape-anim-fadeIn 420ms ease both; }
+.ape-anim[data-anim="slideUp"] { animation: ape-anim-slideUp 420ms ease both; }
+.ape-anim[data-anim="zoomIn"] { animation: ape-anim-zoomIn 420ms ease both; }
+`;
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 颜色与文本工具
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1011,8 +1042,18 @@ export default function NodeView({
     userSelect: 'none',
   };
 
+  const anim = node.anim;
+
   return (
-    <div data-node-id={node.id} data-node-type={node.type} style={rootStyle}>
+    <div
+      data-node-id={node.id}
+      data-node-type={node.type}
+      data-anim={anim}
+      className={anim ? 'ape-anim' : undefined}
+      style={rootStyle}
+    >
+      {/* GAP1C：进场动画的 keyframes 与导出 HTML 共用同一份常量（仅在有 anim 的节点注入）。 */}
+      {anim ? <style>{NODE_ANIM_CSS}</style> : null}
       {renderContent(node, theme, editing, cellRange)}
       {selected ? (
         <SelectionFrame
