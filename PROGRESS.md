@@ -1092,3 +1092,8 @@ P1 双屏：按 W / data-open-speaker-window → window.open('','ape-speaker',90
 P2 排练：按 R 进 data-rehearsal，切页累计写 slide.rehearsalMs（Present.tsx 内复刻 applyDoc 三段 + flushSave，docStore 零改动，mergeKey=rehearsal:<slideId>）；再按 R 显示全程。
 验收：tsc 0 / build 0 / e2e 269/269（247+22）/ verify-shapes 68/68。
 坑 79：window.open 同源可用 opener.document 直写，无需 BroadcastChannel；popup blocked 时返回 null 静默不崩。
+
+**二十四节续 9 · GAP2D 拼写检查 + 快捷键一览（2026-12-18，v2.8 轮）**
+
+P1 spellCheckDoc：错别字 51 对 + 重复字（29 叠词白名单）+ 多余空格；SpellcheckPanel 浮层点条目切页选中，只读不改文档。P2 ShortcutHelpDialog 18 条键位（按实际代码核对）+ ? 打开。入口全在 App footer（data-spellcheck-btn / data-shortcut-help-btn），TopBar 一行未动（顶栏已满）。
+验收：tsc 0 / build 0 / e2e 301/301（269+32）/ verify-shapes 68/68。

@@ -5,10 +5,13 @@ import Canvas from './components/Canvas';
 import Inspector from './components/Inspector';
 import JsonPanel from './components/JsonPanel';
 import Present from './components/Present';
+import SpellcheckPanel from './components/SpellcheckPanel';
+import ShortcutHelpDialog from './components/ShortcutHelpDialog';
 import { flushSave, useDocStore } from './store/docStore';
 import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
 import { useUiStore } from './store/uiStore';
 import { renderDocHTML } from './export/renderHTML';
+import { isTypingTarget } from './utils/keyboard';
 import type { Doc, Node, Slide } from './model/types';
 
 /** GAP2C-P1：字数统计 —— TextNode 的 runs + TableNode 的 cell 文本，只数非空白字符。 */
@@ -42,6 +45,12 @@ export default function App() {
    */
   const [presentHTML, setPresentHTML] = useState<string | null>(null);
 
+  /** GAP2D：状态栏入口的面板开关（纯视图状态，不进 store / 不进文档）。 */
+  const [showSpellcheck, setShowSpellcheck] = useState(false);
+  const [showShortcutHelp, setShowShortcutHelp] = useState(false);
+  const closeSpellcheck = useCallback(() => setShowSpellcheck(false), []);
+  const closeShortcutHelp = useCallback(() => setShowShortcutHelp(false), []);
+
   const openPresent = useCallback(() => {
     setPresentHTML(renderDocHTML(useDocStore.getState().doc));
   }, []);
@@ -60,6 +69,18 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [openPresent, presentHTML]);
+
+  // GAP2D-P2：? 打开快捷键一览（焦点在输入框里时让路，不抢输入）。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== '?') return;
+      if (isTypingTarget(event.target as HTMLElement | null)) return;
+      event.preventDefault();
+      setShowShortcutHelp(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // 关页面前强制落盘：防抖窗口内的编辑（最后 200ms）否则会丢。
   useEffect(() => {
@@ -111,7 +132,28 @@ export default function App() {
         <span>缩放 {Math.round(zoom * 100)}%</span>
         <span className="ape-status-dot">·</span>
         <span data-word-count="true" data-word-total={totalChars} data-word-page={pageChars}>字数 {totalChars}（本页 {pageChars}）</span>
+        <span className="ape-status-dot">·</span>
+        <button
+          type="button"
+          className="ape-status-btn"
+          data-spellcheck-btn="true"
+          onClick={() => setShowSpellcheck((v) => !v)}
+          title="拼写检查：常见错别字 / 重复字 / 多余空格（只读检查）"
+        >
+          检查
+        </button>
+        <button
+          type="button"
+          className="ape-status-btn"
+          data-shortcut-help-btn="true"
+          onClick={() => setShowShortcutHelp(true)}
+          title="快捷键一览 (?)"
+        >
+          快捷键
+        </button>
       </footer>
+      {showSpellcheck ? <SpellcheckPanel onClose={closeSpellcheck} /> : null}
+      {showShortcutHelp ? <ShortcutHelpDialog onClose={closeShortcutHelp} /> : null}
       {presentHTML === null ? null : <Present html={presentHTML} onClose={closePresent} />}
     </div>
   );
