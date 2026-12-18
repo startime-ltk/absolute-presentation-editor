@@ -1,3 +1,11 @@
+## v2.7.0（2026-12-18）· 剩余差距补齐
+
+**差距1 继续**：音视频节点（video / audio，原生标签 + 空 src 占位）、版式模板（封面 / 标题内容 / 两栏 / 结束，一键套页）
+**差距2 继续**：字数统计（状态栏实时）、幻灯片节（slide.section + 缩略图节标题）
+**差距3 继续**：双屏演讲者窗口（按 W，独立窗口同步页号/备注/预览/计时）、排练计时（按 R，每页耗时落盘）
+
+验收：e2e 269/269（57 原有 + 212 新增）、verify-shapes 68/68、tsc 0、build:desktop 0
+契约扩展（可选，向后兼容）：MediaNode / Slide.section / Slide.rehearsalMs
 ## v2.6.0（2026-12-18）· 对标 WPS/PowerPoint：差距三连补
 
 **差距1 内容元素**：形状库 3→17 种（CSS clip-path，导出 HTML 随行）、自绘图表（bar / line / pie，逐像素一致）、SmartArt 近似（流程/循环/层级/列表 4 模板）、页切换效果（fade / slide）、进场动画（fadeIn / slideUp / zoomIn）
