@@ -38,3 +38,7 @@ npm run build:desktop  # 桌面 → dist-desktop/ + dist-electron/
 ## 许可
 
 MIT License。字体内嵌使用 Noto Sans SC（SIL OFL 1.1，随包附许可全文）。
+## 重要说明（2026-12-18 更新）
+
+- 桌面版已升级到 **Electron 45.8.2**（Chromium 最新），修复 Windows 11 25H2 上的启动崩溃（0xc0000005）。
+- **请把 zip 解压到普通目录（例如 `C:\APE`）再运行 `APE.exe`。** 不要放在 `F:\deepseekharne-workspace` 这类带受限 ACL 的目录里——实测该目录的 ACL 会导致 Chromium 启动即崩。
