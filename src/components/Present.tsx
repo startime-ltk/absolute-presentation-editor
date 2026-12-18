@@ -24,8 +24,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { useDocStore } from '../store/docStore';
+import { useDocStore, flushSave, HISTORY_LIMIT, MERGE_WINDOW_MS } from '../store/docStore';
 import { renderDocHTML } from '../export/renderHTML';
+import type { Doc, ID, Slide } from '../model/types';
 
 export interface PresentProps {
   /** 与导出产物逐字相同的整份 HTML。 */
@@ -65,6 +66,123 @@ const paintStroke = (ctx: CanvasRenderingContext2D, stroke: PenStroke): void => 
   ctx.stroke();
 };
 
+/* ── GAP3B：排练计时写回 ──────────────────────────────────────────────────
+ * docStore.ts 不在本轮写作用域（GAP2 改过它），没有 setRehearsalMs 这样的 action。
+ * 照 GAP3 NotesPanel 的 setSlideNotes 写法：用 useDocStore.setState 复刻 applyDoc 的
+ * 三段（旧快照入 history.past → 写 doc + history{lastKey,lastAt,future:[]} → flushSave()）。
+ * mergeKey=`rehearsal:<slideId>` 同页多次累计可合并；docStore.ts 不改一行。
+ */
+const commitRehearsalMs = (slideId: ID, addMs: number): void => {
+  if (!Number.isFinite(addMs) || addMs <= 0) return;
+  const state = useDocStore.getState();
+  const slide = state.doc.slides.find((s) => s.id === slideId);
+  if (!slide) return;
+  const prevMs = slide.rehearsalMs ?? 0;
+  const nextMs = Math.round(prevMs + addMs);
+  if (nextMs <= prevMs) return;
+
+  const nextSlide: Slide = { ...slide, rehearsalMs: nextMs };
+  const slides = state.doc.slides.map((s) => (s.id === slideId ? nextSlide : s));
+  const doc: Doc = {
+    ...state.doc,
+    meta: { ...state.doc.meta, modified: new Date().toISOString() },
+    slides,
+  };
+
+  const now = Date.now();
+  const mergeKey = `rehearsal:${slideId}`;
+  const { past, lastKey, lastAt } = state.history;
+  const mergeable = mergeKey === lastKey && past.length > 0 && now - lastAt < MERGE_WINDOW_MS;
+  const nextPast = mergeable
+    ? past
+    : [...past, { doc: state.doc, currentSlideId: state.currentSlideId }].slice(-HISTORY_LIMIT);
+
+  useDocStore.setState({
+    doc,
+    history: { past: nextPast, future: [], lastKey: mergeKey, lastAt: now },
+  });
+  flushSave();
+};
+
+/* ── GAP3B：双屏演讲者窗口（window.open 独立窗）────────────────────────────
+ * 同源 window.open 可以直接访问 window.opener 的 React state —— 但这里更简单：
+ * 主窗口每次状态变化（activeIndex / elapsedMs / slides / rehearsal）直接往新窗
+ * 的 document 里写文本（同源 document 可访问）。新窗只读展示，不带 React。
+ */
+interface SpeakerWindowView {
+  pos: string;
+  notes: string;
+  timer: string;
+  rehearsal: string;
+  nextHtml: string;
+}
+
+const SPEAKER_WINDOW_SKELETON = `
+  <div style="display:flex;justify-content:space-between;align-items:baseline">
+    <span style="font-size:13px;letter-spacing:.05em;color:#b8b2a8">演讲者窗口</span>
+    <span data-speaker-window-timer="true" style="font-size:24px;font-variant-numeric:tabular-nums"></span>
+  </div>
+  <div data-speaker-window-pos="true" style="color:#b8b2a8;font-size:12px;font-variant-numeric:tabular-nums"></div>
+  <div data-speaker-window-rehearsal="true" style="color:#b8b2a8;font-size:12px"></div>
+  <div style="display:flex;flex-direction:column;gap:5px">
+    <div style="color:#b8b2a8;font-size:11px;letter-spacing:.06em">备注</div>
+    <div data-speaker-window-notes="true" style="white-space:pre-wrap;font-size:14px;line-height:1.6"></div>
+  </div>
+  <div style="flex:1 1 auto;display:flex;flex-direction:column;gap:5px">
+    <div style="color:#b8b2a8;font-size:11px;letter-spacing:.06em">下一页预览</div>
+    <div data-speaker-window-next-wrap="true"></div>
+  </div>`;
+
+/** 把当前状态写进演讲者窗口的 document（同源，可直接操作它的 DOM）。 */
+const syncSpeakerWindow = (win: Window, view: SpeakerWindowView): void => {
+  try {
+    const d = win.document;
+    if (!d || !d.body) return;
+    d.body.style.margin = '0';
+    d.body.style.background = '#1c1a17';
+    d.body.style.color = '#ece7dc';
+    d.body.style.fontFamily = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+
+    let root = d.querySelector('[data-speaker-window="true"]') as HTMLElement | null;
+    if (!root) {
+      root = d.createElement('div');
+      root.setAttribute('data-speaker-window', 'true');
+      root.style.cssText = 'box-sizing:border-box;min-height:100vh;padding:20px;display:flex;flex-direction:column;gap:12px;';
+      root.innerHTML = SPEAKER_WINDOW_SKELETON;
+      d.body.appendChild(root);
+    }
+
+    const setText = (sel: string, text: string): void => {
+      const el = root ? root.querySelector(sel) : null;
+      if (el) el.textContent = text;
+    };
+    setText('[data-speaker-window-pos]', view.pos);
+    setText('[data-speaker-window-notes]', view.notes);
+    setText('[data-speaker-window-timer]', view.timer);
+    setText('[data-speaker-window-rehearsal]', view.rehearsal);
+
+    const wrap = root.querySelector('[data-speaker-window-next-wrap]') as HTMLElement | null;
+    if (wrap) {
+      let frame = wrap.querySelector('iframe[data-speaker-window-next]') as HTMLIFrameElement | null;
+      if (view.nextHtml) {
+        if (!frame) {
+          frame = d.createElement('iframe');
+          frame.setAttribute('data-speaker-window-next', 'true');
+          frame.title = '下一页预览';
+          frame.style.cssText = 'width:100%;height:300px;border:1px solid #3b3733;background:#14130f;pointer-events:none;';
+          wrap.appendChild(frame);
+        }
+        if (frame.getAttribute('srcdoc') !== view.nextHtml) frame.srcdoc = view.nextHtml;
+      } else {
+        if (frame) frame.remove();
+        wrap.textContent = '已是最后一页';
+      }
+    }
+  } catch {
+    /* 窗口被关掉 / 不可访问：不影响主窗口 */
+  }
+};
+
 export default function Present({ html, onClose }: PresentProps) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -85,6 +203,19 @@ export default function Present({ html, onClose }: PresentProps) {
 
   const doc = useDocStore((s) => s.doc);
   const slides = doc.slides;
+
+  /* ── GAP3B 状态：排练计时 + 双屏演讲者窗口 ───────────────────────────── */
+  const [rehearsal, setRehearsal] = useState(false);
+  const [rehearsalTotalMs, setRehearsalTotalMs] = useState<number | null>(null);
+  const [speakerWindowOpen, setSpeakerWindowOpen] = useState(false);
+
+  const rehearsalRef = useRef(false);
+  const rehearsalStartRef = useRef(0);
+  const rehearsalPageStartRef = useRef(0);
+  const prevRehearsalIndexRef = useRef(0);
+  const activeIndexRef = useRef(0);
+  const slidesRef = useRef(slides);
+  const speakerWinRef = useRef<Window | null>(null);
 
   /* ── 原有：Esc / ape-exit 关放映层 ─────────────────────────────────────── */
   useEffect(() => {
@@ -133,6 +264,46 @@ export default function Present({ html, onClose }: PresentProps) {
     setStrokeCount(0);
   };
 
+  /* ── GAP3B：R 排练计时 / W 演讲者窗口 ─────────────────────────────────── */
+  const toggleRehearsal = () => {
+    if (!rehearsalRef.current) {
+      rehearsalRef.current = true;
+      rehearsalStartRef.current = performance.now();
+      rehearsalPageStartRef.current = performance.now();
+      setRehearsalTotalMs(null);
+      setRehearsal(true);
+      return;
+    }
+    // 退出排练：把当前页最后一段停留时间也记上，再把全程用时显示出来。
+    const now = performance.now();
+    const spent = now - rehearsalPageStartRef.current;
+    const curSlide = slidesRef.current[activeIndexRef.current];
+    if (curSlide && spent > 0) commitRehearsalMs(curSlide.id, spent);
+    rehearsalRef.current = false;
+    rehearsalPageStartRef.current = 0;
+    setRehearsalTotalMs(now - rehearsalStartRef.current);
+    setRehearsal(false);
+  };
+
+  const openSpeakerWindow = () => {
+    const existing = speakerWinRef.current;
+    if (existing && !existing.closed) return; // 重复按 W 不重开
+    let win: Window | null = null;
+    try {
+      win = window.open('', 'ape-speaker', 'width=900,height=650');
+    } catch {
+      win = null;
+    }
+    if (!win) return; // 被 popup blocker 拦了：不崩，下次再试
+    speakerWinRef.current = win;
+    setSpeakerWindowOpen(true);
+    try {
+      win.document.title = '演讲者窗口';
+    } catch {
+      /* noop */
+    }
+  };
+
   /* ── GAP3：S / P / C 键盘（宿主 window + iframe contentWindow 各挂一份） ── */
   const handleKey = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -150,6 +321,16 @@ export default function Present({ html, onClose }: PresentProps) {
     if (key === 'c' || key === 'C') {
       event.preventDefault();
       clearPen();
+      return;
+    }
+    if (key === 'r' || key === 'R') {
+      event.preventDefault();
+      toggleRehearsal();
+      return;
+    }
+    if (key === 'w' || key === 'W') {
+      event.preventDefault();
+      openSpeakerWindow();
     }
   };
 
@@ -190,6 +371,27 @@ export default function Present({ html, onClose }: PresentProps) {
     return () => window.clearInterval(timer);
   }, []);
 
+  /* ── GAP3B：activeIndex / slides 同步进 ref（只挂一次的 keydown 闭包读 ref） ── */
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
+  useEffect(() => {
+    slidesRef.current = slides;
+  }, [slides]);
+
+  /* ── GAP3B：翻页时把「离开那一页」的停留时间写进 slide.rehearsalMs ───── */
+  useEffect(() => {
+    const prev = prevRehearsalIndexRef.current;
+    prevRehearsalIndexRef.current = activeIndex;
+    if (prev === activeIndex || !rehearsalRef.current) return;
+    const now = performance.now();
+    const spent = now - rehearsalPageStartRef.current;
+    rehearsalPageStartRef.current = now;
+    const leaving = slides[prev];
+    if (leaving && spent > 0) commitRehearsalMs(leaving.id, spent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIndex]);
+
   /* ── GAP3-P4：计时器（每 500ms 刷一次） ───────────────────────────────── */
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -201,9 +403,45 @@ export default function Present({ html, onClose }: PresentProps) {
   /* ── GAP3：下一页预览 HTML（单页文档交给 renderDocHTML，保持与导出同一套渲染） ── */
   const nextSlide = slides[activeIndex + 1];
   const nextHtml = useMemo(() => {
-    if (!speaker || !nextSlide) return '';
+    if ((!speaker && !speakerWindowOpen) || !nextSlide) return '';
     return renderDocHTML({ ...doc, slides: [nextSlide] });
-  }, [speaker, nextSlide, doc]);
+  }, [speaker, speakerWindowOpen, nextSlide, doc]);
+
+  /* ── GAP3B：当前页排练耗时 / 全程用时（elapsedMs 每 500ms 触发重算） ──── */
+  const recordedRehearsalMs = slides[activeIndex]?.rehearsalMs ?? 0;
+  const liveRehearsalMs = rehearsal ? Math.max(0, performance.now() - rehearsalPageStartRef.current) : 0;
+  const currentRehearsalMs = recordedRehearsalMs + liveRehearsalMs;
+  const rehearsalRunMs = rehearsal ? Math.max(0, performance.now() - rehearsalStartRef.current) : 0;
+
+  /* ── GAP3B：把当前状态写进演讲者窗口（同源 document，直接写 DOM） ────── */
+  useEffect(() => {
+    if (!speakerWindowOpen) return;
+    const win = speakerWinRef.current;
+    if (!win || win.closed) return;
+    syncSpeakerWindow(win, {
+      pos: `第 ${activeIndex + 1} / ${slides.length} 页`,
+      notes: slides[activeIndex]?.notes || '（本页无备注）',
+      timer: formatElapsed(elapsedMs),
+      rehearsal:
+        `本页排练耗时 ${formatElapsed(currentRehearsalMs)}` +
+        (rehearsal ? ` · 排练中（全程 ${formatElapsed(rehearsalRunMs)}）` : ''),
+      nextHtml,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speakerWindowOpen, activeIndex, elapsedMs, slides, rehearsal, currentRehearsalMs, rehearsalRunMs, nextHtml]);
+
+  /* ── GAP3B：组件卸载（关闭放映）时把演讲者窗口关掉 ─────────────────── */
+  useEffect(() => {
+    return () => {
+      const win = speakerWinRef.current;
+      speakerWinRef.current = null;
+      try {
+        if (win && !win.closed) win.close();
+      } catch {
+        /* noop */
+      }
+    };
+  }, []);
 
   /* ── GAP3：画笔 canvas 尺寸同步 + 重绘 ─────────────────────────────────── */
   useEffect(() => {
@@ -281,6 +519,8 @@ export default function Present({ html, onClose }: PresentProps) {
       aria-modal="true"
       aria-label="放映"
       data-present-mode={speaker ? 'speaker' : 'normal'}
+      data-rehearsal={rehearsal ? 'true' : 'false'}
+      data-speaker-window-open={speakerWindowOpen ? 'true' : 'false'}
     >
       <iframe
         ref={frameRef}
@@ -308,6 +548,29 @@ export default function Present({ html, onClose }: PresentProps) {
           画笔模式 · 拖拽画线 · C 清空 · P 退出
         </div>
       ) : null}
+      {rehearsal ? (
+        <div className="ape-rehearsal-bar" data-rehearsal-bar="true">
+          <span data-rehearsal-timer="true">{formatElapsed(rehearsalRunMs)}</span>
+          <span data-rehearsal-page="true">本页 {formatElapsed(currentRehearsalMs)}</span>
+          <span>排练中 · R 退出</span>
+        </div>
+      ) : null}
+      {!rehearsal && rehearsalTotalMs !== null ? (
+        <div className="ape-rehearsal-total" data-rehearsal-total="true">
+          排练全程用时 {formatElapsed(rehearsalTotalMs)}
+        </div>
+      ) : null}
+      <div className="ape-present-tools">
+        <button
+          type="button"
+          className="ape-present-tool"
+          data-open-speaker-window="true"
+          onClick={openSpeakerWindow}
+          title="打开独立的演讲者窗口 (W)"
+        >
+          演讲者窗口 (W)
+        </button>
+      </div>
       {speaker ? (
         <aside className="speaker-panel" data-speaker-panel="true">
           <div className="speaker-head">
@@ -318,6 +581,9 @@ export default function Present({ html, onClose }: PresentProps) {
           </div>
           <div className="speaker-pos" data-speaker-pos="true">
             第 {activeIndex + 1} / {slides.length} 页
+          </div>
+          <div className="speaker-rehearsal" data-speaker-rehearsal="true">
+            本页排练耗时 {formatElapsed(currentRehearsalMs)}
           </div>
           <div className="speaker-block">
             <div className="speaker-label">备注</div>
@@ -343,7 +609,7 @@ export default function Present({ html, onClose }: PresentProps) {
         </aside>
       ) : null}
       <div className="ape-present-hint" data-present-hint="true">
-        S 演讲者视图 · P 画笔 · Esc 退出
+        S 演讲者视图 · P 画笔 · W 演讲者窗口 · R 排练计时 · Esc 退出
       </div>
     </div>
   );

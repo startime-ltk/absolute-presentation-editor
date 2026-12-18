@@ -1085,3 +1085,10 @@ PTTX limitation：media 无原生嵌入 → nodeXml default 分支跳过计入 u
 P1 字数统计：App 状态栏 data-word-count「字数 N（本页 M）」，TextNode runs + TableNode cells 非空白字符，doc 变即重算。
 P2 幻灯片节：Slide.section?: string（唯一契约改动）+ 空串=无节（delete）+ Inspector data-slide-section（replaceDoc 一步撤销）+ Thumbnails 相邻同 section 只在首张渲染 data-section-header。
 验收：tsc 0 / build 0 / e2e 247/247（217+30）/ verify-shapes 68/68。
+
+**二十四节续 8 · GAP3B 双屏演讲者窗口 + 排练计时（2026-12-18，v2.7 轮）**
+
+P1 双屏：按 W / data-open-speaker-window → window.open('','ape-speaker',900x650)，同源 window.opener document 直写同步（页号/备注/下一页预览/计时/排练耗时）；重复 W 不重开、关放映关窗口。headless Edge 真开出 popup，e2e 强断言。
+P2 排练：按 R 进 data-rehearsal，切页累计写 slide.rehearsalMs（Present.tsx 内复刻 applyDoc 三段 + flushSave，docStore 零改动，mergeKey=rehearsal:<slideId>）；再按 R 显示全程。
+验收：tsc 0 / build 0 / e2e 269/269（247+22）/ verify-shapes 68/68。
+坑 79：window.open 同源可用 opener.document 直写，无需 BroadcastChannel；popup blocked 时返回 null 静默不崩。

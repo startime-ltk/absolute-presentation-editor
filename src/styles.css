@@ -1347,3 +1347,59 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ── GAP3B 新增：双屏演讲者窗口 + 排练计时 ──────────────────────────────── */
+
+.ape-rehearsal-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.ape-rehearsal-total {
+  position: absolute;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 5px 12px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.ape-present-tools {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  z-index: 3;
+}
+
+.ape-present-tool {
+  padding: 4px 10px;
+  border: 1px solid #3b3733;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #ece7dc;
+  font-size: 11px;
+  cursor: pointer;
+}
+.ape-present-tool:hover { border-color: var(--accent); }
+
+.speaker-rehearsal { color: #b8b2a8; font-size: 12px; font-variant-numeric: tabular-nums; }
+

@@ -118,6 +118,7 @@ export interface Slide {
   notes?: string;  // GAP3：演讲者备注（可选，旧文档没有该字段照常打开）
   transition?: 'fade' | 'slide';   // GAP1C：页切换效果（可选，默认 none）
   section?: string;                // GAP2C：幻灯片段名（可选；相邻同 section 即一节）
+  rehearsalMs?: number;            // GAP3B：排练计时（该页排练耗时，毫秒；可选，只有正数才落盘）
 }
 
 export interface Doc {

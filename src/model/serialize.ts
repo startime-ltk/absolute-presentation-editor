@@ -468,6 +468,9 @@ const normalizeSlide = (raw: unknown): Slide | null => {
   if (transition !== undefined) slide.transition = transition;
   // GAP2C：节名可选；只有非空字符串才写入（空串 = 无节，旧文档没有该字段保持 undefined）。
   if (typeof raw.section === 'string' && raw.section.length > 0) slide.section = raw.section;
+  // GAP3B：排练计时可选；只有正数才写入（0 / 负数 / 非法值当没写，旧文档没有该字段保持 undefined）。
+  const rehearsalMs = finiteNum(raw.rehearsalMs);
+  if (rehearsalMs !== undefined && rehearsalMs > 0) slide.rehearsalMs = Math.round(rehearsalMs);
   return slide;
 };
 
