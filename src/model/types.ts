@@ -89,7 +89,16 @@ export interface TableNode extends BaseNode {
   fontSize: number;
 }
 
-export type Node = TextNode | ImageNode | ShapeNode | LineNode | GroupNode | TableNode;
+export interface ChartNode extends BaseNode {
+  type: 'chart';
+  chart: 'bar' | 'line' | 'pie';       // 柱状 / 折线 / 饼
+  data: Array<{ label: string; value: number }>;
+  color?: string;                       // 主色，可主题引用（默认 '@accent'）
+  showValues?: boolean;                 // 柱顶显示数值
+  fontSize?: number;                    // 标签字号，默认 12
+}
+
+export type Node = TextNode | ImageNode | ShapeNode | LineNode | GroupNode | TableNode | ChartNode;
 
 export interface Slide {
   id: ID;

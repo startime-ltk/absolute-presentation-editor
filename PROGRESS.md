@@ -1045,3 +1045,9 @@ S16 的 `src/export/pptx.ts` / `src/import/` / `src/export/zip.ts` / `src/utils/
 差距3（GAP3）：P1 备注页（Slide.notes?: string + NotesPanel + PPTX 原生 notesSlide round-trip）、P2 演讲者视图（Present.tsx 内按 S 切换：备注 + 下一页预览 + 计时）、P3 放映画笔（P 进/C 清/P 退，canvas 覆盖层只存内存）、P4 放映计时（时:分:秒）。
 验收：tsc 0 / build:desktop 0 / e2e 94/94（71 既有 + 23 GAP3）/ verify-shapes 68/68。提交见 git log。
 坑 70：备注输入走 useDocStore.setState 复刻 applyDoc（docStore 不在写作用域时可用）；连续输入按 mergeKey=`notes:<slideId>` 合并，与文本编辑策略一致。
+
+**二十四节续 2 · GAP1B 自绘图表（2026-12-18）**
+
+差距1 图表：ChartNode（bar/line/pie）+ chartLayout 唯一算法源；NodeView 与 renderHTML 复用同一份 parts 序列化 → 编辑器/放映版/静态版逐像素一致（结构性保证）；零外部库、零 SVG；PPTX 导出为文本摘要（非原生 c:chart，如实标注 editable=false），cNvPr@descr 保元数据导回不丢。
+验收：tsc 0 / build:desktop 0 / e2e 108/108（94 既有 + 14 图表）/ verify-shapes 68/68。
+坑 71：图表字段不在 ops.NodePatch 且 assertNode 拒未知 type（ops/store 不在写域）→ 插入与属性编辑走 replaceDoc（内部 applyDoc）+ setCurrentSlide 恢复当前页；textarea 逐字符独立撤销步（后续加 mergeKey 优化）。

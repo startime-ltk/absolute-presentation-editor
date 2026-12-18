@@ -16,6 +16,7 @@
 import type { CSSProperties } from 'react';
 import type {
   Box,
+  ChartNode,
   ImageNode,
   LineNode,
   Node,
@@ -139,6 +140,309 @@ const runStyle = (run: TextRun, theme: Theme): CSSProperties => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// 图表自绘（GAP1B）：唯一算法源，编辑器 / 导出 HTML / 静态版共用
+//
+// chartLayout 是纯函数：输入 ChartNode + Theme，输出一串「绝对定位盒 + 可选文本」
+// 的 part 描述。NodeView 把它画成 React DOM，renderHTML 把同一串 part 序列化成
+// inline style 的 HTML —— 两边不各自算坐标，逐像素一致是结构性保证。
+// 全部用 DOM/CSS（conic-gradient + 旋转线段），零外部图表库、零 SVG 依赖。
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface ChartPart {
+  /** React key；不进 DOM。 */
+  key: string;
+  /** 落进 data-chart-role，e2e / 调试用。 */
+  role: string;
+  style: CSSProperties;
+  text?: string;
+}
+
+export interface ChartLayout {
+  parts: ChartPart[];
+}
+
+const CHART_PAD = 10;
+
+const chartValue = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0;
+
+const chartNum = (n: number): string => String(Math.round(n * 100) / 100);
+
+/** #rgb / #rrggbb → RGB；非 hex 返回 null（调用方用 color-mix 兜底）。 */
+const hexRgb = (value: string): [number, number, number] | null => {
+  if (typeof value !== 'string') return null;
+  let s = value.trim();
+  if (s.charAt(0) === '#') s = s.slice(1);
+  if (s.length === 3) s = s.split('').map((ch) => ch + ch).join('');
+  if (s.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(s)) return null;
+  return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+};
+
+/**
+ * 确定性调色板：主色 → 次色线性插值（hex 字节级一致，不依赖 color-mix 实现）。
+ * 主题色不是 hex 时退化为 color-mix，仍然只靠 inline CSS，且两套渲染器拿到同一字符串。
+ */
+const chartPalette = (accent: string, muted: string, n: number): string[] => {
+  if (n <= 0) return [];
+  const a = hexRgb(accent);
+  const b = hexRgb(muted);
+  const toHex = (v: number): string =>
+    Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return Array.from({ length: n }, (_, i) => {
+    if (!a || !b) {
+      if (n === 1) return accent;
+      const pct = Math.round(100 - (90 * i) / (n - 1));
+      return `color-mix(in srgb, ${accent} ${pct}%, ${muted})`;
+    }
+    const t = n === 1 ? 0 : i / (n - 1);
+    return `#${toHex(a[0] + (b[0] - a[0]) * t)}${toHex(a[1] + (b[1] - a[1]) * t)}${toHex(a[2] + (b[2] - a[2]) * t)}`;
+  });
+};
+
+/**
+ * 图表布局：根据 box 尺寸算所有图形位置。空数据 / 单值 / 非有限数值全部容错。
+ * 输出的每个 part 都是「绝对定位 div + 可选纯文本」，NodeView 与 renderHTML 共用。
+ */
+export const chartLayout = (node: ChartNode, theme: Theme): ChartLayout => {
+  const parts: ChartPart[] = [];
+  const fs = node.fontSize !== undefined && node.fontSize > 0 ? node.fontSize : 12;
+  const labelH = fs * 1.6;
+  const accent = resolveColor(node.color ?? '@accent', theme);
+  const muted = theme.colors.muted;
+  const textColor = theme.colors.text;
+  const box = node.box;
+  const plotX = CHART_PAD;
+  const plotY = CHART_PAD;
+  const plotW = Math.max(1, box.w - CHART_PAD * 2);
+  const plotH = Math.max(1, box.h - CHART_PAD * 2 - labelH);
+  const baseY = plotY + plotH;
+
+  const push = (role: string, style: CSSProperties, text?: string): void => {
+    parts.push({ key: `${role}-${parts.length}`, role, style, ...(text === undefined ? {} : { text }) });
+  };
+
+  if (!Array.isArray(node.data) || node.data.length === 0) {
+    push(
+      'empty',
+      {
+        position: 'absolute', left: 0, top: 0, width: '100%', height: '100%',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: fs, color: muted, boxSizing: 'border-box',
+      },
+      '无数据',
+    );
+    return { parts };
+  }
+
+  const data = node.data;
+  const values = data.map((d) => chartValue(d ? d.value : 0));
+  let maxValue = 0;
+  for (const v of values) if (v > maxValue) maxValue = v;
+  const scaleMax = maxValue > 0 ? maxValue : 1;
+
+  const baselineStyle: CSSProperties = {
+    position: 'absolute', left: plotX, top: baseY, width: plotW, height: 1,
+    background: muted, pointerEvents: 'none',
+  };
+
+  /** x 轴标签：柱 / 折线共用，槽宽 = plotW / N。 */
+  const addXLabel = (i: number, centerX: number, slot: number) => {
+    const d = data[i];
+    parts.push({
+      key: `xlabel-${i}`,
+      role: 'x-label',
+      style: {
+        position: 'absolute',
+        left: centerX - slot / 2,
+        top: baseY + 2,
+        width: slot,
+        height: Math.max(1, labelH - 2),
+        boxSizing: 'border-box',
+        fontSize: fs,
+        lineHeight: 1.3,
+        color: muted,
+        textAlign: 'center',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+      },
+      text: d && typeof d.label === 'string' ? d.label : '',
+    });
+  };
+
+  if (node.chart === 'bar') {
+    parts.push({ key: 'baseline', role: 'baseline', style: baselineStyle });
+    const slot = plotW / data.length;
+    const barW = Math.max(1, slot * 0.6);
+    for (let i = 0; i < data.length; i += 1) {
+      const v = values[i];
+      const h = (v / scaleMax) * plotH;
+      const left = plotX + slot * i + (slot - barW) / 2;
+      const top = baseY - h;
+      parts.push({
+        key: `bar-${i}`,
+        role: 'bar',
+        style: {
+          position: 'absolute', left, top, width: barW, height: h,
+          boxSizing: 'border-box', background: accent,
+        },
+      });
+      const centerX = plotX + slot * (i + 0.5);
+      addXLabel(i, centerX, slot);
+      if (node.showValues) {
+        parts.push({
+          key: `value-${i}`,
+          role: 'value',
+          style: {
+            position: 'absolute', left: plotX + slot * i,
+            top: Math.max(plotY - fs * 1.4, top - fs * 1.4),
+            width: slot, height: fs * 1.4, fontSize: fs, lineHeight: 1.3,
+            color: textColor, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden',
+          },
+          text: chartNum(v),
+        });
+      }
+    }
+    return { parts };
+  }
+
+  if (node.chart === 'line') {
+    parts.push({ key: 'baseline', role: 'baseline', style: baseline(plotX, baseY, plotW, muted) });
+    const slot = plotW / data.length;
+    const px: number[] = [];
+    const py: number[] = [];
+    for (let i = 0; i < data.length; i += 1) {
+      px.push(plotX + slot * (i + 0.5));
+      py.push(baseY - (values[i] / scaleMax) * plotH);
+    }
+    // 折线段：绝对定位的细长盒 + rotate（与 LineContent 同一套路，无需 SVG）。
+    for (let i = 0; i + 1 < px.length; i += 1) {
+      const dx = px[i + 1] - px[i];
+      const dy = py[i + 1] - py[i];
+      const len = Math.sqrt(dx * dx + dy * dy);
+      const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+      parts.push({
+        key: `seg-${i}`,
+        role: 'line-segment',
+        style: {
+          position: 'absolute', left: px[i], top: py[i] - 1,
+          width: Math.max(len, 0.01), height: 2,
+          background: accent, transformOrigin: '0 50%',
+          transform: `rotate(${angle}deg)`, pointerEvents: 'none',
+        },
+      });
+    }
+    for (let i = 0; i < px.length; i += 1) {
+      parts.push({
+        key: `point-${i}`,
+        role: 'line-point',
+        style: {
+          position: 'absolute', left: px[i] - 3, top: py[i] - 3,
+          width: 6, height: 6, borderRadius: '50%', background: accent,
+          boxSizing: 'border-box',
+        },
+      });
+      parts.push({
+        key: `xlabel-${i}`,
+        role: 'x-label',
+        style: {
+          position: 'absolute', left: plotX + slot * i, top: baseY + 2,
+          width: slot, height: Math.max(1, labelH - 2),
+          fontSize: fs, lineHeight: 1.3, color: muted, textAlign: 'center',
+          whiteSpace: 'nowrap', overflow: 'hidden', boxSizing: 'border-box',
+        },
+        text: typeof data[i].label === 'string' ? data[i].label : '',
+      });
+      if (node.showValues) {
+        parts.push({
+          key: `value-${i}`,
+          role: 'value',
+          style: {
+            position: 'absolute', left: plotX + slot * i,
+            top: Math.max(plotY - fs * 1.4, py[i] - fs * 1.4),
+            width: slot, height: fs * 1.4,
+            fontSize: fs, lineHeight: 1.3, color: textColor, textAlign: 'center',
+            whiteSpace: 'nowrap', overflow: 'hidden', boxSizing: 'border-box',
+          },
+          text: chartNum(values[i]),
+        });
+      }
+    }
+    return { parts };
+  }
+
+  // pie（含所有非 bar/line 的兜底）：conic-gradient + 图例。
+  const total = values.reduce((sum, v) => sum + v, 0);
+  if (!(total > 0)) {
+    parts.push({ key: 'empty', role: 'empty', style: emptyFs(fs, muted), text: '无数据' });
+    return { parts };
+  }
+  const colors = chartPalette(accent, muted, values.length);
+  const legendW = Math.min(160, plotW * 0.42);
+  const pieSize = Math.max(1, Math.min(plotH, plotW - legendW - 12));
+  const pieLeft = plotX;
+  const pieTop = plotY + (plotH - pieSize) / 2;
+  let acc = 0;
+  const stops = values.map((v, i) => {
+    const from = acc;
+    acc += (v / total) * 100;
+    return `${colors[i]} ${chartNum(from)}% ${chartNum(acc)}%`;
+  });
+  parts.push({
+    key: 'pie',
+    role: 'pie',
+    style: {
+      position: 'absolute', left: pieLeft, top: pieTop,
+      width: pieSize, height: pieSize, borderRadius: '50%',
+      background: `conic-gradient(${stops.join(',')})`,
+      boxSizing: 'border-box',
+    },
+  });
+  const lx = pieLeft + pieSize + 12;
+  const lw = Math.max(1, plotX + plotW - lx);
+  const rowH = fs * 1.7;
+  const swatch = Math.max(4, Math.min(10, rowH * 0.6));
+  for (let i = 0; i < values.length; i += 1) {
+    const ly = pieTop + i * rowH;
+    if (ly + rowH > pieTop + pieSize + rowH) break;
+    parts.push({
+      key: `swatch-${i}`,
+      role: 'legend-swatch',
+      style: {
+        position: 'absolute', left: lx, top: ly + (rowH - swatch) / 2,
+        width: swatch, height: swatch, background: colors[i], boxSizing: 'border-box',
+      },
+    });
+    const pct = chartNum((values[i] / total) * 100);
+    const label = typeof data[i].label === 'string' ? data[i].label : '';
+    parts.push({
+      key: `legend-${i}`,
+      role: 'legend-label',
+      style: {
+        position: 'absolute', left: lx + swatch + 6, top: ly,
+        width: Math.max(1, lw - swatch - 6), height: rowH,
+        fontSize: fs, lineHeight: `${rowH}px`, color: textColor,
+        whiteSpace: 'nowrap', overflow: 'hidden', boxSizing: 'border-box',
+      },
+      text: node.showValues ? `${label} ${pct}%（${chartNum(values[i])}）` : `${label} ${pct}%`,
+    });
+  }
+  return { parts };
+};
+
+/** 基线小工具（折线用）。 */
+const baseline = (x: number, y: number, w: number, muted: string): CSSProperties => ({
+  position: 'absolute', left: x, top: y, width: w, height: 1,
+  background: muted, pointerEvents: 'none',
+});
+
+/** 空态文字：整盒居中。 */
+const emptyFs = (fs: number, muted: string): CSSProperties => ({
+  position: 'absolute', left: 0, top: 0, width: '100%', height: '100%',
+  display: 'flex', alignItems: 'center', justifyContent: 'center',
+  fontSize: fs, color: muted,
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 线段箭头：::after 只能靠伪元素，这里自带一段样式表，颜色与尺寸走 CSS 变量
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -222,6 +526,20 @@ function ImageContent({ node }: { node: ImageNode }) {
     display: 'block',
   };
   return <img src={node.src} alt="" draggable={false} style={style} />;
+}
+
+/** 图表内容：chartLayout 的唯一消费者（编辑器侧）。导出侧序列化同一份 parts。 */
+function ChartContent({ node, theme }: { node: ChartNode; theme: Theme }) {
+  const layout = chartLayout(node, theme);
+  return (
+    <div style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'hidden' }}>
+      {layout.parts.map((part) => (
+        <div key={part.key} data-chart-role={part.role} style={part.style}>
+          {part.text ?? ''}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function LineContent({ node, theme }: { node: LineNode; theme: Theme }) {
@@ -654,6 +972,8 @@ function renderContent(
       return <ImageContent node={node} />;
     case 'line':
       return <LineContent node={node} theme={theme} />;
+    case 'chart':
+      return <ChartContent node={node} theme={theme} />;
     case 'group':
       return <GroupContent theme={theme} children={node.children.length} />;
     case 'table':

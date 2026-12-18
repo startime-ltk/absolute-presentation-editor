@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Box, Node, ShapeNode } from '../model/types';
 import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
-import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H } from '../model/factory';
+import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, createChartNode } from '../model/factory';
 import { centeredBox, fileToDataUrl } from '../utils/image';
 import {
   exportFileName,
@@ -29,6 +29,8 @@ const SHAPE_W = 320;
 const SHAPE_H = 200;
 const LINE_W = 360;
 const LINE_H = 24;
+const CHART_W = 480;
+const CHART_H = 300;
 
 /** 插入表格的默认规格（任务书 B1：3×3、列宽均分、行高 40）。 */
 const TABLE_ROWS = 3;
@@ -94,6 +96,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const addTable = useDocStore((s) => s.addTable);
   /** S16：导入 PPTX 走 replaceDoc（进撤销栈，一步 Ctrl+Z 可回退）。 */
   const replaceDoc = useDocStore((s) => s.replaceDoc);
+  const setCurrentSlide = useDocStore((s) => s.setCurrentSlide);
   const resetDoc = useDocStore((s) => s.resetDoc);
   const undo = useDocStore((s) => s.undo);
   const redo = useDocStore((s) => s.redo);
@@ -294,6 +297,37 @@ export default function TopBar({ onPresent }: TopBarProps) {
       TABLE_COLS,
     );
     if (id) select(id);
+  };
+
+  /**
+   * GAP1B：插入默认柱状图。
+   * store/ops 本轮不可改（assertNode 不认 chart），所以走 replaceDoc 整文档替换：
+   * 它内部就是 applyDoc —— 进撤销栈、落盘、清 redo；随后恢复当前页（不进历史）。
+   */
+  const insertChart = () => {
+    const state = useDocStore.getState();
+    const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!slide) return;
+    const box = avoidOverlap(
+      {
+        x: Math.round((page.w - CHART_W) / 2),
+        y: Math.round((page.h - CHART_H) / 2),
+        w: CHART_W,
+        h: CHART_H,
+      },
+      currentNodes(),
+    );
+    const node = createChartNode(box, 'bar');
+    const slides = state.doc.slides.map((s) =>
+      s.id === slide.id ? { ...s, nodes: [...s.nodes, node] } : s,
+    );
+    replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    setCurrentSlide(slide.id);
+    select(node.id);
   };
 
   const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -664,6 +698,16 @@ export default function TopBar({ onPresent }: TopBarProps) {
             </div>
           </div>
         ) : null}
+        {/* GAP1B：图表按钮放在插入组最后，既有按钮（0 文本 / 1 图形 / 2 线条 / 3 图片 / 4 表格 / 5 形状）序号不变。 */}
+        <button
+          type="button"
+          className="tb-btn"
+          data-insert-chart="true"
+          onClick={insertChart}
+          title="插入默认柱状图（可在右侧面板改类型和数据）"
+        >
+          图表 ▾
+        </button>
       </div>
 
       <span className="tb-sep" />

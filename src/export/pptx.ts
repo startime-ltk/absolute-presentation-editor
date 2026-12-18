@@ -1,4 +1,4 @@
-import type { Doc, ImageNode, LineNode, Node, ShapeNode, Slide, TableNode, TextNode } from '../model/types';
+import type { ChartNode, Doc, ImageNode, LineNode, Node, ShapeNode, Slide, TableNode, TextNode } from '../model/types';
 import { resolveColor } from '../components/NodeView';
 import { tableCellGrid } from '../model/ops';
 import { buildZip } from './zip';
@@ -223,6 +223,37 @@ const cellBorders = (node: TableNode, doc: Doc): string => {
   return side('lnL') + side('lnR') + side('lnT') + side('lnB');
 };
 
+/**
+ * GAP1B：图表 → 一个文本框摘要。
+ *
+ * PPTX 没有 APE 这种「自绘 DOM 图表」的原生等价物：落成原生 c:chart 会立刻丢掉
+ * 「同一文件任何环境看起来一样」的承诺（各版本 PowerPoint 排版不同），所以选择
+ * 如实降级成可编辑文本。cNvPr@descr 仍带完整节点元数据，导回 APE 时图表不丢。
+ */
+const chartXml = (node: ChartNode, doc: Doc, sid: number): string => {
+  const typeName = node.chart === 'bar' ? '柱状' : node.chart === 'line' ? '折线' : '饼';
+  const lines = [`图表：${typeName}`];
+  if (Array.isArray(node.data) && node.data.length > 0) {
+    for (const d of node.data) {
+      const label = d && typeof d.label === 'string' ? d.label : '';
+      const value = d && typeof d.value === 'number' && Number.isFinite(d.value) ? d.value : 0;
+      lines.push(`${label} ${value}`);
+    }
+  } else {
+    lines.push('（无数据）');
+  }
+  const fs = node.fontSize !== undefined && node.fontSize > 0 ? node.fontSize : 12;
+  const rPr = `<a:rPr lang="zh-CN" sz="${fontSz(fs)}">` +
+    `<a:solidFill><a:srgbClr val="${colorHex(doc.theme.colors.text, doc)}"/></a:solidFill></a:rPr>`;
+  const body = lines
+    .map((line) => `<a:p><a:r>${rPr}<a:t xml:space="preserve">${esc(line)}</a:t></a:r></a:p>`)
+    .join('');
+  const xf = node.rotate ? rotXfrm(node.box, node.rotate) : xfrm(node.box);
+  return `<p:sp><p:nvSpPr>${cNvPr(node, sid)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+    `<p:spPr>${xf}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` +
+    `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
+};
+
 /** 表格 → p:graphicFrame + a:tbl（gridCol / tr / tc，合并用 span + hMerge/vMerge）。 */
 const tableXml = (node: TableNode, doc: Doc, sid: number): string => {
   const grid = tableCellGrid(node);
@@ -305,6 +336,7 @@ const nodeXml = (node: Node, ctx: SlideCtx): string => {
     }
     case 'line': return lineXml(node as LineNode, ctx.doc, sid);
     case 'table': return tableXml(node as TableNode, ctx.doc, sid);
+    case 'chart': return chartXml(node as ChartNode, ctx.doc, sid);
     case 'group': {
       const g = node as Extract<Node, { type: 'group' }>;
       // off/ext = 父坐标；chOff/chExt = 子坐标系（APE 子节点用绝对画布坐标，二者同系）。

@@ -11,6 +11,7 @@
 
 import type {
   Box,
+  ChartNode,
   Doc,
   GroupNode,
   ID,
@@ -106,6 +107,7 @@ const SHAPES = [
   'cloud',
 ] as const;
 const FITS = ['cover', 'contain'] as const;
+const CHART_TYPES = ['bar', 'line', 'pie'] as const;
 
 const clamp01 = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 
@@ -257,6 +259,18 @@ const normalizeCells = (raw: unknown, total: number): TableCell[] => {
   return out;
 };
 
+/** 图表数据：逐项修复，坏值降级为 0；非数组直接当空数据（渲染层有空态）。 */
+const normalizeChartData = (raw: unknown): ChartNode['data'] => {
+  if (!Array.isArray(raw)) return [];
+  const out: ChartNode['data'] = [];
+  for (const item of raw) {
+    const src = asRecord(item);
+    const value = finiteNum(src.value);
+    out.push({ label: str(src.label, ''), value: value === undefined ? 0 : Math.max(0, value) });
+  }
+  return out;
+};
+
 const normalizeNode = (raw: unknown): Node | null => {
   if (!isObj(raw)) return null;
   const type = str(raw.type, '');
@@ -341,6 +355,20 @@ const normalizeNode = (raw: unknown): Node | null => {
         borderWidth: numMin(raw.borderWidth, 0, 1),
         fontSize: positiveOr(raw.fontSize, 14),
       };
+      return node;
+    }
+    case 'chart': {
+      const f = baseFields(raw, { x: 0, y: 0, w: 480, h: 300 });
+      const node: ChartNode = {
+        ...f,
+        type: 'chart',
+        chart: oneOf(raw.chart, CHART_TYPES, 'bar'),
+        data: normalizeChartData(raw.data),
+        fontSize: positiveOr(raw.fontSize, 12),
+      };
+      if (typeof raw.color === 'string' && raw.color.length > 0) node.color = raw.color;
+      const showValues = bool(raw.showValues);
+      if (showValues !== undefined) node.showValues = showValues;
       return node;
     }
     default:

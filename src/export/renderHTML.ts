@@ -31,6 +31,7 @@
  */
 import type { CSSProperties } from 'react';
 import type {
+  ChartNode,
   Doc,
   ImageNode,
   LineNode,
@@ -43,7 +44,7 @@ import type {
   TextRun,
   Theme,
 } from '../model/types';
-import { alignToFlex, resolveColor, shapeClipPath, textBoxStyle, valignToFlex } from '../components/NodeView';
+import { alignToFlex, chartLayout, resolveColor, shapeClipPath, textBoxStyle, valignToFlex } from '../components/NodeView';
 import { tableCellGrid } from '../model/ops';
 import { DEFAULT_PRINT_OPTIONS, EMBED_FONT_FAMILY, buildStyleSheet } from './styleSheet';
 import type { PrintOptions } from './styleSheet';
@@ -440,6 +441,21 @@ const renderTable = (node: TableNode, theme: Theme): string => {
 };
 
 /**
+ * 图表：唯一算法源是 NodeView.chartLayout。
+ * 这里不自己算任何坐标 —— 把同一串 part 序列化成 inline style，
+ * 于是「编辑器预览 / 放映版 / 静态版」三种产物对同一节点逐像素一致。
+ */
+const renderChart = (node: ChartNode, theme: Theme): string => {
+  const frame: CSSProperties = {
+    position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'hidden',
+  };
+  const parts = chartLayout(node, theme).parts
+    .map((part) => `<div data-chart-role="${part.role}"${styleAttr(part.style)}>${escapeHtml(part.text ?? '')}</div>`)
+    .join('');
+  return `<div${styleAttr(frame)}>${parts}</div>`;
+};
+
+/**
  * 单个节点 → HTML。
  *
  * 根元素复刻 NodeView 的 rootStyle：绝对定位、尺寸 = box、box-sizing、rotate、opacity、zIndex = 数组下标。
@@ -462,6 +478,9 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
       break;
     case 'line':
       content = renderLine(node, theme);
+      break;
+    case 'chart':
+      content = renderChart(node, theme);
       break;
     case 'table':
       content = renderTable(node, theme);

@@ -9,11 +9,12 @@
  * 各类型的字段细节全部在 `inspector/` 下，本文件不再出现任何具体字段布局。
  */
 
-import type { Theme } from '../model/types';
+import type { ChartNode, Node, Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import AlignBar from './inspector/AlignBar';
+import ChartSection from './inspector/ChartSection';
 import GroupSection from './inspector/GroupSection';
 import ImageSection from './inspector/ImageSection';
 import LineSection from './inspector/LineSection';
@@ -29,6 +30,7 @@ const TYPE_LABEL: Record<string, string> = {
   line: '线条',
   table: '表格',
   group: '组合',
+  chart: '图表',
 };
 
 const SWATCHES: ReadonlyArray<{ key: keyof Theme['colors']; label: string }> = [
@@ -44,6 +46,8 @@ export default function Inspector() {
   const theme = useDocStore((s) => s.doc.theme);
   const setBox = useDocStore((s) => s.setBox);
   const updateNode = useDocStore((s) => s.updateNode);
+  const replaceDoc = useDocStore((s) => s.replaceDoc);
+  const setCurrentSlide = useDocStore((s) => s.setCurrentSlide);
   const tableAddRow = useDocStore((s) => s.tableAddRow);
   const tableRemoveRow = useDocStore((s) => s.tableRemoveRow);
   const tableAddCol = useDocStore((s) => s.tableAddCol);
@@ -102,6 +106,29 @@ export default function Inspector() {
   const imageNode = single.type === 'image' ? single : null;
   const groupNode = single.type === 'group' ? single : null;
   const tableNode = single.type === 'table' ? single : null;
+  const chartNode = single.type === 'chart' ? single : null;
+
+  /**
+   * GAP1B：chart 字段不在 ops.NodePatch 交集内，且 ops.assertNode 不认 chart 类型，
+   * 所以走「整文档替换 + 恢复当前页」—— 仍然由 applyDoc 记历史、落盘、清 redo。
+   */
+  const patchChart = (p: Partial<ChartNode>): void => {
+    const state = useDocStore.getState();
+    const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!current) return;
+    const slides = state.doc.slides.map((s) =>
+      s.id !== current.id
+        ? s
+        : { ...s, nodes: s.nodes.map((n): Node => (n.id === id ? ({ ...n, ...p } as Node) : n)) },
+    );
+    replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    // replaceDoc 把当前页切到首页；这里恢复用户正在看的那一页（不进历史）。
+    setCurrentSlide(current.id);
+  };
 
   return (
     <section className="inspector">
@@ -146,6 +173,8 @@ export default function Inspector() {
           onCol={(mode, at) => (mode === 'add' ? tableAddCol(tableNode.id, at) : tableRemoveCol(tableNode.id, at))}
         />
       ) : null}
+
+      {chartNode ? <ChartSection node={chartNode} theme={theme} onPatch={patchChart} /> : null}
     </section>
   );
 }

@@ -9,6 +9,7 @@
 
 import type {
   Box,
+  ChartNode,
   Doc,
   GroupNode,
   ID,
@@ -190,6 +191,28 @@ export const createTableNode = (box: Box, rows = 3, cols = 3): TableNode => {
     fontSize: 14,
   };
 };
+
+/** 图表默认示例数据：三柱，和任务书 §2.2 的样例一致。 */
+export const DEFAULT_CHART_DATA: ReadonlyArray<{ label: string; value: number }> = [
+  { label: 'A', value: 30 },
+  { label: 'B', value: 50 },
+  { label: 'C', value: 20 },
+];
+
+/**
+ * 新建图表节点。默认 bar + 示例数据 + 主题强调色 + 12px 标签 + 不显示数值。
+ * data 每次都复制成新数组/新对象，避免调用方改到默认常量。
+ */
+export const createChartNode = (box: Box, chart: ChartNode['chart'] = 'bar'): ChartNode => ({
+  id: uid('n'),
+  type: 'chart',
+  box: cloneBox(box),
+  chart,
+  data: DEFAULT_CHART_DATA.map((d) => ({ label: d.label, value: d.value })),
+  color: '@accent',
+  showValues: false,
+  fontSize: 12,
+});
 
 /** 新建空文档：1 页、页内无节点、默认主题。 */
 export const createDoc = (title: string = DEFAULT_TITLE): Doc => {

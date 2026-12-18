@@ -11,6 +11,7 @@ import path from 'node:path';
 import { suite, check } from './runner.mjs';
 import { runGap2 } from './verify-gap2.mjs';
 import { runGap3 } from './verify-gap3.mjs';
+import { runChart } from './verify-chart.mjs';
 import { openTarget, sleep } from './cdp.mjs';
 import {
   near, shape, textNode, tableNode, docOf, groupDoc,
@@ -459,6 +460,9 @@ export async function runGroups(c) {
 
   // ── GAP3：放映体验（P1 备注 / P2 演讲者视图 / P3 画笔 / P4 放映计时）────────
   await runGap3(c);
+
+  // ── GAP1B：自绘图表（bar / line / pie + 导出一致性）──────────────────────
+  await runChart(c);
 
   check('全程零未捕获异常 / 零 console.error', realProblems(problems).length === 0, { problems: realProblems(problems).slice(0, 6) });
   void tableOf;

@@ -312,6 +312,23 @@ body {
   text-overflow: ellipsis;
 }
 
+/* GAP1B：图表数据编辑框（每行「标签,数值」）。 */
+.chart-data-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 76px;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.chart-data-input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px rgba(168, 68, 42, 0.14); }
+
 .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 1px 0; font-size: 12px; }
 .kv-k { color: var(--ink-2); }
 .kv-v { font-variant-numeric: tabular-nums; }
