@@ -66,15 +66,60 @@ export const DEFAULT_TITLE = '未命名演示文稿';
 /** 当前时刻的 ISO 字符串。序列化、meta 时间戳统一走这里，便于将来替换时钟。 */
 export const nowIso = (): string => new Date().toISOString();
 
+/** 深拷贝一份主题（theme.scale 是元组，必须复制成新数组）。 */
+export const cloneTheme = (theme: Theme): Theme => ({
+  colors: { ...theme.colors },
+  fonts: { ...theme.fonts },
+  scale: [theme.scale[0], theme.scale[1], theme.scale[2], theme.scale[3], theme.scale[4]],
+});
+
 /** 深拷贝一份默认主题（theme.scale 是元组，必须复制成新数组）。 */
-export const createTheme = (): Theme => {
-  const [s0, s1, s2, s3, s4] = DEFAULT_THEME.scale;
-  return {
-    colors: { ...DEFAULT_THEME.colors },
-    fonts: { ...DEFAULT_THEME.fonts },
-    scale: [s0, s1, s2, s3, s4],
-  };
-};
+export const createTheme = (): Theme => cloneTheme(DEFAULT_THEME);
+
+/** GAP2B-P4：主题预设。点击只写 doc.theme；用 '@accent' / '@text' 的节点会自动跟色。 */
+export interface ThemePreset {
+  id: string;
+  label: string;
+  theme: Theme;
+}
+
+const presetTheme = (
+  colors: Theme['colors'],
+  fonts: Theme['fonts'] = { ...DEFAULT_THEME.fonts },
+): Theme => ({ colors: { ...colors }, fonts: { ...fonts }, scale: [...DEFAULT_THEME.scale] as Theme['scale'] });
+
+/** 四套固定预设：默认（蓝紫）/ 暖橙 / 青绿 / 黑白。顺序即按钮顺序。 */
+export const THEME_PRESETS: readonly ThemePreset[] = [
+  {
+    id: 'default',
+    label: '蓝紫',
+    theme: presetTheme({
+      bg: '#ffffff', text: '#1d1b2e', accent: '#5b4bd6', muted: '#74708a',
+    }),
+  },
+  {
+    id: 'warm',
+    label: '暖橙',
+    theme: presetTheme({
+      bg: '#fffaf4', text: '#2b211b', accent: '#d9622b', muted: '#8a6f5c',
+    }),
+  },
+  {
+    id: 'teal',
+    label: '青绿',
+    theme: presetTheme({
+      bg: '#f4fbfa', text: '#162725', accent: '#0f8f83', muted: '#5f7d79',
+    }),
+  },
+  {
+    id: 'mono',
+    label: '黑白',
+    theme: presetTheme(
+      { bg: '#ffffff', text: '#111111', accent: '#222222', muted: '#6b6b6b' },
+      { latin: 'Georgia', cjk: 'Noto Sans SC' },
+    ),
+  },
+];
 
 /** 复制一份默认文本样式。 */
 export const createTextStyle = (): TextNode['style'] => ({ ...DEFAULT_TEXT_STYLE });

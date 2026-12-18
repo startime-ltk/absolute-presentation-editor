@@ -49,6 +49,8 @@ export interface UiStore {
   formatStyle: StyleSnapshot | null;
   /** GAP2-P3：是否显示网格线（纯视图，不进文档、刷新即恢复关闭）。 */
   showGrid: boolean;
+  /** GAP2B-P1：是否显示标尺（纯视图，不进文档、刷新即恢复关闭；与网格独立）。 */
+  showRuler: boolean;
   /** GAP2-P4：是否显示查找替换面板。 */
   showFind: boolean;
 
@@ -74,6 +76,8 @@ export interface UiStore {
   exitFormatPainter: () => void;
   /** GAP2-P3：切换网格线。 */
   toggleGrid: () => void;
+  /** GAP2B-P1：切换标尺。 */
+  toggleRuler: () => void;
   /** GAP2-P4：切换查找替换面板。 */
   toggleFind: () => void;
 }
@@ -86,6 +90,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   formatPainter: false,
   formatStyle: null,
   showGrid: false,
+  showRuler: false,
   showFind: false,
 
   select: (id) => {
@@ -140,6 +145,8 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   exitFormatPainter: () => set({ formatPainter: false, formatStyle: null }),
 
   toggleGrid: () => set({ showGrid: !get().showGrid }),
+
+  toggleRuler: () => set({ showRuler: !get().showRuler }),
 
   toggleFind: () => set({ showFind: !get().showFind }),
 }));

@@ -77,7 +77,9 @@ body {
 .tb-btn {
   flex: 0 0 auto;
   height: 26px;
-  padding: 0 10px;
+  /* GAP2B：顶栏按钮多了一个「标尺」后，10px 内边距会把末尾的「放映」挤出 1440px 视口；
+     8px 既保留点击面积，又让所有按钮留在可视区内（顶栏本身仍可横向滚动）。 */
+  padding: 0 8px;
   border: 1px solid var(--bar-3);
   border-radius: var(--r);
   background: var(--bar-2);
@@ -137,6 +139,29 @@ body {
 
 .canvas-scroll { overscroll-behavior: contain; }
 .canvas-page { border: 1px solid var(--line-2); }
+
+/* GAP2B-P1：标尺（纯视图，逻辑坐标每 100px 一格；位置由 Canvas 内联样式乘 zoom） */
+.ape-ruler {
+  position: absolute;
+  pointer-events: none;
+  background: #f4f2ee;
+  border: 1px solid var(--line-2);
+  color: var(--ink-2);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-sizing: border-box;
+  z-index: 2000;
+}
+.ape-ruler--h { border-left: none; border-top: none; }
+.ape-ruler--v { border-left: none; border-top: none; }
+.ape-ruler--corner { background: #e9e7e2; border-right: none; border-bottom: none; }
+.ape-ruler-tick { position: absolute; pointer-events: none; }
+.ape-ruler-tick--h { top: 0; height: 100%; width: 1px; background: rgba(90, 86, 78, 0.35); }
+.ape-ruler-tick--h span { position: absolute; left: 2px; top: 3px; white-space: nowrap; }
+.ape-ruler-tick--v { left: 0; width: 100%; height: 1px; background: rgba(90, 86, 78, 0.35); }
+.ape-ruler-tick--v span { position: absolute; left: 2px; top: -9px; white-space: nowrap; }
+
 .node-box { position: absolute; }
 .sel-ring { position: absolute; border: 1px solid var(--accent); pointer-events: none; }
 .resize-handle { position: absolute; width: 7px; height: 7px; background: #fff; border: 1px solid var(--accent); border-radius: 1px; }
@@ -247,6 +272,39 @@ body {
 .align-btn:active { background: var(--accent-soft); }
 .align-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+/* GAP2B-P2：图层面板（顶层节点倒序；行内四个层级按钮） */
+.layer-section { padding-top: 6px; padding-bottom: 7px; }
+.layer-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%; height: 22px; padding: 0;
+  border: 0; background: transparent; color: var(--ink-2); font-size: 11px; text-align: left; cursor: pointer;
+}
+.layer-caret { width: 9px; }
+.layer-count { margin-left: auto; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.layer-list { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.layer-empty { color: var(--ink-3); font-size: 11px; padding: 3px 0; }
+.layer-row {
+  display: flex; align-items: center; gap: 5px; min-height: 24px; padding: 2px 4px;
+  border: 1px solid transparent; border-radius: 3px; cursor: pointer; font-size: 11px;
+}
+.layer-row:hover { background: var(--paper-2); border-color: var(--line); }
+.layer-row--on { background: var(--accent-soft); border-color: var(--accent); }
+.layer-type { flex: 0 0 26px; color: var(--ink-3); font-size: 10px; }
+.layer-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-moves { flex: 0 0 auto; display: flex; gap: 1px; }
+.layer-moves button {
+  width: 17px; height: 17px; padding: 0; border: 1px solid var(--line); border-radius: 2px;
+  background: #fff; color: var(--ink-2); font-size: 10px; line-height: 1; cursor: pointer;
+}
+.layer-moves button:hover { border-color: var(--accent); color: var(--accent); }
+
+/* GAP2B-P3：批量样式区（多选 ≥2 时出现） */
+.batch-section { background: #fbfaf7; }
+.batch-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+.batch-label { flex: 0 0 40px; color: var(--ink-2); font-size: 10.5px; white-space: nowrap; }
+.batch-color { width: 42px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: #fff; cursor: pointer; }
+.batch-size { flex: 1 1 auto; width: 100%; height: 22px; }
+.batch-hint { flex: 0 0 16px; color: var(--ink-3); font-size: 10px; font-variant-numeric: tabular-nums; text-align: right; }
+
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 8px; }
 .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .field-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
@@ -336,6 +394,18 @@ body {
 .swatch { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .swatch-chip { height: 24px; border: 1px solid var(--line); border-radius: 3px; }
 .swatch-name { color: var(--ink-2); font-size: 10px; text-align: center; }
+
+/* GAP2B-P4：主题预设按钮（与色板同区块，4 套） */
+.theme-preset-title { margin-top: 10px; }
+.theme-preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.theme-preset {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 1px;
+  border: 1px solid var(--line); border-radius: 3px; background: #fff; cursor: pointer;
+}
+.theme-preset:hover { border-color: var(--accent); }
+.theme-preset--on { border-color: var(--accent); background: var(--accent-soft); }
+.theme-preset-chip { width: 100%; height: 12px; border: 1px solid var(--line-2); border-radius: 2px; }
+.theme-preset-label { color: var(--ink-2); font-size: 9.5px; white-space: nowrap; }
 
 /* ── JSON 面板（右侧栏下半段） ────────────────────────────────────────────── */
 

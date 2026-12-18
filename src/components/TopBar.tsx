@@ -116,6 +116,9 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const exitFormatPainter = useUiStore((s) => s.exitFormatPainter);
   const showGrid = useUiStore((s) => s.showGrid);
   const toggleGrid = useUiStore((s) => s.toggleGrid);
+  /** GAP2B-P1：标尺开关（与网格独立，纯视图状态）。 */
+  const showRuler = useUiStore((s) => s.showRuler);
+  const toggleRuler = useUiStore((s) => s.toggleRuler);
   const showFind = useUiStore((s) => s.showFind);
   const toggleFind = useUiStore((s) => s.toggleFind);
   /** GAP3-P1：备注面板开关（TopBar 本地状态；面板是浮动层）。 */
@@ -760,6 +763,16 @@ export default function TopBar({ onPresent }: TopBarProps) {
           title="切换画布网格（40px，仅视图辅助，不进文档、不导出）"
         >
           网格
+        </button>
+        {/* GAP2B-P1：标尺（与网格并列，纯视图辅助，不进文档、不导出）。 */}
+        <button
+          type="button"
+          className={showRuler ? 'tb-btn tb-btn--on' : 'tb-btn'}
+          data-toggle-ruler="true"
+          onClick={toggleRuler}
+          title="切换画布标尺（逻辑坐标 1280×720，每 100px 标注，随缩放同步；不进文档、不导出）"
+        >
+          标尺
         </button>
         <button
           type="button"

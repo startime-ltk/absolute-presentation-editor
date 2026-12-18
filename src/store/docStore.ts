@@ -22,16 +22,18 @@
 
 import { create } from 'zustand';
 import type { Box, Doc, ID, Slide } from '../model/types';
-import type { AlignMode, CellRange, NodeMove, NodePatch, StyleSnapshot, TableCellPatch, TableCellTarget, TextMatch, ZMove } from '../model/ops';
+import type { AlignMode, BatchStylePatch, CellRange, LayerMove, NodeMove, NodePatch, StyleSnapshot, TableCellPatch, TableCellTarget, TextMatch, ZMove } from '../model/ops';
 import {
   addNode,
   addSlide as addSlideOp,
   alignNodes,
+  applyBatchStyle,
   applyStyle,
   findTextMatches,
   replaceTextMatches,
   groupNodes,
   mergeCells as mergeCellsOp,
+  moveLayer,
   moveNodes,
   moveSlide as moveSlideOp,
   removeNodes,
@@ -50,6 +52,7 @@ import {
   updateTableCells,
 } from '../model/ops';
 import {
+  cloneTheme,
   createDoc,
   createGroupNode,
   createImageNode,
@@ -57,6 +60,7 @@ import {
   createShapeNode,
   createTableNode,
   createTextNode,
+  THEME_PRESETS,
 } from '../model/factory';
 import { findTemplate } from '../model/templates';
 import { getAdapter } from '../storage/adapter';
@@ -215,6 +219,12 @@ export interface DocStore extends SlideHost {
   splitCell: (id: ID, index: number) => void;
   /** 调整节点层级。数组顺序即绘制顺序。 */
   reorder: (id: ID, dir: ZMove) => void;
+  /** GAP2B-P2：层级面板上移/下移/置顶/置底（只重排顶层节点，走 applyDoc 一步撤销）。 */
+  moveLayer: (id: ID, dir: LayerMove) => void;
+  /** GAP2B-P3：批量改选中节点的兼容样式（一次调用 = 一步撤销）。 */
+  batchStyle: (ids: ID[], patch: BatchStylePatch) => void;
+  /** GAP2B-P4：套用主题预设（改 theme.colors + fonts，走 applyDoc 一步撤销）。 */
+  setThemePreset: (id: string) => boolean;
   /** 设置单个节点的盒子（属性面板 / 缩放手柄）。 */
   setBox: (id: ID, box: Box) => void;
   /** 批量相对位移（拖拽）。 */
@@ -409,6 +419,37 @@ export const useDocStore = create<DocStore>()((set, get) => {
 
     reorder: (id, dir) => {
       applySlide((slide) => reorderNode(slide, id, dir));
+    },
+
+    moveLayer: (id, dir) => {
+      applySlide((slide) => moveLayer(slide, id, dir));
+    },
+
+    batchStyle: (ids, patch) => {
+      applySlide((slide) => applyBatchStyle(slide, ids, patch));
+    },
+
+    setThemePreset: (id) => {
+      const preset = THEME_PRESETS.find((p) => p.id === id);
+      if (!preset) return false;
+      const state = get();
+      const nextTheme = cloneTheme(preset.theme);
+      const cur = state.doc.theme;
+      const same =
+        cur.colors.bg === nextTheme.colors.bg &&
+        cur.colors.text === nextTheme.colors.text &&
+        cur.colors.accent === nextTheme.colors.accent &&
+        cur.colors.muted === nextTheme.colors.muted &&
+        cur.fonts.latin === nextTheme.fonts.latin &&
+        cur.fonts.cjk === nextTheme.fonts.cjk &&
+        cur.scale.every((v, i) => v === nextTheme.scale[i]);
+      if (same) return true; // 重复点同一预设：不进撤销栈
+      applyDoc({
+        ...state.doc,
+        theme: nextTheme,
+        meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      });
+      return true;
     },
 
     moveMany: (moves) => {

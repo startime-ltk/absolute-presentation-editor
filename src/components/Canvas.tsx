@@ -43,6 +43,8 @@ export default function Canvas() {
   const stopEdit = useUiStore((state) => state.stopEdit);
   /** GAP2-P3：网格是纯视图状态，不进 docStore、不导出。 */
   const showGrid = useUiStore((state) => state.showGrid);
+  /** GAP2B-P1：标尺是纯视图状态，与网格独立，不进 docStore、不导出。 */
+  const showRuler = useUiStore((state) => state.showRuler);
   /** GAP2-P2：格式刷模式与已取的源样式。 */
   const formatPainter = useUiStore((state) => state.formatPainter);
   const formatStyle = useUiStore((state) => state.formatStyle);
@@ -103,6 +105,17 @@ export default function Canvas() {
   const theme = doc.theme;
   const page = doc.page;
   const z = zoom > 0 ? zoom : 1;
+
+  /**
+   * GAP2B-P1：标尺常量与刻度。刻度值是**逻辑坐标**（1280×720），每 100px 一格；
+   * 渲染位置乘 z，所以视觉上永远贴着缩放后的画布边缘，文字却保持可读。
+   * 纯 DOM 覆盖层：不写文档、不导出、不影响命中测试（pointerEvents:none）。
+   */
+  const RULER_SIZE = 22;
+  const rulerXTicks: number[] = [];
+  for (let v = 0; v <= page.w; v += 100) rulerXTicks.push(v);
+  const rulerYTicks: number[] = [];
+  for (let v = 0; v <= page.h; v += 100) rulerYTicks.push(v);
 
   const findNode = useCallback(
     (id: ID | null) => (id === null ? undefined : nodes.find((node) => node.id === id)),
@@ -172,6 +185,10 @@ export default function Canvas() {
     overflow: 'auto',
     background: '#e9e7e2',
     display: 'block',
+    // 标尺挂在页面外侧（负偏移）；开标尺时留出 22px 内边距，否则左侧刻度会被滚动容器裁掉。
+    // 关标尺时不加 padding —— DOM 与坐标都和 GAP2 之前逐像素一致。
+    paddingLeft: showRuler ? RULER_SIZE : 0,
+    paddingTop: showRuler ? RULER_SIZE : 0,
   };
 
   const pageStyle: CSSProperties = {
@@ -213,6 +230,70 @@ export default function Canvas() {
         onDoubleClick={handleDoubleClick}
         onContextMenu={handleContextMenu}
       >
+        {showRuler ? (
+          <>
+            <div
+              className="ape-ruler ape-ruler--h"
+              data-ruler="h"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: -RULER_SIZE,
+                width: page.w * z,
+                height: RULER_SIZE,
+                zIndex: overlayZ + 5,
+              }}
+            >
+              {rulerXTicks.map((v) => (
+                <div
+                  key={v}
+                  className="ape-ruler-tick--h"
+                  data-ruler-tick="h"
+                  data-ruler-value={v}
+                  style={{ left: v * z }}
+                >
+                  <span>{v}</span>
+                </div>
+              ))}
+            </div>
+            <div
+              className="ape-ruler ape-ruler--v"
+              data-ruler="v"
+              style={{
+                position: 'absolute',
+                left: -RULER_SIZE,
+                top: 0,
+                width: RULER_SIZE,
+                height: page.h * z,
+                zIndex: overlayZ + 5,
+              }}
+            >
+              {rulerYTicks.map((v) => (
+                <div
+                  key={v}
+                  className="ape-ruler-tick--v"
+                  data-ruler-tick="v"
+                  data-ruler-value={v}
+                  style={{ top: v * z }}
+                >
+                  <span>{v}</span>
+                </div>
+              ))}
+            </div>
+            <div
+              className="ape-ruler ape-ruler--corner"
+              data-ruler="corner"
+              style={{
+                position: 'absolute',
+                left: -RULER_SIZE,
+                top: -RULER_SIZE,
+                width: RULER_SIZE,
+                height: RULER_SIZE,
+                zIndex: overlayZ + 6,
+              }}
+            />
+          </>
+        ) : null}
         <div className="canvas-layer" ref={pointer.layerRef} style={layerStyle}>
           {showGrid ? (
             <div

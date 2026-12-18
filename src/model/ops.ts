@@ -432,6 +432,46 @@ export const reorderNode = (slide: Slide, id: ID, dir: ZMove): Slide => {
   return { ...slide, nodes };
 };
 
+/**
+ * GAP2B-P2：层级面板按钮方向。面板倒序显示（z 高的在上），所以 up = 往绘制顺序后端走。
+ */
+export type LayerMove = 'up' | 'down' | 'top' | 'bottom';
+
+/**
+ * GAP2B-P2：只在**顶层节点**之间调整顺序。
+ *
+ * 与 reorderNode 的差别：reorderNode 在完整扁平数组上交换，相邻位可能是某个组合的子节点；
+ * 本函数把顶层节点抽成子序列来重排，再回填到原来的顶层槽位，子节点在数组中的位置保持不变。
+ * 已在端点 / id 不是顶层节点时原样返回（引用不变 → 上层据此不进撤销栈）。
+ */
+export const moveLayer = (slide: Slide, id: ID, dir: LayerMove): Slide => {
+  const tops = slide.nodes.filter(isTopLevel);
+  const at = tops.findIndex((n) => n.id === id);
+  if (at < 0) return slide;
+
+  let to = at;
+  if (dir === 'up') to = Math.min(at + 1, tops.length - 1);
+  else if (dir === 'down') to = Math.max(at - 1, 0);
+  else if (dir === 'top') to = tops.length - 1;
+  else if (dir === 'bottom') to = 0;
+  if (to === at) return slide;
+
+  const order = tops.slice();
+  const [moved] = order.splice(at, 1);
+  order.splice(to, 0, moved);
+
+  const queue = order.slice();
+  let changed = false;
+  const nodes = slide.nodes.map((n) => {
+    if (!isTopLevel(n)) return n;
+    const next = queue.shift();
+    if (!next || next.id === n.id) return n;
+    changed = true;
+    return next;
+  });
+  return changed ? { ...slide, nodes } : slide;
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 组合（扁平结构：子节点 parentId 指向组合，组合 children 列出子 id）
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1234,6 +1274,73 @@ export const applyStyle = (slide: Slide, id: ID, snap: StyleSnapshot): Slide => 
 
   if (Object.keys(patch).length === 0) return slide;
   return updateNode(slide, id, patch);
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GAP2B-P3：批量样式（多选统一改字体颜色 / 字号 / 填充色）
+//
+// 一次调用只产出一份新 slide，交 applySlide → applyDoc，因此**一步撤销**。
+// 兼容性：只改选中集里「有该字段」的节点类型；不兼容类型原样跳过，绝不新建字段。
+// chart 节点虽然 types.ts 已声明，但 assertNode 尚未收录 chart（GAP1B 约定），
+// 所以这里直接构造新对象，不经过 updateNode/assertNode，避免抛错。
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface BatchStylePatch {
+  /** 文字颜色：只写 text.style.color（主题引用可直接写 '@accent'）。 */
+  color?: string;
+  /** 字号：text.style.size / table.fontSize / chart.fontSize。 */
+  size?: number;
+  /** 填充主色：shape.fill / chart.color（image 没有 fill 字段，故跳过）。 */
+  fill?: string;
+}
+
+export const applyBatchStyle = (slide: Slide, ids: ID[], patch: BatchStylePatch): Slide => {
+  if (!Array.isArray(ids) || ids.length === 0) return slide;
+  const wanted = new Set<ID>(ids);
+  const size = patch.size;
+  const sizeOk = size !== undefined && Number.isFinite(size) && size > 0;
+
+  let changed = false;
+  const nodes = slide.nodes.map((node): Node => {
+    if (!wanted.has(node.id)) return node;
+    let next: Node = node;
+
+    switch (node.type) {
+      case 'text': {
+        if (patch.color === undefined && !sizeOk) break;
+        const style = { ...node.style };
+        if (patch.color !== undefined && style.color !== patch.color) style.color = patch.color;
+        if (sizeOk && style.size !== size) style.size = size as number;
+        if (style.color === node.style.color && style.size === node.style.size) break;
+        next = { ...node, style };
+        break;
+      }
+      case 'table':
+        if (sizeOk && node.fontSize !== size) next = { ...node, fontSize: size as number };
+        break;
+      case 'shape':
+        if (patch.fill !== undefined && node.fill !== patch.fill) next = { ...node, fill: patch.fill };
+        break;
+      case 'chart': {
+        let chart = node;
+        if (patch.fill !== undefined && chart.color !== patch.fill) chart = { ...chart, color: patch.fill };
+        if (sizeOk && chart.fontSize !== size) chart = { ...chart, fontSize: size as number };
+        next = chart;
+        break;
+      }
+      case 'line':
+      case 'image':
+      case 'group':
+        break;
+      default:
+        break;
+    }
+
+    if (next !== node) changed = true;
+    return next;
+  });
+
+  return changed ? { ...slide, nodes } : slide;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

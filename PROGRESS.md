@@ -1051,3 +1051,10 @@ S16 的 `src/export/pptx.ts` / `src/import/` / `src/export/zip.ts` / `src/utils/
 差距1 图表：ChartNode（bar/line/pie）+ chartLayout 唯一算法源；NodeView 与 renderHTML 复用同一份 parts 序列化 → 编辑器/放映版/静态版逐像素一致（结构性保证）；零外部库、零 SVG；PPTX 导出为文本摘要（非原生 c:chart，如实标注 editable=false），cNvPr@descr 保元数据导回不丢。
 验收：tsc 0 / build:desktop 0 / e2e 108/108（94 既有 + 14 图表）/ verify-shapes 68/68。
 坑 71：图表字段不在 ops.NodePatch 且 assertNode 拒未知 type（ops/store 不在写域）→ 插入与属性编辑走 replaceDoc（内部 applyDoc）+ setCurrentSlide 恢复当前页；textarea 逐字符独立撤销步（后续加 mergeKey 优化）。
+
+**二十四节续 3 · GAP2B 编辑效率补齐（2026-12-18）**
+
+差距2 剩余：P1 标尺（data-toggle-ruler + 逻辑刻度随 zoom，纯视图）、P2 图层面板（data-layer-row/move，ops.moveLayer 仅顶层重排，一步撤销）、P3 批量样式（data-batch-color/size/fill，一次提交一步撤销，chart 走 applyBatchStyle 避开 assertNode）、P4 主题切换（4 套 THEME_PRESETS，@accent/@text 引用自动跟色）。
+验收：tsc 0 / build:desktop 0 / e2e 125/125（108 既有 + 17 GAP2B）/ verify-shapes 68/68。
+坑 72：TopBar 加标尺按钮把放映按钮挤出 1440px 视口（中心 x=1462），既有 GAP3 8 条断言失败；.tb-btn padding 10px→8px 修复。新增顶栏按钮后必须复验视口内可点击性。
+坑 73：批量字号 e2e 用原生 setter 写草稿后必须 focus→blur 才派发提交。

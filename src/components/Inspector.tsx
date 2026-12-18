@@ -11,9 +11,12 @@
 
 import type { ChartNode, Node, Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
+import { THEME_PRESETS } from '../model/factory';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import AlignBar from './inspector/AlignBar';
+import BatchStyleSection from './inspector/BatchStyleSection';
+import LayersSection from './inspector/LayersSection';
 import ChartSection from './inspector/ChartSection';
 import GroupSection from './inspector/GroupSection';
 import ImageSection from './inspector/ImageSection';
@@ -44,6 +47,7 @@ export default function Inspector() {
   const slide = useDocStore(selectCurrentSlide);
   const page = useDocStore((s) => s.doc.page);
   const theme = useDocStore((s) => s.doc.theme);
+  const setThemePreset = useDocStore((s) => s.setThemePreset);
   const setBox = useDocStore((s) => s.setBox);
   const updateNode = useDocStore((s) => s.updateNode);
   const replaceDoc = useDocStore((s) => s.replaceDoc);
@@ -63,7 +67,9 @@ export default function Inspector() {
   if (!single) {
     return (
       <section className="inspector">
+        <LayersSection />
         {alignBar}
+        <BatchStyleSection />
         <div className="insp-head">页面</div>
         <div className="insp-section">
           <div className="insp-title">画布</div>
@@ -89,6 +95,23 @@ export default function Inspector() {
                 <span className="swatch-chip" style={{ background: theme.colors[item.key] }} />
                 <span className="swatch-name">{item.label}</span>
               </div>
+            ))}
+          </div>
+          {/* GAP2B-P4：主题预设。点一次改 doc.theme.colors+fonts，走 applyDoc 一步可撤销。 */}
+          <div className="insp-title theme-preset-title">主题</div>
+          <div className="theme-preset-row">
+            {THEME_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={theme.colors.accent === preset.theme.colors.accent ? 'theme-preset theme-preset--on' : 'theme-preset'}
+                data-theme-preset={preset.id}
+                title={`${preset.label}主题：${preset.theme.colors.accent}`}
+                onClick={() => setThemePreset(preset.id)}
+              >
+                <span className="theme-preset-chip" style={{ background: preset.theme.colors.accent }} />
+                <span className="theme-preset-label">{preset.label}</span>
+              </button>
             ))}
           </div>
         </div>
@@ -132,7 +155,9 @@ export default function Inspector() {
 
   return (
     <section className="inspector">
+      <LayersSection />
       {alignBar}
+      <BatchStyleSection />
       <div className="insp-head">{head}</div>
 
       {groupNode ? (

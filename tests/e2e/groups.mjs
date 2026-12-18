@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { suite, check } from './runner.mjs';
 import { runGap2 } from './verify-gap2.mjs';
+import { runGap2B } from './verify-gap2b.mjs';
 import { runGap3 } from './verify-gap3.mjs';
 import { runChart } from './verify-chart.mjs';
 import { openTarget, sleep } from './cdp.mjs';
@@ -463,6 +464,9 @@ export async function runGroups(c) {
 
   // ── GAP1B：自绘图表（bar / line / pie + 导出一致性）──────────────────────
   await runChart(c);
+
+  // ── GAP2B：标尺 / 图层面板 / 批量样式 / 主题预设 ──────────────────────────
+  await runGap2B(c);
 
   check('全程零未捕获异常 / 零 console.error', realProblems(problems).length === 0, { problems: realProblems(problems).slice(0, 6) });
   void tableOf;
