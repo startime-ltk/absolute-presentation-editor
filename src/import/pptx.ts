@@ -18,7 +18,7 @@ import type { Doc, GroupNode, ImageNode, LineNode, Node, ShapeNode, Slide, Table
 import { createDoc, createTheme, DEFAULT_PAGE } from '../model/factory';
 import { unzip, entryByName, entryText } from '../utils/unzip';
 import type { UnzippedEntry } from '../utils/unzip';
-import { META_PREFIX, PX_TO_EMU } from '../export/pptx';
+import { META_PREFIX, OOXML_TO_APE_SHAPE, PX_TO_EMU } from '../export/pptx';
 
 /** XML 命名空间。 */
 const NS = {
@@ -249,7 +249,7 @@ const parseTextShape = (sp: Element, xf: Element, uid: () => string): TextNode =
 const parseShape = (sp: Element, xf: Element, xfrmEl: Element, uid: () => string, fallbackDoc: Doc): ShapeNode => {
   const prst = desc(xfrmEl, 'prstGeom');
   const kind = prst ? attr(prst, 'prst') : 'rect';
-  const shape = kind === 'ellipse' ? 'ellipse' : kind === 'triangle' ? 'triangle' : 'rect';
+  const shape: ShapeNode['shape'] = OOXML_TO_APE_SHAPE[kind] ?? 'rect';
   const spPr = firstKid(sp, 'spPr');
   const fillEl = spPr ? firstKid(spPr, 'solidFill') : null;
   const fill = readColor(fillEl);

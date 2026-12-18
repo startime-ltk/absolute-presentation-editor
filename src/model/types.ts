@@ -48,7 +48,7 @@ export interface ImageNode extends BaseNode {
 
 export interface ShapeNode extends BaseNode {
   type: 'shape';
-  shape: 'rect' | 'ellipse' | 'triangle';
+  shape: 'rect' | 'ellipse' | 'triangle' | 'diamond' | 'hexagon' | 'star5' | 'arrowRight' | 'arrowLeft' | 'arrowUp' | 'arrowDown' | 'chevron' | 'callout' | 'cross' | 'trapezoid' | 'parallelogram' | 'cylinder' | 'cloud';
   fill: string;
   stroke?: string;
   strokeWidth?: number;

@@ -43,7 +43,7 @@ import type {
   TextRun,
   Theme,
 } from '../model/types';
-import { alignToFlex, resolveColor, textBoxStyle, valignToFlex } from '../components/NodeView';
+import { alignToFlex, resolveColor, shapeClipPath, textBoxStyle, valignToFlex } from '../components/NodeView';
 import { tableCellGrid } from '../model/ops';
 import { DEFAULT_PRINT_OPTIONS, EMBED_FONT_FAMILY, buildStyleSheet } from './styleSheet';
 import type { PrintOptions } from './styleSheet';
@@ -301,7 +301,7 @@ const renderText = (node: TextNode, theme: Theme): string => {
   )}>${runs}</div></div></div>`;
 };
 
-/** 形状：填充 + 圆角（ellipse → 50%）+ 三角形 clip-path + 可选描边。 */
+/** 形状：填充 + 圆角（ellipse → 50%）+ clip-path（形状库全部字面量）+ 可选描边。 */
 const renderShape = (node: ShapeNode, theme: Theme): string => {
   const stroke = node.stroke;
   const strokeWidth = node.strokeWidth === undefined ? 1 : node.strokeWidth;
@@ -315,8 +315,9 @@ const renderShape = (node: ShapeNode, theme: Theme): string => {
     background: resolveColor(node.fill, theme),
     borderRadius: node.shape === 'ellipse' ? '50%' : node.radius === undefined ? 0 : node.radius,
   };
-  if (node.shape === 'triangle') {
-    style.clipPath = 'polygon(50% 0%, 100% 100%, 0% 100%)';
+  const clip = shapeClipPath(node.shape);
+  if (clip !== undefined) {
+    style.clipPath = clip;
   }
   if (stroke !== undefined && stroke.length > 0 && strokeWidth > 0) {
     style.border = `${strokeWidth}px solid ${resolveColor(stroke, theme)}`;

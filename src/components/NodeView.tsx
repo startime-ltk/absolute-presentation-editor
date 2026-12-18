@@ -29,6 +29,50 @@ import { DEFAULT_THEME } from '../model/factory';
 import { cellRangeOf, normalizeCellRange, tableCellGrid } from '../model/ops';
 
 // ─────────────────────────────────────────────────────────────────────────────
+// 形状库（GAP1A）：shape 字面量 → CSS clip-path
+//
+// clip-path 是 CSS 属性，跟着 inline style 走：编辑器预览 / 放映版 HTML / 静态版
+// 只要拿到同一个 style 对象就天然一致，不需要第二套 SVG 渲染器。
+// rect 与 ellipse 不用 clip-path（ellipse 用 borderRadius:50%，描边才不会被裁掉）。
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface ShapeSpec {
+  name: ShapeNode['shape'];
+  label: string;
+  /** CSS clip-path 值；rect / ellipse 为 undefined。 */
+  clipPath?: string;
+}
+
+export const SHAPE_LIBRARY: ReadonlyArray<ShapeSpec> = [
+  { name: 'rect', label: '矩形' },
+  { name: 'ellipse', label: '椭圆' },
+  { name: 'triangle', label: '三角形', clipPath: 'polygon(50% 0%, 100% 100%, 0% 100%)' },
+  { name: 'diamond', label: '菱形', clipPath: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)' },
+  { name: 'hexagon', label: '六边形', clipPath: 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)' },
+  { name: 'star5', label: '五角星', clipPath: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)' },
+  { name: 'arrowRight', label: '右箭头', clipPath: 'polygon(0 20%, 60% 20%, 60% 0, 100% 50%, 60% 100%, 60% 80%, 0 80%)' },
+  { name: 'arrowLeft', label: '左箭头', clipPath: 'polygon(100% 20%, 40% 20%, 40% 0, 0 50%, 40% 100%, 40% 80%, 100% 80%)' },
+  { name: 'arrowUp', label: '上箭头', clipPath: 'polygon(20% 100%, 20% 40%, 0 40%, 50% 0, 100% 40%, 80% 40%, 80% 100%)' },
+  { name: 'arrowDown', label: '下箭头', clipPath: 'polygon(20% 0, 20% 60%, 0 60%, 50% 100%, 100% 60%, 80% 60%, 80% 0)' },
+  { name: 'chevron', label: 'V 形', clipPath: 'polygon(0 0, 60% 0, 100% 50%, 60% 100%, 0 100%, 40% 50%)' },
+  { name: 'callout', label: '标注气泡', clipPath: 'polygon(0 0, 100% 0, 100% 75%, 30% 75%, 15% 100%, 12% 75%, 0 75%)' },
+  { name: 'cross', label: '十字形', clipPath: 'polygon(35% 0, 65% 0, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0 65%, 0 35%, 35% 35%)' },
+  { name: 'trapezoid', label: '梯形', clipPath: 'polygon(20% 0, 80% 0, 100% 100%, 0 100%)' },
+  { name: 'parallelogram', label: '平行四边形', clipPath: 'polygon(20% 0, 100% 0, 80% 100%, 0 100%)' },
+  { name: 'cylinder', label: '圆柱', clipPath: 'polygon(0 8%, 50% 0, 100% 8%, 100% 92%, 50% 100%, 0 92%)' },
+  { name: 'cloud', label: '云朵', clipPath: 'polygon(18% 78%, 8% 78%, 0 68%, 0 52%, 8% 42%, 20% 40%, 24% 26%, 36% 18%, 50% 20%, 58% 10%, 74% 12%, 82% 22%, 92% 26%, 100% 38%, 100% 58%, 92% 72%, 80% 78%)' },
+];
+
+/** 面板 / 测试共用的顺序：与 SHAPE_LIBRARY 一致。 */
+export const SHAPE_NAMES: ReadonlyArray<ShapeNode['shape']> = SHAPE_LIBRARY.map((s) => s.name);
+
+/** 单一真源：给 NodeView 渲染与 UI 下拉面板共用同一份 clip-path 定义。 */
+export const shapeClipPath = (shape: ShapeNode['shape']): string | undefined => {
+  const spec = SHAPE_LIBRARY.find((s) => s.name === shape);
+  return spec && spec.clipPath;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 颜色与文本工具
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -156,13 +200,14 @@ function ShapeContent({ node, theme }: { node: ShapeNode; theme: Theme }) {
     background: resolveColor(node.fill, theme),
     borderRadius: node.shape === 'ellipse' ? '50%' : node.radius === undefined ? 0 : node.radius,
   };
-  if (node.shape === 'triangle') {
-    style.clipPath = 'polygon(50% 0%, 100% 100%, 0% 100%)';
+  const clip = shapeClipPath(node.shape);
+  if (clip !== undefined) {
+    style.clipPath = clip;
   }
   if (stroke !== undefined && stroke.length > 0 && strokeWidth > 0) {
     style.border = `${strokeWidth}px solid ${resolveColor(stroke, theme)}`;
   }
-  return <div style={style} />;
+  return <div data-shape={node.shape} style={style} />;
 }
 
 function ImageContent({ node }: { node: ImageNode }) {

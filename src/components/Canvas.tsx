@@ -17,8 +17,9 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import type { ID } from '../model/types';
+import { captureStyle } from '../model/ops';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import NodeView, { resolveColor } from './NodeView';
@@ -40,6 +41,14 @@ export default function Canvas() {
   const select = useUiStore((state) => state.select);
   const startEdit = useUiStore((state) => state.startEdit);
   const stopEdit = useUiStore((state) => state.stopEdit);
+  /** GAP2-P3：网格是纯视图状态，不进 docStore、不导出。 */
+  const showGrid = useUiStore((state) => state.showGrid);
+  /** GAP2-P2：格式刷模式与已取的源样式。 */
+  const formatPainter = useUiStore((state) => state.formatPainter);
+  const formatStyle = useUiStore((state) => state.formatStyle);
+  const setFormatStyle = useUiStore((state) => state.setFormatStyle);
+  const exitFormatPainter = useUiStore((state) => state.exitFormatPainter);
+  const applyFormat = useDocStore((state) => state.applyFormat);
   /** 当前格（正在编辑 or 刚编辑过；模块级外部 store，见 TableCellEditor.tsx）。 */
   const cellFocus = useCellFocus();
 
@@ -51,6 +60,44 @@ export default function Canvas() {
   /** 右键菜单：坐标是视口坐标（position: fixed）。 */
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+
+  /**
+   * GAP2-P2：格式刷激活时接管 pointerdown。
+   * 第一次点节点 = 取源样式（不改选区、不进撤销栈）；第二次点节点 = 刷目标（走 applyDoc），
+   * 刷完自动退出。点到空白处仍走原来的画布逻辑，让用户可以取消。
+   */
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!formatPainter) {
+      pointer.onPointerDown(event);
+      return;
+    }
+    const id = promoteToTop(nodeIdFromEvent(event.target), nodes);
+    if (id === null) {
+      pointer.onPointerDown(event);
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (formatStyle === null) {
+      const node = nodes.find((n) => n.id === id);
+      const snap = node ? captureStyle(node) : null;
+      if (snap !== null) setFormatStyle(snap);
+      else exitFormatPainter();
+      return;
+    }
+    applyFormat(id, formatStyle);
+    exitFormatPainter();
+  };
+
+  /** 格式刷模式下 Esc 退出（与右键菜单 / 文本编辑的 Esc 互不干扰）。 */
+  useEffect(() => {
+    if (!formatPainter) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') exitFormatPainter();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [formatPainter, exitFormatPainter]);
 
   const nodes = slide ? slide.nodes : [];
   const theme = doc.theme;
@@ -137,6 +184,7 @@ export default function Canvas() {
     boxShadow: '0 8px 32px rgba(0, 0, 0, 0.16)',
     userSelect: 'none',
     touchAction: 'none',
+    cursor: formatPainter ? 'crosshair' : undefined,
   };
 
   const layerStyle: CSSProperties = {
@@ -155,10 +203,10 @@ export default function Canvas() {
   return (
     <div className="canvas-scroll" style={scrollStyle}>
       <div
-        className="canvas-page"
+        className={showGrid ? 'canvas-page canvas-page--grid' : 'canvas-page'}
         ref={pointer.pageRef}
         style={pageStyle}
-        onPointerDown={pointer.onPointerDown}
+        onPointerDown={handlePointerDown}
         onPointerMove={pointer.onPointerMove}
         onPointerUp={pointer.onPointerUp}
         onPointerCancel={pointer.onPointerCancel}
@@ -166,6 +214,27 @@ export default function Canvas() {
         onContextMenu={handleContextMenu}
       >
         <div className="canvas-layer" ref={pointer.layerRef} style={layerStyle}>
+          {showGrid ? (
+            <div
+              className="canvas-grid"
+              data-grid="true"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: page.w,
+                height: page.h,
+                // 逻辑坐标 40px 间距；这一层.scale(z)，所以缩放时网格跟着一起缩放。
+                // 纯 DOM 背景：不写文档、不导出、不影响「同一文件任何环境看起来一样」。
+                backgroundImage:
+                  'repeating-linear-gradient(to right, rgba(120,116,108,0.18) 0 1px, transparent 1px 40px), ' +
+                  'repeating-linear-gradient(to bottom, rgba(120,116,108,0.18) 0 1px, transparent 1px 40px)',
+                pointerEvents: 'none',
+                zIndex: 0,
+              }}
+            />
+          ) : null}
+
           {nodes.map((node, index) => (
             <NodeView
               key={node.id}

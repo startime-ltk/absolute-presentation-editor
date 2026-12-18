@@ -154,9 +154,39 @@ const textXml = (node: TextNode, doc: Doc, sid: number): string => {
   return `<p:sp><p:nvSpPr>${cNvPr(node, sid)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${spPr}</p:spPr>${txBody}</p:sp>`;
 };
 
-/** 形状 → p:sp + prstGeom（rect / ellipse / triangle）。 */
+/**
+ * GAP1A：APE shape → OOXML `<a:prstGeom prst="...">`。
+ * 写成 Record 是为了让 types.ts 新增字面量时编译器逼这里补映射，不会静默退化成 rect。
+ * 反向表由它派生，两边永远配对。
+ */
+export const APE_SHAPE_TO_OOXML: Readonly<Record<ShapeNode['shape'], string>> = {
+  rect: 'rect',
+  ellipse: 'ellipse',
+  triangle: 'triangle',
+  diamond: 'diamond',
+  hexagon: 'hexagon',
+  star5: 'star5',
+  arrowRight: 'rightArrow',
+  arrowLeft: 'leftArrow',
+  arrowUp: 'upArrow',
+  arrowDown: 'downArrow',
+  chevron: 'chevron',
+  callout: 'wedgeRoundRectCallout',
+  cross: 'cross',
+  trapezoid: 'trapezoid',
+  parallelogram: 'parallelogram',
+  cylinder: 'cylinder',
+  cloud: 'cloud',
+};
+
+/** OOXML prst → APE shape（无元数据的标准 PPTX 走这条还原）。 */
+export const OOXML_TO_APE_SHAPE: Readonly<Record<string, ShapeNode['shape']>> = Object.fromEntries(
+  Object.entries(APE_SHAPE_TO_OOXML).map(([ape, prst]) => [prst, ape as ShapeNode['shape']]),
+);
+
+/** 形状 → p:sp + prstGeom（rect / ellipse / triangle / 形状库全部 17 种）。 */
 const shapeXml = (node: ShapeNode, doc: Doc, sid: number): string => {
-  const prst = node.shape === 'ellipse' ? 'ellipse' : node.shape === 'triangle' ? 'triangle' : 'rect';
+  const prst = APE_SHAPE_TO_OOXML[node.shape] ?? 'rect';
   const fill = `<a:solidFill><a:srgbClr val="${colorHex(node.fill, doc)}"/></a:solidFill>`;
   const line =
     node.stroke && node.stroke.length > 0 && (node.strokeWidth ?? 0) > 0

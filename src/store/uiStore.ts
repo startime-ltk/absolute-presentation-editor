@@ -9,6 +9,7 @@
 
 import { create } from 'zustand';
 import type { ID } from '../model/types';
+import type { StyleSnapshot } from '../model/ops';
 
 /** 缩放下限 / 上限。低于 0.1 画布无法辨认，高于 4 没有实用意义。 */
 export const ZOOM_MIN = 0.1;
@@ -42,6 +43,14 @@ export interface UiStore {
   zoom: number;
   /** 是否显示 JSON 面板。 */
   showJson: boolean;
+  /** GAP2-P2：格式刷模式是否激活。 */
+  formatPainter: boolean;
+  /** GAP2-P2：已取的源样式快照；null = 模式刚激活、还没取到源。 */
+  formatStyle: StyleSnapshot | null;
+  /** GAP2-P3：是否显示网格线（纯视图，不进文档、刷新即恢复关闭）。 */
+  showGrid: boolean;
+  /** GAP2-P4：是否显示查找替换面板。 */
+  showFind: boolean;
 
   /** 单选；传 null 清空选择。 */
   select: (id: ID | null) => void;
@@ -57,6 +66,16 @@ export interface UiStore {
   setZoom: (zoom: number) => void;
   /** 切换 JSON 面板。 */
   toggleJson: () => void;
+  /** GAP2-P2：进入格式刷模式（尚未取源）。重复调用不重取已取的源。 */
+  enterFormatPainter: () => void;
+  /** GAP2-P2：记录源节点外观快照。 */
+  setFormatStyle: (snap: StyleSnapshot) => void;
+  /** GAP2-P2：退出格式刷模式并丢弃快照。 */
+  exitFormatPainter: () => void;
+  /** GAP2-P3：切换网格线。 */
+  toggleGrid: () => void;
+  /** GAP2-P4：切换查找替换面板。 */
+  toggleFind: () => void;
 }
 
 export const useUiStore = create<UiStore>()((set, get) => ({
@@ -64,6 +83,10 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   editingId: null,
   zoom: ZOOM_DEFAULT,
   showJson: false,
+  formatPainter: false,
+  formatStyle: null,
+  showGrid: false,
+  showFind: false,
 
   select: (id) => {
     const selectedIds = id === null ? [] : [id];
@@ -109,4 +132,14 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   },
 
   toggleJson: () => set({ showJson: !get().showJson }),
+
+  enterFormatPainter: () => set({ formatPainter: true, formatStyle: null }),
+
+  setFormatStyle: (snap) => set({ formatStyle: snap }),
+
+  exitFormatPainter: () => set({ formatPainter: false, formatStyle: null }),
+
+  toggleGrid: () => set({ showGrid: !get().showGrid }),
+
+  toggleFind: () => set({ showFind: !get().showFind }),
 }));

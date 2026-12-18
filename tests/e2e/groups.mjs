@@ -9,6 +9,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { suite, check } from './runner.mjs';
+import { runGap2 } from './verify-gap2.mjs';
 import { openTarget, sleep } from './cdp.mjs';
 import {
   near, shape, textNode, tableNode, docOf, groupDoc,
@@ -451,6 +452,9 @@ export async function runGroups(c) {
         srcSame: undone && undone.src === orig.src, before: orig.box, after: undone && undone.box,
       });
   });
+
+  // ── GAP2：编辑效率工具集（P1 对齐 / P2 格式刷 / P3 网格 / P4 查找替换）──────
+  await runGap2(c);
 
   check('全程零未捕获异常 / 零 console.error', realProblems(problems).length === 0, { problems: realProblems(problems).slice(0, 6) });
   void tableOf;

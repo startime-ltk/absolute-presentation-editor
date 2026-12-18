@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Box, Node } from '../model/types';
+import type { Box, Node, ShapeNode } from '../model/types';
 import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
 import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H } from '../model/factory';
@@ -17,6 +17,8 @@ import { printDocHTML } from '../export/print';
 import { exportDocToPptx, pptxFileName } from '../export/pptx';
 import { importPptx } from '../import/pptx';
 import TopBarTemplates from './TopBarTemplates';
+import { SHAPE_LIBRARY } from './NodeView';
+import FindReplaceDialog from './FindReplaceDialog';
 import { isDesktop } from '../storage/adapter';
 import { setCurrentPath } from '../storage/desktop';
 
@@ -85,6 +87,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const setTitle = useDocStore((s) => s.setTitle);
   const addText = useDocStore((s) => s.addText);
   const addShape = useDocStore((s) => s.addShape);
+  const updateNode = useDocStore((s) => s.updateNode);
   const addImage = useDocStore((s) => s.addImage);
   const addLine = useDocStore((s) => s.addLine);
   const addTable = useDocStore((s) => s.addTable);
@@ -103,6 +106,14 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const toggleJson = useUiStore((s) => s.toggleJson);
   const select = useUiStore((s) => s.select);
   const startEdit = useUiStore((s) => s.startEdit);
+  /** GAP2-P2 格式刷 / P3 网格 / P4 查找替换：只读 uiStore，不订阅文档。 */
+  const formatPainter = useUiStore((s) => s.formatPainter);
+  const enterFormatPainter = useUiStore((s) => s.enterFormatPainter);
+  const exitFormatPainter = useUiStore((s) => s.exitFormatPainter);
+  const showGrid = useUiStore((s) => s.showGrid);
+  const toggleGrid = useUiStore((s) => s.toggleGrid);
+  const showFind = useUiStore((s) => s.showFind);
+  const toggleFind = useUiStore((s) => s.toggleFind);
 
   const fileRef = useRef<HTMLInputElement | null>(null);
   /** S16：导入 PPTX 的隐藏文件输入。 */
@@ -124,6 +135,10 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const [printPaper, setPrintPaper] = useState<'wide' | 'a4l'>('wide');
   /** 页码：默认关（任务书 3.1 的默认值）。 */
   const [printNumbers, setPrintNumbers] = useState(false);
+  /** GAP1A：形状下拉面板。顶栏 overflow 会裁绝对定位，故用 fixed + 视口坐标（同打印面板）。 */
+  const [shapePanel, setShapePanel] = useState(false);
+  const [shapePos, setShapePos] = useState<{ left: number; top: number } | null>(null);
+  const shapeBtnRef = useRef<HTMLButtonElement | null>(null);
   /** 导出结果提示（实际体积）。空 = 不显示。 */
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -226,6 +241,22 @@ export default function TopBar({ onPresent }: TopBarProps) {
       avoidOverlap({ x: (page.w - SHAPE_W) / 2, y: (page.h - SHAPE_H) / 2, w: SHAPE_W, h: SHAPE_H }, currentNodes()),
     );
     if (id) select(id);
+  };
+
+  /**
+   * GAP1A：插入指定形状。
+   * addShape 走工厂默认 rect，紧接着 updateNode 写 shape —— 两步各自进撤销栈，
+   * 所以 Ctrl+Z 第一次退回矩形、第二次才删除节点（e2e 按这个语义断言）。
+   */
+  const insertShapeKind = (kind: ShapeNode['shape']) => {
+    const id = addShape(
+      avoidOverlap({ x: (page.w - SHAPE_W) / 2, y: (page.h - SHAPE_H) / 2, w: SHAPE_W, h: SHAPE_H }, currentNodes()),
+    );
+    if (id) {
+      updateNode(id, { shape: kind });
+      select(id);
+    }
+    setShapePanel(false);
   };
 
   const insertLine = () => {
@@ -431,6 +462,26 @@ export default function TopBar({ onPresent }: TopBarProps) {
     }
   };
 
+  /** GAP1A：形状面板开着时，点外面 / Esc 关掉。 */
+  useEffect(() => {
+    if (!shapePanel) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && typeof target.closest === 'function' &&
+          (target.closest('.shape-panel') || target.closest('[data-shape-trigger]'))) return;
+      setShapePanel(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShapePanel(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [shapePanel]);
+
   /** 面板开着时：点面板外面 / 按 Esc 关掉（照模板面板的写法）。 */
   useEffect(() => {
     if (!printPanel) return;
@@ -523,7 +574,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           type="button"
           className="tb-btn"
           onClick={insertShape}
-          title="插入图形（默认矩形，可在右侧改成椭圆 / 三角形）"
+          title="插入图形（默认矩形，点右侧「形状」选其余 16 种）"
         >
           插入图形
         </button>
@@ -549,6 +600,67 @@ export default function TopBar({ onPresent }: TopBarProps) {
         <button type="button" className="tb-btn" onClick={insertTable} title="插入 3 × 3 表格">
           插入表格
         </button>
+        {/* GAP1A：形状下拉面板。触发按钮放在插入组末尾，保证原有 5 个按钮的结构序号不变（e2e 靠它定位）。 */}
+        <button
+          ref={shapeBtnRef}
+          type="button"
+          className={shapePanel ? 'tb-btn tb-btn--on' : 'tb-btn'}
+          data-shape-trigger="true"
+          onClick={() => {
+            if (shapePanel) {
+              setShapePanel(false);
+              return;
+            }
+            const el = shapeBtnRef.current;
+            if (el !== null) {
+              const rect = el.getBoundingClientRect();
+              setShapePos({ left: Math.round(rect.left), top: Math.round(rect.bottom + 6) });
+            }
+            setShapePanel(true);
+          }}
+          title="形状库：矩形 / 椭圆 / 三角形 / 菱形 / 六边形 / 五角星 / 箭头等"
+          aria-haspopup="menu"
+          aria-expanded={shapePanel}
+        >
+          形状 ▾
+        </button>
+        {shapePanel ? (
+          <div
+            className="shape-panel"
+            data-shape-panel="true"
+            role="menu"
+            aria-label="插入形状"
+            style={
+              shapePos === null
+                ? { position: 'fixed' }
+                : { position: 'fixed', left: shapePos.left, top: shapePos.top }
+            }
+          >
+            <div className="shape-panel-title">形状库 · {SHAPE_LIBRARY.length} 种</div>
+            <div className="shape-panel-grid">
+              {SHAPE_LIBRARY.map((spec) => (
+                <button
+                  key={spec.name}
+                  type="button"
+                  className="shape-menu-item"
+                  role="menuitem"
+                  data-shape={spec.name}
+                  title={spec.label}
+                  onClick={() => insertShapeKind(spec.name)}
+                >
+                  <span
+                    className="shape-menu-swatch"
+                    style={{
+                      clipPath: spec.clipPath,
+                      borderRadius: spec.name === 'ellipse' ? '50%' : undefined,
+                    }}
+                  />
+                  <span className="shape-menu-label">{spec.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <span className="tb-sep" />
@@ -578,6 +690,38 @@ export default function TopBar({ onPresent }: TopBarProps) {
           title="重做 (Ctrl+Shift+Z)"
         >
           重做
+        </button>
+      </div>
+
+      {/* GAP2-P2/P3/P4：编辑效率工具（格式刷 / 网格 / 查找替换） */}
+      <span className="tb-sep" />
+      <div className="tb-group" data-gap2-tools="true">
+        <button
+          type="button"
+          className={formatPainter ? 'tb-btn tb-btn--on' : 'tb-btn'}
+          data-format-painter="true"
+          onClick={() => (formatPainter ? exitFormatPainter() : enterFormatPainter())}
+          title="格式刷：点本按钮进入取格式 → 点源对象 → 点目标对象；Esc 退出"
+        >
+          {formatPainter ? '取格式…' : '格式刷'}
+        </button>
+        <button
+          type="button"
+          className={showGrid ? 'tb-btn tb-btn--on' : 'tb-btn'}
+          data-toggle-grid="true"
+          onClick={toggleGrid}
+          title="切换画布网格（40px，仅视图辅助，不进文档、不导出）"
+        >
+          网格
+        </button>
+        <button
+          type="button"
+          className={showFind ? 'tb-btn tb-btn--on' : 'tb-btn'}
+          data-find="true"
+          onClick={toggleFind}
+          title="查找 / 替换文本"
+        >
+          查找
         </button>
       </div>
 
@@ -823,6 +967,9 @@ export default function TopBar({ onPresent }: TopBarProps) {
           {title}
         </div>
       )}
+
+      {/* GAP2-P4：查找替换面板（开合在 uiStore，fixed 定位不被顶栏 overflow 裁剪） */}
+      {showFind ? <FindReplaceDialog /> : null}
     </header>
   );
 }

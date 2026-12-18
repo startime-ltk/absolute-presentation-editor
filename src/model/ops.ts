@@ -1049,3 +1049,295 @@ export const setSlideNodes = (slide: Slide, nodes: Node[]): Slide => {
   if (nodes.length === slide.nodes.length && nodes.every((node, i) => node === slide.nodes[i])) return slide;
   return { ...slide, nodes: nodes.slice() };
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GAP2-P1：多选对齐 / 等距分布
+//
+// 与 CSS 完全无关：直接改 node.box 的绝对坐标，写入的每一组 x/y 都是文档坐标，
+// 因此任何环境（编辑器 / 导出 HTML / PPTX / 打印）看到的都是同一份布局。
+// 对齐基准是选中集的最小外接矩形；等距按中心点排序、首尾中心不动、中间均分。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 对齐 / 分布方式，与 Inspector 按钮的 data-align 字面量一一对应。 */
+export type AlignMode =
+  | 'left'
+  | 'center-h'
+  | 'right'
+  | 'top'
+  | 'center-v'
+  | 'bottom'
+  | 'dist-h'
+  | 'dist-v';
+
+const H_ALIGN = new Set<AlignMode>(['left', 'center-h', 'right']);
+const V_ALIGN = new Set<AlignMode>(['top', 'center-v', 'bottom']);
+
+const centerX = (n: Node): number => n.box.x + n.box.w / 2;
+const centerY = (n: Node): number => n.box.y + n.box.h / 2;
+
+/**
+ * 对选中集做一次对齐或等距分布。
+ *
+ * - ids 去重后必须有 ≥2 个在页面上存在的节点，否则原样返回（引用不变）；
+ * - left/center-h/right 用包围盒的横向边界，top/center-v/bottom 用纵向边界；
+ * - dist-h/dist-v 按中心点排序，首尾中心保持原位，其余均分在首尾之间；
+ * - 只改 x / y，不改 w / h，不动 rotate / parentId，不级联子节点。
+ */
+export const alignNodes = (slide: Slide, ids: ID[], mode: AlignMode): Slide => {
+  if (!Array.isArray(ids) || ids.length < 2) return slide;
+
+  const selected: Node[] = [];
+  const seen = new Set<ID>();
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    const node = getNode(slide, id);
+    if (node) {
+      selected.push(node);
+      seen.add(id);
+    }
+  }
+  if (selected.length < 2) return slide;
+
+  const nextBoxes = new Map<ID, Box>();
+
+  if (mode === 'dist-h' || mode === 'dist-v') {
+    const vertical = mode === 'dist-v';
+    const sorted = selected.slice().sort((a, b) =>
+      vertical ? centerY(a) - centerY(b) || centerX(a) - centerX(b) : centerX(a) - centerX(b) || centerY(a) - centerY(b),
+    );
+    const center = vertical ? centerY : centerX;
+    const first = center(sorted[0]);
+    const last = center(sorted[sorted.length - 1]);
+    const step = (last - first) / (sorted.length - 1);
+    sorted.forEach((n, i) => {
+      const c = first + step * i;
+      nextBoxes.set(n.id, vertical ? { ...n.box, y: c - n.box.h / 2 } : { ...n.box, x: c - n.box.w / 2 });
+    });
+  } else {
+    const bounds = bboxOf(selected);
+    if (bounds === null) return slide;
+    if (H_ALIGN.has(mode)) {
+      for (const n of selected) {
+        const x =
+          mode === 'left'
+            ? bounds.x
+            : mode === 'right'
+              ? bounds.x + bounds.w - n.box.w
+              : bounds.x + (bounds.w - n.box.w) / 2;
+        nextBoxes.set(n.id, { ...n.box, x });
+      }
+    } else if (V_ALIGN.has(mode)) {
+      for (const n of selected) {
+        const y =
+          mode === 'top'
+            ? bounds.y
+            : mode === 'bottom'
+              ? bounds.y + bounds.h - n.box.h
+              : bounds.y + (bounds.h - n.box.h) / 2;
+        nextBoxes.set(n.id, { ...n.box, y });
+      }
+    } else {
+      return slide;
+    }
+  }
+
+  let changed = false;
+  const nodes = slide.nodes.map((n) => {
+    const next = nextBoxes.get(n.id);
+    if (!next) return n;
+    if (next.x === n.box.x && next.y === n.box.y) return n;
+    changed = true;
+    return { ...n, box: next };
+  });
+  return changed ? { ...slide, nodes } : slide;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GAP2-P2：格式刷（取源样式 → 刷到同类型目标）
+//
+// 快照只含「外观字段」，绝不含 id / type / box / 内容 / 几何。
+// 目标是不同类型时直接忽略：格式刷跨类型会写坏运行时不变量，宁可什么也不做。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 一种节点类型对应的一份外观快照；kind 同时充当类型兼容校验的钥匙。 */
+export type StyleSnapshot =
+  | { kind: 'text'; style: TextNode['style'] }
+  | { kind: 'shape'; fill: string; stroke?: string; strokeWidth?: number; radius?: number }
+  | { kind: 'line'; stroke: string; strokeWidth: number; arrow: boolean }
+  | { kind: 'image'; radius?: number }
+  | { kind: 'table'; borderColor: string; borderWidth: number; fontSize: number };
+
+/** 从源节点取外观快照。组合没有可刷的外观，返回 null。 */
+export const captureStyle = (node: Node): StyleSnapshot | null => {
+  switch (node.type) {
+    case 'text':
+      return { kind: 'text', style: { ...node.style } };
+    case 'shape': {
+      const snap: StyleSnapshot = { kind: 'shape', fill: node.fill };
+      if (node.stroke !== undefined) snap.stroke = node.stroke;
+      if (node.strokeWidth !== undefined) snap.strokeWidth = node.strokeWidth;
+      if (node.radius !== undefined) snap.radius = node.radius;
+      return snap;
+    }
+    case 'line':
+      return { kind: 'line', stroke: node.stroke, strokeWidth: node.strokeWidth, arrow: node.arrow };
+    case 'image': {
+      const snap: StyleSnapshot = { kind: 'image' };
+      if (node.radius !== undefined) snap.radius = node.radius;
+      return snap;
+    }
+    case 'table':
+      return {
+        kind: 'table',
+        borderColor: node.borderColor,
+        borderWidth: node.borderWidth,
+        fontSize: node.fontSize,
+      };
+    case 'group':
+    default:
+      return null;
+  }
+};
+
+/** 把快照刷到目标节点。类型不兼容 / 目标不存在时原样返回（引用不变）。 */
+export const applyStyle = (slide: Slide, id: ID, snap: StyleSnapshot): Slide => {
+  const target = getNode(slide, id);
+  if (!target || target.type !== snap.kind) return slide;
+
+  let patch: NodePatch;
+  switch (snap.kind) {
+    case 'text': {
+      const text = target as TextNode;
+      patch = { style: { ...text.style, ...snap.style } };
+      break;
+    }
+    case 'shape': {
+      const patchShape: NodePatch = { fill: snap.fill };
+      if (snap.stroke !== undefined) patchShape.stroke = snap.stroke;
+      if (snap.strokeWidth !== undefined) patchShape.strokeWidth = snap.strokeWidth;
+      if (snap.radius !== undefined) patchShape.radius = snap.radius;
+      patch = patchShape;
+      break;
+    }
+    case 'line':
+      patch = { stroke: snap.stroke, strokeWidth: snap.strokeWidth, arrow: snap.arrow };
+      break;
+    case 'image':
+      patch = snap.radius === undefined ? {} : { radius: snap.radius };
+      break;
+    case 'table':
+      patch = { borderColor: snap.borderColor, borderWidth: snap.borderWidth, fontSize: snap.fontSize };
+      break;
+    default:
+      return slide;
+  }
+
+  if (Object.keys(patch).length === 0) return slide;
+  return updateNode(slide, id, patch);
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GAP2-P4：文本查找 / 替换
+//
+// 只处理 TextNode.runs 里的 t（cell 文本不在本轮范围），替换后仍保留该 run 的
+// b / i / color。大小写默认不敏感。所有写操作返回整份新 Doc，交 applyDoc 进撤销栈。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 一处命中：定位到 slide / node / run / run 内偏移。 */
+export interface TextMatch {
+  slideId: ID;
+  nodeId: ID;
+  runIndex: number;
+  start: number;
+  /** 命中文本的长度（等于查询串长度）。 */
+  length: number;
+}
+
+/**
+ * 遍历整份文档的所有文本 run，找出 query 的所有非重叠命中。
+ * query 为空时返回空数组（避免匹配到每一格）。
+ */
+export const findTextMatches = (doc: Doc, query: string, caseSensitive = false): TextMatch[] => {
+  if (typeof query !== 'string' || query.length === 0) return [];
+  const needle = caseSensitive ? query : query.toLowerCase();
+  const out: TextMatch[] = [];
+  for (const slide of doc.slides) {
+    for (const node of slide.nodes) {
+      if (node.type !== 'text') continue;
+      node.runs.forEach((run, runIndex) => {
+        const hay = caseSensitive ? run.t : run.t.toLowerCase();
+        if (hay.length < needle.length) return;
+        let from = 0;
+        for (;;) {
+          const at = hay.indexOf(needle, from);
+          if (at < 0) break;
+          out.push({ slideId: slide.id, nodeId: node.id, runIndex, start: at, length: query.length });
+          from = at + query.length;
+        }
+      });
+    }
+  }
+  return out;
+};
+
+/**
+ * 按给定命中位置替换文本。同一 run 内多处命中时从后往前写，避免偏移漂移。
+ * 命中列表为空 / query 无变化时原样返回入参（引用不变，上层据此不进撤销栈）。
+ */
+export const replaceTextMatches = (doc: Doc, matches: TextMatch[], replacement: string): Doc => {
+  if (!Array.isArray(matches) || matches.length === 0) return doc;
+
+  // slideId → nodeId → runIndex → 命中位置列表
+  const grouped = new Map<ID, Map<ID, Map<number, Array<{ start: number; length: number }>>>>();
+  for (const m of matches) {
+    if (typeof m.slideId !== 'string' || typeof m.nodeId !== 'string') continue;
+    if (!Number.isInteger(m.runIndex) || m.runIndex < 0 || !Number.isInteger(m.start) || m.start < 0) continue;
+    let byNode = grouped.get(m.slideId);
+    if (!byNode) {
+      byNode = new Map();
+      grouped.set(m.slideId, byNode);
+    }
+    let byRun = byNode.get(m.nodeId);
+    if (!byRun) {
+      byRun = new Map();
+      byNode.set(m.nodeId, byRun);
+    }
+    const hits = byRun.get(m.runIndex) ?? [];
+    hits.push({ start: m.start, length: m.length });
+    byRun.set(m.runIndex, hits);
+  }
+  if (grouped.size === 0) return doc;
+
+  let changed = false;
+  const slides = doc.slides.map((slide) => {
+    const byNode = grouped.get(slide.id);
+    if (!byNode) return slide;
+    let slideChanged = false;
+    const nodes = slide.nodes.map((node) => {
+      const byRun = byNode.get(node.id);
+      if (!byRun || node.type !== 'text') return node;
+      let nodeChanged = false;
+      const runs = node.runs.map((run, index) => {
+        const hits = byRun.get(index);
+        if (!hits) return run;
+        let text = run.t;
+        // 从后往前替换，前面的偏移不受影响。
+        for (const hit of hits.slice().sort((a, b) => b.start - a.start)) {
+          if (hit.start < 0 || hit.start + hit.length > text.length) continue;
+          text = text.slice(0, hit.start) + replacement + text.slice(hit.start + hit.length);
+          nodeChanged = true;
+        }
+        return text === run.t ? run : { ...run, t: text };
+      });
+      if (!nodeChanged) return node;
+      slideChanged = true;
+      return { ...node, runs } as Node;
+    });
+    if (!slideChanged) return slide;
+    changed = true;
+    return { ...slide, nodes };
+  });
+
+  if (!changed) return doc;
+  return touchDoc({ ...doc, slides });
+};

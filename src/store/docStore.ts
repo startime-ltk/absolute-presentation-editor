@@ -22,10 +22,14 @@
 
 import { create } from 'zustand';
 import type { Box, Doc, ID, Slide } from '../model/types';
-import type { CellRange, NodeMove, NodePatch, TableCellPatch, TableCellTarget, ZMove } from '../model/ops';
+import type { AlignMode, CellRange, NodeMove, NodePatch, StyleSnapshot, TableCellPatch, TableCellTarget, TextMatch, ZMove } from '../model/ops';
 import {
   addNode,
   addSlide as addSlideOp,
+  alignNodes,
+  applyStyle,
+  findTextMatches,
+  replaceTextMatches,
   groupNodes,
   mergeCells as mergeCellsOp,
   moveNodes,
@@ -215,6 +219,14 @@ export interface DocStore extends SlideHost {
   setBox: (id: ID, box: Box) => void;
   /** 批量相对位移（拖拽）。 */
   moveMany: (moves: NodeMove[]) => void;
+  /** GAP2-P1：多选对齐 / 等距分布（纯坐标，走撤销栈）。 */
+  alignSelected: (ids: ID[], mode: AlignMode) => void;
+  /** GAP2-P2：把格式刷快照刷到目标节点（走撤销栈）。 */
+  applyFormat: (id: ID, snap: StyleSnapshot) => void;
+  /** GAP2-P4：替换单处命中；返回是否真的改了文档。 */
+  replaceTextAt: (match: TextMatch, replacement: string) => boolean;
+  /** GAP2-P4：替换当前文档所有命中；返回替换处数。 */
+  replaceTextAll: (find: string, replacement: string) => number;
   /** 局部更新节点（样式、锁定、层级等）。 */
   updateNode: (id: ID, patch: NodePatch) => void;
   /** 删除节点，组合会级联删除子节点。 */
@@ -402,6 +414,32 @@ export const useDocStore = create<DocStore>()((set, get) => {
     moveMany: (moves) => {
       const mergeKey = `move:${moves.map((m) => m.id).join(',')}`;
       applySlide((slide) => moveNodes(slide, moves), mergeKey);
+    },
+
+    alignSelected: (ids, mode) => {
+      applySlide((slide) => alignNodes(slide, ids, mode));
+    },
+
+    applyFormat: (id, snap) => {
+      applySlide((slide) => applyStyle(slide, id, snap));
+    },
+
+    replaceTextAt: (match, replacement) => {
+      const state = get();
+      const next = replaceTextMatches(state.doc, [match], replacement);
+      if (next === state.doc) return false;
+      applyDoc(next);
+      return true;
+    },
+
+    replaceTextAll: (find, replacement) => {
+      const state = get();
+      const matches = findTextMatches(state.doc, find);
+      if (matches.length === 0) return 0;
+      const next = replaceTextMatches(state.doc, matches, replacement);
+      if (next === state.doc) return 0;
+      applyDoc(next);
+      return matches.length;
     },
 
     updateNode: (id, patch) => {

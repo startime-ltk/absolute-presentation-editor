@@ -86,7 +86,25 @@ const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T)
 
 const ALIGNS = ['left', 'center', 'right'] as const;
 const VALIGNS = ['top', 'middle', 'bottom'] as const;
-const SHAPES = ['rect', 'ellipse', 'triangle'] as const;
+const SHAPES = [
+  'rect',
+  'ellipse',
+  'triangle',
+  'diamond',
+  'hexagon',
+  'star5',
+  'arrowRight',
+  'arrowLeft',
+  'arrowUp',
+  'arrowDown',
+  'chevron',
+  'callout',
+  'cross',
+  'trapezoid',
+  'parallelogram',
+  'cylinder',
+  'cloud',
+] as const;
 const FITS = ['cover', 'contain'] as const;
 
 const clamp01 = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);

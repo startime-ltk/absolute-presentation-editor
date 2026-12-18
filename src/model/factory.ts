@@ -97,12 +97,12 @@ export const createTextNode = (box: Box): TextNode => ({
   style: createTextStyle(),
 });
 
-/** 新建形状节点。默认 rect + 主题强调色填充。 */
-export const createShapeNode = (box: Box): ShapeNode => ({
+/** 新建形状节点。默认 rect + 主题强调色填充；GAP1A：shape 可指定，默认仍是 rect。 */
+export const createShapeNode = (box: Box, shape: ShapeNode['shape'] = DEFAULT_SHAPE.shape): ShapeNode => ({
   id: uid('n'),
   type: 'shape',
   box: cloneBox(box),
-  shape: DEFAULT_SHAPE.shape,
+  shape,
   fill: DEFAULT_SHAPE.fill,
 });
 

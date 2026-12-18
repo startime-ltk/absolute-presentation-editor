@@ -13,6 +13,7 @@ import type { Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
+import AlignBar from './inspector/AlignBar';
 import GroupSection from './inspector/GroupSection';
 import ImageSection from './inspector/ImageSection';
 import LineSection from './inspector/LineSection';
@@ -52,10 +53,13 @@ export default function Inspector() {
 
   const nodes = slide ? slide.nodes : [];
   const single = selectedIds.length === 1 ? nodes.find((n) => n.id === selectedIds[0]) : undefined;
+  /** GAP2-P1：多选时把对齐 / 分布工具条放在 Inspector 顶部。 */
+  const alignBar = selectedIds.length > 1 ? <AlignBar /> : null;
 
   if (!single) {
     return (
       <section className="inspector">
+        {alignBar}
         <div className="insp-head">页面</div>
         <div className="insp-section">
           <div className="insp-title">画布</div>
@@ -101,6 +105,7 @@ export default function Inspector() {
 
   return (
     <section className="inspector">
+      {alignBar}
       <div className="insp-head">{head}</div>
 
       {groupNode ? (
