@@ -99,7 +99,17 @@ export interface ChartNode extends BaseNode {
   fontSize?: number;                    // 标签字号，默认 12
 }
 
-export type Node = TextNode | ImageNode | ShapeNode | LineNode | GroupNode | TableNode | ChartNode;
+export interface MediaNode extends BaseNode {
+  type: 'media';
+  media: 'video' | 'audio';
+  src: string;              // data URL 或 http(s) URL
+  poster?: string;          // video 封面（data URL，可选）
+  autoplay?: boolean;
+  loop?: boolean;
+  controls?: boolean;       // 默认 true
+}
+
+export type Node = TextNode | ImageNode | ShapeNode | LineNode | GroupNode | TableNode | ChartNode | MediaNode;
 
 export interface Slide {
   id: ID;

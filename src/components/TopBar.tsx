@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Box, Node, ShapeNode } from '../model/types';
+import type { Box, MediaNode, Node, ShapeNode } from '../model/types';
 import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
-import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, createChartNode } from '../model/factory';
+import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, createChartNode, createMediaNode } from '../model/factory';
 import { SMART_ART_KINDS, createSmartArt } from '../model/factory';
 import type { SmartArtKind } from '../model/factory';
 import { centeredBox, fileToDataUrl } from '../utils/image';
@@ -36,6 +36,11 @@ const CHART_H = 300;
 /** GAP1C：关系图（SmartArt 近似）的默认占位框。 */
 const SMART_W = 760;
 const SMART_H = 380;
+/** GAP1D：媒体节点的默认占位框（video 16:9；audio 扁条）。 */
+const MEDIA_VIDEO_W = 640;
+const MEDIA_VIDEO_H = 360;
+const MEDIA_AUDIO_W = 640;
+const MEDIA_AUDIO_H = 72;
 
 /** 插入表格的默认规格（任务书 B1：3×3、列宽均分、行高 40）。 */
 const TABLE_ROWS = 3;
@@ -157,6 +162,10 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const [smartPanel, setSmartPanel] = useState(false);
   const [smartPos, setSmartPos] = useState<{ left: number; top: number } | null>(null);
   const smartBtnRef = useRef<HTMLButtonElement | null>(null);
+  /** GAP1D：媒体（视频 / 音频）下拉面板。同 smartPanel，fixed + 视口坐标。 */
+  const [mediaPanel, setMediaPanel] = useState(false);
+  const [mediaPos, setMediaPos] = useState<{ left: number; top: number } | null>(null);
+  const mediaBtnRef = useRef<HTMLButtonElement | null>(null);
   /** 导出结果提示（实际体积）。空 = 不显示。 */
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -370,6 +379,35 @@ export default function TopBar({ onPresent }: TopBarProps) {
     setSmartPanel(false);
   };
 
+  /**
+   * GAP1D：插入媒体占位节点（空 src）。media 属 assertNode 未收录的类型（同 chart），
+   * 所以走 replaceDoc 整文档替换（applyDoc 一步撤销），随后恢复当前页与选区。
+   * 真正的 src 由 Inspector 的 MediaSection 输入（data URL 或 URL）。
+   */
+  const insertMedia = (kind: MediaNode['media']) => {
+    const state = useDocStore.getState();
+    const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!slide) return;
+    const w = kind === 'audio' ? MEDIA_AUDIO_W : MEDIA_VIDEO_W;
+    const h = kind === 'audio' ? MEDIA_AUDIO_H : MEDIA_VIDEO_H;
+    const box = avoidOverlap(
+      { x: Math.round((page.w - w) / 2), y: Math.round((page.h - h) / 2), w, h },
+      currentNodes(),
+    );
+    const node = createMediaNode(box, kind, '');
+    const slides = state.doc.slides.map((s) =>
+      s.id === slide.id ? { ...s, nodes: [...s.nodes, node] } : s,
+    );
+    replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    setCurrentSlide(slide.id);
+    select(node.id);
+    setMediaPanel(false);
+  };
+
   const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = ''; // 允许连续选同一个文件
@@ -578,6 +616,26 @@ export default function TopBar({ onPresent }: TopBarProps) {
       document.removeEventListener('keydown', onKey);
     };
   }, [smartPanel]);
+
+  /** GAP1D：媒体面板开着时，点外面 / Esc 关掉（照 smartPanel 的写法）。 */
+  useEffect(() => {
+    if (!mediaPanel) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && typeof target.closest === 'function' &&
+          (target.closest('.media-panel') || target.closest('[data-insert-media]'))) return;
+      setMediaPanel(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMediaPanel(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [mediaPanel]);
 
   /** 面板开着时：点面板外面 / 按 Esc 关掉（照模板面板的写法）。 */
   useEffect(() => {
@@ -818,6 +876,63 @@ export default function TopBar({ onPresent }: TopBarProps) {
                 <span className="smart-menu-hint">{spec.hint}</span>
               </button>
             ))}
+          </div>
+        ) : null}
+        {/* GAP1D：媒体按钮，仍放插入组最后（关系图之后），既有按钮序号不变。 */}
+        <button
+          ref={mediaBtnRef}
+          type="button"
+          className={mediaPanel ? 'tb-btn tb-btn--on' : 'tb-btn'}
+          data-insert-media="true"
+          onClick={() => {
+            if (mediaPanel) {
+              setMediaPanel(false);
+              return;
+            }
+            const el = mediaBtnRef.current;
+            if (el !== null) {
+              const rect = el.getBoundingClientRect();
+              setMediaPos({ left: Math.round(rect.left), top: Math.round(rect.bottom + 6) });
+            }
+            setMediaPanel(true);
+          }}
+          title="媒体：插入视频 / 音频（原生 video / audio）"
+          aria-haspopup="menu"
+          aria-expanded={mediaPanel}
+        >
+          媒体
+        </button>
+        {mediaPanel ? (
+          <div
+            className="media-panel"
+            data-media-panel="true"
+            role="menu"
+            aria-label="插入媒体"
+            style={
+              mediaPos === null
+                ? { position: 'fixed' }
+                : { position: 'fixed', left: mediaPos.left, top: mediaPos.top }
+            }
+          >
+            <div className="media-panel-title">媒体</div>
+            <button
+              type="button"
+              className="media-menu-item"
+              role="menuitem"
+              data-media-kind="video"
+              onClick={() => insertMedia('video')}
+            >
+              视频
+            </button>
+            <button
+              type="button"
+              className="media-menu-item"
+              role="menuitem"
+              data-media-kind="audio"
+              onClick={() => insertMedia('audio')}
+            >
+              音频
+            </button>
           </div>
         ) : null}
       </div>

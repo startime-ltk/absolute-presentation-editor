@@ -9,7 +9,7 @@
  * 各类型的字段细节全部在 `inspector/` 下，本文件不再出现任何具体字段布局。
  */
 
-import type { ChartNode, Node, Slide, Theme } from '../model/types';
+import type { ChartNode, MediaNode, Node, Slide, Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
 import { THEME_PRESETS } from '../model/factory';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
@@ -21,6 +21,7 @@ import ChartSection from './inspector/ChartSection';
 import GroupSection from './inspector/GroupSection';
 import ImageSection from './inspector/ImageSection';
 import LineSection from './inspector/LineSection';
+import MediaSection from './inspector/MediaSection';
 import ShapeSection from './inspector/ShapeSection';
 import TableSection from './inspector/TableSection';
 import { NumField } from './inspector/NumField';
@@ -34,6 +35,7 @@ const TYPE_LABEL: Record<string, string> = {
   table: '表格',
   group: '组合',
   chart: '图表',
+  media: '媒体',
 };
 
 const SWATCHES: ReadonlyArray<{ key: keyof Theme['colors']; label: string }> = [
@@ -185,6 +187,7 @@ export default function Inspector() {
   const groupNode = single.type === 'group' ? single : null;
   const tableNode = single.type === 'table' ? single : null;
   const chartNode = single.type === 'chart' ? single : null;
+  const mediaNode = single.type === 'media' ? single : null;
 
   /**
    * GAP1B：chart 字段不在 ops.NodePatch 交集内，且 ops.assertNode 不认 chart 类型，
@@ -205,6 +208,24 @@ export default function Inspector() {
       slides,
     });
     // replaceDoc 把当前页切到首页；这里恢复用户正在看的那一页（不进历史）。
+    setCurrentSlide(current.id);
+  };
+
+  /** GAP1D：media 同理 —— assertNode 不认 media，走整文档替换 + 恢复当前页（一步撤销）。 */
+  const patchMedia = (p: Partial<MediaNode>): void => {
+    const state = useDocStore.getState();
+    const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!current) return;
+    const slides = state.doc.slides.map((s) =>
+      s.id !== current.id
+        ? s
+        : { ...s, nodes: s.nodes.map((n): Node => (n.id === id ? ({ ...n, ...p } as Node) : n)) },
+    );
+    replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
     setCurrentSlide(current.id);
   };
 
@@ -274,6 +295,8 @@ export default function Inspector() {
       ) : null}
 
       {chartNode ? <ChartSection node={chartNode} theme={theme} onPatch={patchChart} /> : null}
+
+      {mediaNode ? <MediaSection node={mediaNode} onPatch={patchMedia} /> : null}
     </section>
   );
 }

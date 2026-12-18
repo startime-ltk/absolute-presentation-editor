@@ -19,6 +19,7 @@ import type {
   ChartNode,
   ImageNode,
   LineNode,
+  MediaNode,
   Node,
   ShapeNode,
   TableNode,
@@ -493,6 +494,79 @@ const LINE_ARROW_CSS = `
 `;
 
 // ─────────────────────────────────────────────────────────────────────────────
+// GAP1D：媒体节点（video / audio）—— 原生 <video> / <audio>，零第三方播放器
+//
+// NodeView 与 renderHTML 共用同一套属性映射（mediaAttrs）和同一组样式常量
+// （mediaVideoStyle / mediaAudioStyle / mediaEmptyStyle），两边逐条一致。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 空 src 占位框文字（NodeView 与 renderHTML 共用）。 */
+export const MEDIA_EMPTY_TEXT = '未选择媒体';
+
+export interface MediaAttrs {
+  media: 'video' | 'audio';
+  src: string;
+  controls: boolean;
+  autoplay: boolean;
+  loop: boolean;
+  poster: string | undefined;
+}
+
+/**
+ * 节点 → 原生媒体元素的统一属性映射。
+ * controls 默认 true（只有显式 false 才关）；autoplay / loop 默认 false；
+ * poster 只有 video 才生效（audio 没有这个属性）。
+ */
+export const mediaAttrs = (node: MediaNode): MediaAttrs => ({
+  media: node.media === 'audio' ? 'audio' : 'video',
+  src: typeof node.src === 'string' ? node.src : '',
+  controls: node.controls !== false,
+  autoplay: node.autoplay === true,
+  loop: node.loop === true,
+  poster:
+    node.media !== 'audio' && typeof node.poster === 'string' && node.poster.length > 0
+      ? node.poster
+      : undefined,
+});
+
+/** video：填满 box，object-fit: contain（不裁切）。 */
+export const mediaVideoStyle: CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  top: 0,
+  width: '100%',
+  height: '100%',
+  objectFit: 'contain',
+  display: 'block',
+};
+
+/** audio：宽度 100%，高度按 box。 */
+export const mediaAudioStyle: CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  top: 0,
+  width: '100%',
+  height: '100%',
+  display: 'block',
+};
+
+/** 空 src 占位框：虚线边框 + 居中「未选择媒体」。 */
+export const mediaEmptyStyle = (theme: Theme): CSSProperties => ({
+  position: 'absolute',
+  left: 0,
+  top: 0,
+  width: '100%',
+  height: '100%',
+  boxSizing: 'border-box',
+  border: `1px dashed ${theme.colors.muted}`,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  color: theme.colors.muted,
+  fontSize: 13,
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 各类型节点内容
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -570,6 +644,41 @@ function ChartContent({ node, theme }: { node: ChartNode; theme: Theme }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** 媒体内容（GAP1D）：原生 <video> / <audio>；空 src 画虚线占位框，不崩。 */
+function MediaContent({ node, theme }: { node: MediaNode; theme: Theme }) {
+  const a = mediaAttrs(node);
+  if (a.src.length === 0) {
+    return (
+      <div data-media-empty="true" data-media-kind={a.media} style={mediaEmptyStyle(theme)}>
+        {MEDIA_EMPTY_TEXT}
+      </div>
+    );
+  }
+  if (a.media === 'audio') {
+    return (
+      <audio
+        src={a.src}
+        controls={a.controls}
+        autoPlay={a.autoplay}
+        loop={a.loop}
+        preload="none"
+        style={mediaAudioStyle}
+      />
+    );
+  }
+  return (
+    <video
+      src={a.src}
+      controls={a.controls}
+      autoPlay={a.autoplay}
+      loop={a.loop}
+      poster={a.poster}
+      preload="none"
+      style={mediaVideoStyle}
+    />
   );
 }
 
@@ -1005,6 +1114,8 @@ function renderContent(
       return <LineContent node={node} theme={theme} />;
     case 'chart':
       return <ChartContent node={node} theme={theme} />;
+    case 'media':
+      return <MediaContent node={node} theme={theme} />;
     case 'group':
       return <GroupContent theme={theme} children={node.children.length} />;
     case 'table':

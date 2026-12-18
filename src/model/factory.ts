@@ -15,6 +15,7 @@ import type {
   ID,
   ImageNode,
   LineNode,
+  MediaNode,
   Node,
   ShapeNode,
   Slide,
@@ -258,6 +259,29 @@ export const createChartNode = (box: Box, chart: ChartNode['chart'] = 'bar'): Ch
   color: '@accent',
   showValues: false,
   fontSize: 12,
+});
+
+/** GAP1D：媒体节点可选类型（TopBar 面板按这个顺序出按钮）。 */
+export const MEDIA_KINDS: ReadonlyArray<{ id: MediaNode['media']; label: string }> = [
+  { id: 'video', label: '视频' },
+  { id: 'audio', label: '音频' },
+];
+
+/**
+ * GAP1D：新建媒体节点。默认 video + 空 src（渲染层画「未选择媒体」占位框）。
+ * box 省略时用 16:9 的 640×360；controls 默认 true（渲染层以 controls !== false 判）。
+ */
+export const createMediaNode = (
+  box: Box = { x: 0, y: 0, w: 640, h: 360 },
+  media: MediaNode['media'] = 'video',
+  src = '',
+): MediaNode => ({
+  id: uid('n'),
+  type: 'media',
+  box: cloneBox(box),
+  media,
+  src,
+  controls: true,
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

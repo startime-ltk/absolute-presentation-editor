@@ -12,6 +12,7 @@ import { suite, check } from './runner.mjs';
 import { runGap2 } from './verify-gap2.mjs';
 import { runGap2B } from './verify-gap2b.mjs';
 import { runGap1C } from './verify-gap1c.mjs';
+import { runGap1D } from './verify-gap1d.mjs';
 import { runGap3 } from './verify-gap3.mjs';
 import { runChart } from './verify-chart.mjs';
 import { openTarget, sleep } from './cdp.mjs';
@@ -471,6 +472,9 @@ export async function runGroups(c) {
 
   // ── GAP1C：SmartArt 近似 / 基础页切换 / 对象进场动画 ──────────────────────
   await runGap1C(c);
+
+  // ── GAP1D：音视频节点（video / audio）─────────────────────────────────────
+  await runGap1D(c);
 
   check('全程零未捕获异常 / 零 console.error', realProblems(problems).length === 0, { problems: realProblems(problems).slice(0, 6) });
   void tableOf;

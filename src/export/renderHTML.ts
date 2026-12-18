@@ -35,6 +35,7 @@ import type {
   Doc,
   ImageNode,
   LineNode,
+  MediaNode,
   Node,
   ShapeNode,
   Slide,
@@ -44,7 +45,19 @@ import type {
   TextRun,
   Theme,
 } from '../model/types';
-import { alignToFlex, chartLayout, resolveColor, shapeClipPath, textBoxStyle, valignToFlex } from '../components/NodeView';
+import {
+  MEDIA_EMPTY_TEXT,
+  alignToFlex,
+  chartLayout,
+  mediaAttrs,
+  mediaAudioStyle,
+  mediaEmptyStyle,
+  mediaVideoStyle,
+  resolveColor,
+  shapeClipPath,
+  textBoxStyle,
+  valignToFlex,
+} from '../components/NodeView';
 import { tableCellGrid } from '../model/ops';
 import { DEFAULT_PRINT_OPTIONS, EMBED_FONT_FAMILY, buildStyleSheet } from './styleSheet';
 import type { PrintOptions } from './styleSheet';
@@ -456,6 +469,26 @@ const renderChart = (node: ChartNode, theme: Theme): string => {
 };
 
 /**
+ * GAP1D：媒体节点 → 原生 <video> / <audio>。
+ * 属性映射与 NodeView.MediaContent 共用 mediaAttrs（controls 默认 true，autoplay/loop 默认 false）。
+ * 空 src 输出与编辑器同款的虚线占位框；preload="none" 与编辑器侧一致（不预加载）。
+ */
+const renderMedia = (node: MediaNode, theme: Theme): string => {
+  const a = mediaAttrs(node);
+  if (a.src.length === 0) {
+    return `<div data-media-empty="true" data-media-kind="${a.media}"${styleAttr(mediaEmptyStyle(theme))}>${escapeHtml(MEDIA_EMPTY_TEXT)}</div>`;
+  }
+  const attrs: string[] = [`src="${escapeAttr(a.src)}"`];
+  if (a.controls) attrs.push('controls');
+  if (a.autoplay) attrs.push('autoplay');
+  if (a.loop) attrs.push('loop');
+  if (a.poster !== undefined) attrs.push(`poster="${escapeAttr(a.poster)}"`);
+  attrs.push('preload="none"');
+  const style = a.media === 'audio' ? mediaAudioStyle : mediaVideoStyle;
+  return `<${a.media} ${attrs.join(' ')}${styleAttr(style)}></${a.media}>`;
+};
+
+/**
  * 单个节点 → HTML。
  *
  * 根元素复刻 NodeView 的 rootStyle：绝对定位、尺寸 = box、box-sizing、rotate、opacity、zIndex = 数组下标。
@@ -481,6 +514,9 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
       break;
     case 'chart':
       content = renderChart(node, theme);
+      break;
+    case 'media':
+      content = renderMedia(node, theme);
       break;
     case 'table':
       content = renderTable(node, theme);

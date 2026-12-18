@@ -17,6 +17,7 @@ import type {
   ID,
   ImageNode,
   LineNode,
+  MediaNode,
   Node,
   ShapeNode,
   Slide,
@@ -80,6 +81,14 @@ const intMin = (v: unknown, min: number, fallback: number): number => {
 
 const bool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
 
+/** GAP1D：媒体节点的布尔字段容错 —— 布尔值原样，字符串 "true"/"false" 也认（其余当没写）。 */
+const boolFlex = (v: unknown): boolean | undefined => {
+  if (typeof v === 'boolean') return v;
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  return undefined;
+};
+
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => {
   if (typeof v !== 'string') return fallback;
   return (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
@@ -114,6 +123,7 @@ const SHAPES = [
 ] as const;
 const FITS = ['cover', 'contain'] as const;
 const CHART_TYPES = ['bar', 'line', 'pie'] as const;
+const MEDIA_KINDS = ['video', 'audio'] as const;
 const ANIMS = ['fadeIn', 'slideUp', 'zoomIn'] as const;
 const TRANSITIONS = ['fade', 'slide'] as const;
 
@@ -381,6 +391,23 @@ const normalizeNode = (raw: unknown): Node | null => {
       if (typeof raw.color === 'string' && raw.color.length > 0) node.color = raw.color;
       const showValues = bool(raw.showValues);
       if (showValues !== undefined) node.showValues = showValues;
+      return node;
+    }
+    case 'media': {
+      const f = baseFields(raw, { x: 0, y: 0, w: 640, h: 360 });
+      const node: MediaNode = {
+        ...f,
+        type: 'media',
+        media: oneOf(raw.media, MEDIA_KINDS, 'video'),
+        src: str(raw.src, ''),
+      };
+      if (typeof raw.poster === 'string' && raw.poster.length > 0) node.poster = raw.poster;
+      const autoplay = boolFlex(raw.autoplay);
+      if (autoplay !== undefined) node.autoplay = autoplay;
+      const loop = boolFlex(raw.loop);
+      if (loop !== undefined) node.loop = loop;
+      const controls = boolFlex(raw.controls);
+      if (controls !== undefined) node.controls = controls;
       return node;
     }
     default:

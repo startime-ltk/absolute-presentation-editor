@@ -78,8 +78,9 @@ body {
   flex: 0 0 auto;
   height: 26px;
   /* GAP2B：顶栏按钮多了一个「标尺」后，10px 内边距会把末尾的「放映」挤出 1440px 视口；
-     GAP1C：再加「关系图 ▾」后 8px 仍会把放映挤出（右缘 1472 > 1440），再收到 5px 收回 138px。 */
-  padding: 0 5px;
+     GAP1C：再加「关系图 ▾」后 8px 仍会把放映挤出（右缘 1472 > 1440），再收到 5px 收回 138px。
+     GAP1D：再加「媒体」后 scrollWidth 1466 > 1440（放映 right 1380 仍在视口内），再收到 4px 消掉残余溢出。 */
+  padding: 0 4px;
   border: 1px solid var(--bar-3);
   border-radius: var(--r);
   background: var(--bar-2);
@@ -1239,3 +1240,54 @@ body {
 .smart-menu-item:hover { border-color: var(--accent); background: rgba(168, 68, 42, 0.06); }
 .smart-menu-label { font-size: 12px; }
 .smart-menu-hint { font-size: 10.5px; color: var(--ink-2); }
+
+/* ── GAP1D 新增：媒体（视频 / 音频）面板 + Inspector 地址输入框 ─────────────── */
+
+.media-panel {
+  position: fixed;
+  z-index: 9600;
+  width: 180px;
+  padding: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+  user-select: none;
+}
+
+.media-panel-title {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 11px;
+  letter-spacing: 0.4px;
+}
+
+.media-menu-item {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+.media-menu-item:hover { border-color: var(--accent); background: rgba(168, 68, 42, 0.06); }
+
+.media-src-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.media-src-input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px rgba(168, 68, 42, 0.14); }

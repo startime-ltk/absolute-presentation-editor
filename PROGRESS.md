@@ -1065,3 +1065,11 @@ S16 的 `src/export/pptx.ts` / `src/import/` / `src/export/zip.ts` / `src/utils/
 验收：tsc 0 / build:desktop 0 / e2e 154/154（125 + 29 GAP1C）/ verify-shapes 68/68。
 坑 74：新增「关系图」按钮又挤爆顶栏（scrollW 1564 > 1440，放映按钮 right=1472 被挤出，GAP3 8 条挂）→ .tb-btn padding 8→5px 修复，加 GAP1C-P1-6 断言复验。
 坑 75：setSlideTransition 必须定义在 `if (!single)` early return 之前，否则页面态 onClick 闭包 TDZ ReferenceError。
+
+**二十四节续 5 · GAP1D 音视频节点（2026-12-18，v2.7 轮）**
+
+MediaNode（video/audio）：原生 <video>/<audio> + mediaAttrs 单一源（NodeView 与 renderHTML 共用）；空 src 虚线占位 data-media-empty；factory createMediaNode + serialize media 归一（枚举/布尔字符串容错）；TopBar data-insert-media → data-media-kind；Inspector MediaSection（data-media-src/file/autoplay/loop/controls/poster/type）。
+验收：tsc 0 / build 0 / e2e 191/191（154+37）/ verify-shapes 68/68。
+坑 76：media 不在 ops.assertNode（ops 禁改）→ 插入/修改都走 replaceDoc + setCurrentSlide（同 chart 路径），不要对 media 调 updateNode/setBox。
+坑 77：顶栏加第 N 个按钮 scrollW 1466>1440 → .tb-btn padding 5→4px（present right=1334≤1440）。每加按钮必复验 GAP1D-P1-2/GAP1C-P1-6。
+PTTX limitation：media 无原生嵌入 → nodeXml default 分支跳过计入 unrecognized（不崩），导回 APE 无损，PowerPoint 端丢失。
