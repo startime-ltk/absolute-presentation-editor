@@ -9,7 +9,19 @@ import { flushSave, useDocStore } from './store/docStore';
 import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
 import { useUiStore } from './store/uiStore';
 import { renderDocHTML } from './export/renderHTML';
-import type { Doc } from './model/types';
+import type { Doc, Node, Slide } from './model/types';
+
+/** GAP2C-P1：字数统计 —— TextNode 的 runs + TableNode 的 cell 文本，只数非空白字符。 */
+const countTextChars = (text: string): number => text.replace(/\s/g, '').length;
+
+const countNodeChars = (node: Node): number => {
+  if (node.type === 'text') return countTextChars(node.runs.map((r) => r.t).join(''));
+  if (node.type === 'table') return node.cells.reduce((sum, cell) => sum + countTextChars(cell.t), 0);
+  return 0;
+};
+
+const countSlideChars = (slide: Slide): number =>
+  slide.nodes.reduce((sum, node) => sum + countNodeChars(node), 0);
 
 export default function App() {
   // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y（输入态自动让路给浏览器）。
@@ -69,6 +81,10 @@ export default function App() {
 
   const index = slides.findIndex((s) => s.id === currentSlideId);
   const pageNo = index < 0 ? 1 : index + 1;
+  // GAP2C-P1：字数实时跟着 doc 算；本页 = 当前 slide，总计 = 全部 slide。
+  const currentSlide = index < 0 ? undefined : slides[index];
+  const pageChars = currentSlide ? countSlideChars(currentSlide) : 0;
+  const totalChars = slides.reduce((sum, s) => sum + countSlideChars(s), 0);
 
   return (
     <div className="ape-app">
@@ -93,6 +109,8 @@ export default function App() {
         </span>
         <span className="ape-status-dot">·</span>
         <span>缩放 {Math.round(zoom * 100)}%</span>
+        <span className="ape-status-dot">·</span>
+        <span data-word-count="true" data-word-total={totalChars} data-word-page={pageChars}>字数 {totalChars}（本页 {pageChars}）</span>
       </footer>
       {presentHTML === null ? null : <Present html={presentHTML} onClose={closePresent} />}
     </div>

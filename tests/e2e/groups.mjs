@@ -14,6 +14,7 @@ import { runGap2B } from './verify-gap2b.mjs';
 import { runGap1C } from './verify-gap1c.mjs';
 import { runGap1D } from './verify-gap1d.mjs';
 import { runGap1E } from './verify-gap1e.mjs';
+import { runGap2C } from './verify-gap2c.mjs';
 import { runGap3 } from './verify-gap3.mjs';
 import { runChart } from './verify-chart.mjs';
 import { openTarget, sleep } from './cdp.mjs';
@@ -479,6 +480,9 @@ export async function runGroups(c) {
 
   // ── GAP1E：版式模板（母版轻量替代）─────────────────────────────────────────
   await runGap1E(c);
+
+  // ── GAP2C：字数统计（App 状态栏）+ 幻灯片节（slide.section + 节标题）───────
+  await runGap2C(c);
 
   check('全程零未捕获异常 / 零 console.error', realProblems(problems).length === 0, { problems: realProblems(problems).slice(0, 6) });
   void tableOf;

@@ -98,6 +98,27 @@ export default function Inspector() {
     setCurrentSlide(current.id);
   };
 
+  /**
+   * GAP2C-P2：当前页节名。Slide.section 没有 store action → replaceDoc 整文档替换（applyDoc 一步撤销），
+   * 再把 currentSlideId 还原到当前页（replaceDoc 会把它设到 slides[0]）。空字符串 = 无节（删掉字段）。
+   */
+  const setSlideSection = (value: string): void => {
+    const state = useDocStore.getState();
+    const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!current) return;
+    if ((current.section ?? '') === value) return;
+    const next: Slide = { ...current };
+    if (value.length > 0) next.section = value;
+    else delete next.section;
+    const slides = state.doc.slides.map((s) => (s.id === current.id ? next : s));
+    replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    setCurrentSlide(current.id);
+  };
+
   const nodes = slide ? slide.nodes : [];
   const single = selectedIds.length === 1 ? nodes.find((n) => n.id === selectedIds[0]) : undefined;
   /** GAP2-P1：多选时把对齐 / 分布工具条放在 Inspector 顶部。 */
@@ -143,6 +164,19 @@ export default function Inspector() {
               </button>
             ))}
           </div>
+        </div>
+        {/* GAP2C-P2：当前页节名（相邻同 section 算一节；空 = 无节）。改值走 replaceDoc，一步撤销。 */}
+        <div className="insp-section">
+          <div className="insp-title">节</div>
+          <input
+            className="num-input"
+            data-slide-section="true"
+            type="text"
+            aria-label="当前页节名"
+            placeholder="未分节"
+            value={slide?.section ?? ''}
+            onChange={(e) => setSlideSection(e.target.value)}
+          />
         </div>
         <div className="insp-section">
           <div className="insp-title">主题色板</div>

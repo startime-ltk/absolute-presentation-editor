@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { Node, Slide, Theme } from '../model/types';
 import { useDocStore } from '../store/docStore';
@@ -331,22 +331,33 @@ export default function Thumbnails() {
         onPointerUp={(event) => finish(event, true)}
         onPointerCancel={(event) => finish(event, false)}
       >
-        {slides.map((slide, index) => (
-          <Thumb
-            key={slide.id}
-            slide={slide}
-            index={index}
-            pageW={page.w}
-            pageH={page.h}
-            theme={theme}
-            current={slide.id === currentSlideId}
-            deletable={deletable}
-            dragging={slide.id === dragId}
-            onSelect={setCurrentSlide}
-            onRemove={removeSlide}
-            onPointerDown={handleThumbDown}
-          />
-        ))}
+        {slides.map((slide, index) => {
+          // GAP2C-P2：相邻同 section 算一节，只在该节第一张缩略图上方显示节标题。
+          const sectionName = slide.section ?? '';
+          const showSection = sectionName.length > 0 && (index === 0 || (slides[index - 1].section ?? '') !== sectionName);
+          return (
+            <Fragment key={slide.id}>
+              {showSection ? (
+                <div className="thumb-section-header" data-section-header={sectionName}>
+                  {sectionName}
+                </div>
+              ) : null}
+              <Thumb
+                slide={slide}
+                index={index}
+                pageW={page.w}
+                pageH={page.h}
+                theme={theme}
+                current={slide.id === currentSlideId}
+                deletable={deletable}
+                dragging={slide.id === dragId}
+                onSelect={setCurrentSlide}
+                onRemove={removeSlide}
+                onPointerDown={handleThumbDown}
+              />
+            </Fragment>
+          );
+        })}
       </div>
       {line === null ? null : (
         <div

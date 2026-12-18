@@ -466,6 +466,8 @@ const normalizeSlide = (raw: unknown): Slide | null => {
   // GAP1C：页切换效果可选；非法值当没写。
   const transition = oneOfOptional(raw.transition, TRANSITIONS);
   if (transition !== undefined) slide.transition = transition;
+  // GAP2C：节名可选；只有非空字符串才写入（空串 = 无节，旧文档没有该字段保持 undefined）。
+  if (typeof raw.section === 'string' && raw.section.length > 0) slide.section = raw.section;
   return slide;
 };
 

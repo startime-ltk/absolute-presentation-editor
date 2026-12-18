@@ -1079,3 +1079,9 @@ PTTX limitation：media 无原生嵌入 → nodeXml default 分支跳过计入 u
 4 套轻量版式（cover/title-content/two-col/end）：factory createLayoutNodes(layout,page) 纯函数、全用现有 TextNode/ShapeNode + 主题引用；TopBar data-layout-trigger 面板，replaceDoc 整页替换一步撤销（无 confirm，Ctrl+Z 回退）；未改 types.ts。
 验收：tsc 0 / build 0 / e2e 217/217（191+26）/ verify-shapes 68/68。
 坑 78：顶栏 padding 已从 10px 一路收到 3px（每次加按钮都挤、每次都要复验 [data-ape-present] right≤1440 + scrollW=clientW）。再添按钮前先跑 GAP1E-P1-2 / GAP1C-P1-6 / GAP1D-P1-2。
+
+**二十四节续 7 · GAP2C 字数统计 + 幻灯片节（2026-12-18，v2.7 轮）**
+
+P1 字数统计：App 状态栏 data-word-count「字数 N（本页 M）」，TextNode runs + TableNode cells 非空白字符，doc 变即重算。
+P2 幻灯片节：Slide.section?: string（唯一契约改动）+ 空串=无节（delete）+ Inspector data-slide-section（replaceDoc 一步撤销）+ Thumbnails 相邻同 section 只在首张渲染 data-section-header。
+验收：tsc 0 / build 0 / e2e 247/247（217+30）/ verify-shapes 68/68。
