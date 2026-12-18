@@ -13,7 +13,7 @@
 
 ## 下载
 
-- **APE-Windows-x64.zip（106.6 MB）**：解压后双击 `APE.exe` 即用。已用自签名代码签名证书（CN=APE）签名，本机信任存储已安装，签名验证 Valid
+- **APE-Windows-x64.zip（106.6 MB）**：解压后双击 `APE.exe` 即用。未签名，首次运行遇到 SmartScreen 提示请点「更多信息 → 仍要运行」
 
 ## 功能
 
