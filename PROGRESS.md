@@ -1009,3 +1009,24 @@ S16 的 `src/export/pptx.ts` / `src/import/` / `src/export/zip.ts` / `src/utils/
 现象：`node -e "const asar=require('@electron/asar'); ...extractFile(p, '\\dist-electron\\electron\\main.js')..."` 在 PowerShell 下反复丢反斜杠/引号，报 `Expected ',', got ':'` 或 `was not found in this archive`。
 解法：多行 node 逻辑一律写成 `.mjs` 脚本文件再执行（`temp/desktop-fix/check-asar*.mjs`）。这与坑 43 同理（命令行拼字符串只适合极短代码）。
 
+---
+
+## 二十三节 · 桌面版「打不开」根因（2026-12-18）
+
+**坑 68：F:\deepseekharne-workspace 的目录 ACL 导致 Chromium 启动即 0xc0000005 崩溃**
+
+现象：桌面版 APE.exe 双击无反应。WER: Application Error, APE.exe, 0xc0000005, 偏移 0x7ff6ccb（Electron 45）/ 0x21c3c6b（Electron 28），出错模块 APE.exe 自身。无 stderr 无崩溃转储。
+对照实验（同一 exe，hash 一致）：
+- F:\deepseekharne-workspace\APE\APE.exe → 崩溃
+- F:\deepseekharne-workspace\APE-copy\APE.exe → 崩溃
+- F:\deepseekharne-workspace2\APE-test\APE.exe → 存活
+- F:\APE-test\APE.exe → 存活
+- C:\APE-test\APE.exe / C:\x\APE-test\APE.exe → 存活
+- notepad 用同方式 WMI 启动 → 存活 30 秒（证明不是环境杀 GUI）
+- Edge 正常窗口 → 存活（证明 Chromium 内核没问题）
+
+**根因**：F:\deepseekharne-workspace 的 DACL 有 11 条（含 `Everyone DeleteSubdirectoriesAndFiles Deny` + 沙箱 SID `S-1-4-756343671-350054243` 的 Allow），普通目录 5 条——这是沙箱给工作区目录加的安全描述符，Chromium 在该目录树下启动即崩。
+
+**解法**：桌面版装到普通目录 `C:\APE\`，桌面快捷方式指向 `C:\APE\APE.exe`。实测 explorer 双击等效启动 → 4 进程、窗口标题 APE、CDP 页面正常、30 秒稳定。
+**不要把 APE 放回 F:\deepseekharne-workspace 目录下。**
+（附：Electron 28 → 45.8.2 的升级也做了并保留，Release zip 已更新为 Electron 45 版 155.3MB。）
