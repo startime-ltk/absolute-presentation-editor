@@ -1005,3 +1005,110 @@ body {
 .find-btn--primary:hover { background: #93391f; color: #fff; }
 
 .find-status { margin-top: 2px; color: var(--ink-2); font-size: 10.5px; }
+
+/* ── GAP3 新增：备注面板 / 演讲者视图 / 放映画笔 ───────────────────────────── */
+
+/* P1：备注面板（fixed 浮层，避开顶栏 overflow 裁切） */
+.notes-panel {
+  position: fixed;
+  right: 236px;
+  bottom: 34px;
+  z-index: 9550;
+  width: 380px;
+  padding: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  user-select: none;
+}
+
+.notes-head { display: flex; align-items: center; justify-content: space-between; }
+.notes-title { color: var(--ink-2); font-size: 11px; letter-spacing: 0.4px; }
+.notes-hint { color: var(--ink-3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+
+.notes-input {
+  width: 100%;
+  min-height: 110px;
+  padding: 6px 7px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+  user-select: text;
+}
+.notes-input:focus { outline: none; border-color: var(--accent); }
+
+/* P2：演讲者视图——iframe 缩到左侧，右侧 420px 面板 */
+.ape-present--speaker .ape-present-frame { width: calc(100% - 420px); }
+
+.speaker-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 420px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #1c1a17;
+  color: #ece7dc;
+  border-left: 1px solid #3b3733;
+  overflow: auto;
+}
+
+.speaker-head { display: flex; align-items: baseline; justify-content: space-between; }
+.speaker-title { font-size: 13px; letter-spacing: 0.05em; color: #b8b2a8; }
+.speaker-timer { font-size: 24px; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+.speaker-pos { color: #b8b2a8; font-size: 12px; font-variant-numeric: tabular-nums; }
+.speaker-block { display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+.speaker-label { color: #b8b2a8; font-size: 11px; letter-spacing: 0.06em; }
+.speaker-notes { white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
+.speaker-next-block { flex: 1 1 auto; }
+.speaker-next-frame { width: 100%; height: 240px; border: 1px solid #3b3733; background: #14130f; pointer-events: none; }
+.speaker-next-empty { color: #b8b2a8; font-size: 12px; }
+
+/* P3：放映画笔——全屏 canvas 覆盖层（只在画笔模式挂载） */
+.ape-pen-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.ape-pen-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 5px 12px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.ape-present-hint {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  z-index: 1;
+  color: rgba(236, 231, 220, 0.45);
+  font-size: 11px;
+  pointer-events: none;
+}

@@ -19,6 +19,7 @@ import { importPptx } from '../import/pptx';
 import TopBarTemplates from './TopBarTemplates';
 import { SHAPE_LIBRARY } from './NodeView';
 import FindReplaceDialog from './FindReplaceDialog';
+import NotesPanel from './NotesPanel';
 import { isDesktop } from '../storage/adapter';
 import { setCurrentPath } from '../storage/desktop';
 
@@ -114,6 +115,8 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const toggleGrid = useUiStore((s) => s.toggleGrid);
   const showFind = useUiStore((s) => s.showFind);
   const toggleFind = useUiStore((s) => s.toggleFind);
+  /** GAP3-P1：备注面板开关（TopBar 本地状态；面板是浮动层）。 */
+  const [showNotes, setShowNotes] = useState(false);
 
   const fileRef = useRef<HTMLInputElement | null>(null);
   /** S16：导入 PPTX 的隐藏文件输入。 */
@@ -725,6 +728,19 @@ export default function TopBar({ onPresent }: TopBarProps) {
         </button>
       </div>
 
+      {/* GAP3-P1：备注面板开关（面板本体是 fixed 浮层，见文件末尾） */}
+      <div className="tb-group" data-gap3-tools="true">
+        <button
+          type="button"
+          className={showNotes ? 'tb-btn tb-btn--on' : 'tb-btn'}
+          data-toggle-notes="true"
+          onClick={() => setShowNotes((v) => !v)}
+          title="幻灯片备注：打开 / 关闭当前页的备注编辑面板"
+        >
+          备注
+        </button>
+      </div>
+
       <span className="tb-sep" />
 
       <div className="tb-zoom">
@@ -970,6 +986,8 @@ export default function TopBar({ onPresent }: TopBarProps) {
 
       {/* GAP2-P4：查找替换面板（开合在 uiStore，fixed 定位不被顶栏 overflow 裁剪） */}
       {showFind ? <FindReplaceDialog /> : null}
+      {/* GAP3-P1：备注面板（TopBar 本地开关，fixed 浮层） */}
+      {showNotes ? <NotesPanel /> : null}
     </header>
   );
 }

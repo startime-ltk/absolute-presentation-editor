@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { Node, Slide, Theme } from '../model/types';
 import { useDocStore } from '../store/docStore';
+import { shapeClipPath } from './NodeView';
 
 /** 缩略图内容区宽度（左侧栏 112px 减去两侧内边距）。 */
 const THUMB_W = 100;
@@ -70,7 +71,7 @@ function ThumbNode({ node, theme }: { node: Node; theme: Theme }) {
             background: resolveColor(node.fill, theme),
             border: node.stroke ? `${Math.max(1, node.strokeWidth ?? 0)}px solid ${resolveColor(node.stroke, theme)}` : undefined,
             borderRadius: node.shape === 'ellipse' ? '50%' : node.radius ?? 0,
-            clipPath: node.shape === 'triangle' ? 'polygon(50% 0%, 100% 100%, 0% 100%)' : undefined,
+            clipPath: shapeClipPath(node.shape),
           }}
         />
       );

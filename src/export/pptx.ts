@@ -345,7 +345,7 @@ const relsXml = (rels: Rel[]): string =>
   rels.map((r) => `<Relationship Id="${r.id}" Type="${r.type}" Target="${esc(r.target)}"${r.external ? ' TargetMode="External"' : ''}/>`).join('') +
   '</Relationships>';
 
-const contentTypesXml = (slides: number, media: MediaInfo[]): string => {
+const contentTypesXml = (slides: number, media: MediaInfo[], noteSlides: number[] = []): string => {
   const defaults = new Map<string, string>([
     ['rels', 'application/vnd.openxmlformats-package.relationships+xml'],
     ['xml', 'application/xml'],
@@ -363,6 +363,13 @@ const contentTypesXml = (slides: number, media: MediaInfo[]): string => {
   ];
   for (let i = 1; i <= slides; i += 1) {
     overrides.push([`/ppt/slides/slide${i}.xml`, 'application/vnd.openxmlformats-officedocument.presentationml.slide+xml']);
+  }
+  // GAP3：有备注的页才写 notesSlide；有任何一页有备注就配一个 notesMaster。
+  for (const i of noteSlides) {
+    overrides.push([`/ppt/notesSlides/notesSlide${i}.xml`, 'application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml']);
+  }
+  if (noteSlides.length > 0) {
+    overrides.push(['/ppt/notesMasters/notesMaster1.xml', 'application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml']);
   }
   return xmlDecl + `<Types xmlns="${CT_NS}">` +
     Array.from(defaults, ([ext, ct]) => `<Default Extension="${ext}" ContentType="${ct}"/>`).join('') +
@@ -413,6 +420,8 @@ const REL_SLIDE_MASTER = `${NS_R}/slideMaster`;
 const REL_SLIDE_LAYOUT = `${NS_R}/slideLayout`;
 const REL_THEME = `${NS_R}/theme`;
 const REL_IMAGE = `${NS_R}/image`;
+const REL_NOTES_SLIDE = `${NS_R}/notesSlide`;
+const REL_NOTES_MASTER = `${NS_R}/notesMaster`;
 const REL_CORE = 'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties';
 const REL_APP = `${NS_R}/extended-properties`;
 
@@ -424,6 +433,39 @@ const slideXml = (slide: Slide, doc: Doc, ctx: SlideCtx): string => {
     `<p:cSld name="${esc('APESLIDE:' + slide.id)}">${bg}${slideSpTree(slide, ctx)}</p:cSld>` +
     '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GAP3：备注（PowerPoint 原生 notesSlide）
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 一页的 notesSlide：body 占位符里放备注文本，多行拆成多个 <a:p>。 */
+const notesSlideXml = (slide: Slide): string => {
+  const paragraphs = (slide.notes ?? '').split('\n');
+  const pXml = paragraphs
+    .map((line) => `<a:p><a:r><a:rPr lang="zh-CN"/><a:t xml:space="preserve">${esc(line)}</a:t></a:r></a:p>`)
+    .join('');
+  return (
+    xmlDecl +
+    `<p:notesSlide xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}">` +
+    '<p:cSld><p:spTree>' +
+    '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' +
+    '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr>' +
+    '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="5486400" cy="3017520"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>' +
+    '<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>' +
+    '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>' +
+    '<p:spPr><a:xfrm><a:off x="685800" y="3429000"/><a:ext cx="5486400" cy="5308600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>' +
+    `<p:txBody><a:bodyPr/><a:lstStyle/>${pXml}</p:txBody></p:sp>` +
+    '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notesSlide>'
+  );
+};
+
+/** 最小 notesMaster：空 spTree + clrMap + notesStyle，够 PowerPoint 认。 */
+const notesMasterXml = (): string =>
+  xmlDecl +
+  `<p:notesMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}">` +
+  '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>' +
+  '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>' +
+  '<p:notesStyle/></p:notesMaster>';
 
 const coreXml = (doc: Doc): string =>
   xmlDecl + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ' +
@@ -439,8 +481,13 @@ const appXml = (slideCount: number): string =>
 
 const presentationXml = (doc: Doc): string => {
   const sldIds = doc.slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join('');
+  const hasNotes = doc.slides.some((s) => (s.notes ?? '').length > 0);
+  const notesMasterIdLst = hasNotes
+    ? `<p:notesMasterIdLst><p:notesMasterId r:id="rId${doc.slides.length + 3}"/></p:notesMasterIdLst>`
+    : '';
   return xmlDecl + `<p:presentation xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" saveSubsetFonts="1">` +
     '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>' +
+    notesMasterIdLst +
     `<p:sldIdLst>${sldIds}</p:sldIdLst>` +
     `<p:sldSz cx="${emu(doc.page.w)}" cy="${emu(doc.page.h)}"/>` +
     '<p:notesSz cx="6858000" cy="9144000"/></p:presentation>';
@@ -468,8 +515,16 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
   ];
   doc.slides.forEach((_, i) => presRels.push({ id: `rId${i + 2}`, type: REL_SLIDE, target: `slides/slide${i + 1}.xml` }));
   presRels.push({ id: `rId${doc.slides.length + 2}`, type: REL_THEME, target: 'theme/theme1.xml' });
+  // GAP3：有备注的页列出下标（1-based），并挂上 notesMaster。
+  const noteSlides: number[] = [];
+  doc.slides.forEach((s, i) => {
+    if ((s.notes ?? '').length > 0) noteSlides.push(i + 1);
+  });
+  if (noteSlides.length > 0) {
+    presRels.push({ id: `rId${doc.slides.length + 3}`, type: REL_NOTES_MASTER, target: 'notesMasters/notesMaster1.xml' });
+  }
 
-  enc('[Content_Types].xml', contentTypesXml(doc.slides.length, media));
+  enc('[Content_Types].xml', contentTypesXml(doc.slides.length, media, noteSlides));
   enc('_rels/.rels', relsXml([
     { id: 'rId1', type: REL_OFFICE_DOC, target: 'ppt/presentation.xml' },
     { id: 'rId2', type: REL_CORE, target: 'docProps/core.xml' },
@@ -489,6 +544,12 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
   enc('ppt/slideLayouts/_rels/slideLayout1.xml.rels', relsXml([
     { id: 'rId1', type: REL_SLIDE_MASTER, target: '../slideMasters/slideMaster1.xml' },
   ]));
+  if (noteSlides.length > 0) {
+    enc('ppt/notesMasters/notesMaster1.xml', notesMasterXml());
+    enc('ppt/notesMasters/_rels/notesMaster1.xml.rels', relsXml([
+      { id: 'rId1', type: REL_THEME, target: '../theme/theme1.xml' },
+    ]));
+  }
 
   doc.slides.forEach((slide, si) => {
     const nodeById = new Map<string, Node>();
@@ -509,6 +570,18 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
         slideRels.push({ id: `rId${k + 2}`, type: REL_IMAGE, target: `../media/${m.path.slice('ppt/media/'.length)}` });
       }
     });
+    if ((slide.notes ?? '').length > 0) {
+      slideRels.push({
+        id: `rId${srcs.length + 2}`,
+        type: REL_NOTES_SLIDE,
+        target: `../notesSlides/notesSlide${si + 1}.xml`,
+      });
+      enc(`ppt/notesSlides/notesSlide${si + 1}.xml`, notesSlideXml(slide));
+      enc(`ppt/notesSlides/_rels/notesSlide${si + 1}.xml.rels`, relsXml([
+        { id: 'rId1', type: REL_SLIDE, target: `../slides/slide${si + 1}.xml` },
+        { id: 'rId2', type: REL_NOTES_MASTER, target: '../notesMasters/notesMaster1.xml' },
+      ]));
+    }
     enc(`ppt/slides/_rels/slide${si + 1}.xml.rels`, relsXml(slideRels));
   });
 

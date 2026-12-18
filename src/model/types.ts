@@ -95,6 +95,7 @@ export interface Slide {
   id: ID;
   nodes: Node[];   // 扁平列表，子节点用 parentId 指向父节点
   bg?: string | null;
+  notes?: string;  // GAP3：演讲者备注（可选，旧文档没有该字段照常打开）
 }
 
 export interface Doc {

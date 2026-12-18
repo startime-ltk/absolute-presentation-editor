@@ -394,6 +394,8 @@ const normalizeSlide = (raw: unknown): Slide | null => {
   };
   if (typeof raw.bg === 'string') slide.bg = raw.bg;
   else if (raw.bg === null) slide.bg = null;
+  // GAP3-P1：备注是可选字段，只有非空字符串才写入（旧文档没有 notes → 保持 undefined）。
+  if (typeof raw.notes === 'string' && raw.notes.length > 0) slide.notes = raw.notes;
   return slide;
 };
 

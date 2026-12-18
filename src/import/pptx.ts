@@ -145,14 +145,36 @@ const toDataUrl = (mime: string, bytes: Uint8Array): string => {
   return `data:${mime};base64,${btoa(binary)}`;
 };
 
-/** slide rels: rId → { target, external } */
-const readRels = (text: string): Map<string, { target: string; external: boolean }> => {
-  const out = new Map<string, { target: string; external: boolean }>();
+/** slide rels: rId → { target, external, type } */
+const readRels = (text: string): Map<string, { target: string; external: boolean; type: string }> => {
+  const out = new Map<string, { target: string; external: boolean; type: string }>();
   const doc = parseXml(text, 'rels');
   for (const rel of kids(doc.documentElement, 'Relationship')) {
-    out.set(attr(rel, 'Id'), { target: attr(rel, 'Target'), external: attr(rel, 'TargetMode') === 'External' });
+    out.set(attr(rel, 'Id'), {
+      target: attr(rel, 'Target'),
+      external: attr(rel, 'TargetMode') === 'External',
+      type: attr(rel, 'Type'),
+    });
   }
   return out;
+};
+
+/** GAP3：从 notesSlide XML 里读备注文本（body 占位符 → 各段落以换行连接）。 */
+const readNotesText = (doc: Document): string => {
+  const out: string[] = [];
+  for (const sp of Array.from(doc.getElementsByTagNameNS(NS.p, 'sp'))) {
+    const isBody = Array.from(sp.getElementsByTagNameNS(NS.p, 'ph')).some((ph) => attr(ph, 'type') === 'body');
+    if (!isBody) continue;
+    const txBody = firstKid(sp, 'txBody');
+    if (!txBody) continue;
+    const paras = Array.from(txBody.getElementsByTagNameNS(NS.a, 'p'));
+    out.push(
+      paras
+        .map((p) => Array.from(p.getElementsByTagNameNS(NS.a, 't')).map((t) => t.textContent ?? '').join(''))
+        .join('\n'),
+    );
+  }
+  return out.join('\n');
 };
 
 /** normalize 包内相对路径：../media/x → ppt/media/x；ppt/slides/../media/x → ppt/media/x。 */
@@ -486,7 +508,24 @@ export const importPptx = async (buffer: ArrayBuffer): Promise<ImportResult> => 
     if (bgEl) bg = readColor(bgEl);
 
     slideDoc.documentElement.getAttribute('name');
-    slides.push({ id: `imp-s-${slides.length + 1}`, nodes, bg });
+
+    // GAP3：notesSlide 关系 → 读回备注文本（导出写的 notesSlide 有这个关系）。
+    let notes: string | undefined;
+    for (const rel of rels.values()) {
+      if (typeof rel.type === 'string' && rel.type.endsWith('/notesSlide')) {
+        const notesPart = resolvePart(part, rel.target);
+        const notesEntry = entryByName(entries, notesPart);
+        if (notesEntry) {
+          const notesDoc = parseXml(entryText(notesEntry), notesPart);
+          const text = readNotesText(notesDoc);
+          if (text.length > 0) notes = text;
+        }
+      }
+    }
+
+    const slide: Slide = { id: `imp-s-${slides.length + 1}`, nodes, bg };
+    if (notes !== undefined) slide.notes = notes;
+    slides.push(slide);
   }
 
   if (slides.length === 0) throw new Error('PPTX 里没有可识别的幻灯片（slide）。');
