@@ -1030,3 +1030,12 @@ S16 的 `src/export/pptx.ts` / `src/import/` / `src/export/zip.ts` / `src/utils/
 **解法**：桌面版装到普通目录 `C:\APE\`，桌面快捷方式指向 `C:\APE\APE.exe`。实测 explorer 双击等效启动 → 4 进程、窗口标题 APE、CDP 页面正常、30 秒稳定。
 **不要把 APE 放回 F:\deepseekharne-workspace 目录下。**
 （附：Electron 28 → 45.8.2 的升级也做了并保留，Release zip 已更新为 Electron 45 版 155.3MB。）
+
+---
+
+## 二十四节 · GAP 对标 WPS/PPT（2026-12-18）
+
+**差距1（GAP1A）· 形状库 17 种**：types.ts 的 ShapeNode.shape 字面量扩到 17（diamond/hexagon/star5/arrow×4/chevron/callout/cross/trapezoid/parallelogram/cylinder/cloud），NodeView 用 CSS clip-path；serialize.ts 的 SHAPES 白名单同步扩（Lead 授权修复）；pptx 形状 round-trip。
+**差距2（GAP2）· 编辑效率**：P1 对齐/分布（ops.alignNodes + AlignBar）、P2 格式刷（captureStyle/applyStyle）、P3 网格开关、P4 查找替换（FindReplaceDialog）。
+**验收**：e2e 71/71（57 既有 + 14 GAP2 新），verify-shapes 68/68，tsc 0，build:desktop 0。提交 f707c44。
+**坑 69**：GAP1A 的 serialize.ts SHAPES 白名单与 types.ts 字面量失配会把新形状 normalize 降级成 rect —— 扩展联合字面量时必须同步所有 oneOf 白名单（serialize.ts / pptx 映射）。
