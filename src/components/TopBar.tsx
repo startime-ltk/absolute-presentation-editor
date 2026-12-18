@@ -52,7 +52,7 @@ const TABLE_H = TABLE_ROWS * DEFAULT_TABLE_ROW_H;
 const NOTICE_MS = 8000;
 
 /** 导出按钮的 title：让用户在点之前就知道代价（TASK-V11 第 5 节）。 */
-const EXPORT_TITLE = '导出单文件 HTML（双击即可放映）· 将内嵌字体，文件约 3.6 MB';
+const EXPORT_TITLE = '导出 · 单文件 HTML（双击即可放映）· 将内嵌字体，文件约 3.6 MB';
 
 /**
  * 字体加载失败的统一提示（BUGFIX-2026-12-17）。
@@ -746,10 +746,10 @@ export default function TopBar({ onPresent }: TopBarProps) {
     <header className="ape-topbar">
       {desktop ? (
         <div className="tb-group" data-desktop-only="true">
-          <button type="button" className="tb-btn" data-ape-open="true" onClick={() => void onOpenApe()} title="打开 .ape 项目 (Ctrl+O)">
+          <button type="button" className="tb-btn" data-ape-open="true" onClick={() => void onOpenApe()} title="文件 · 打开 .ape 项目 (Ctrl+O)">
             打开
           </button>
-          <button type="button" className="tb-btn" data-ape-save="true" onClick={() => void onSaveApe(false)} title="保存 .ape 项目 (Ctrl+S)">
+          <button type="button" className="tb-btn" data-ape-save="true" onClick={() => void onSaveApe(false)} title="文件 · 保存 .ape 项目 (Ctrl+S)">
             保存
           </button>
           {/* 原生菜单专用触发器：不占可视位置，仍由同一套渲染层逻辑处理 */}
@@ -770,18 +770,18 @@ export default function TopBar({ onPresent }: TopBarProps) {
       ) : null}
       {desktop ? <span className="tb-sep" data-desktop-only="true" /> : null}
       <div className="tb-group">
-        <button type="button" className="tb-btn" onClick={insertText}>
+        <button type="button" className="tb-btn" onClick={insertText} title="插入 · 文本（画布中央新增可编辑文本框）">
           插入文本
         </button>
         <button
           type="button"
           className="tb-btn"
           onClick={insertShape}
-          title="插入图形（默认矩形，点右侧「形状」选其余 16 种）"
+          title="插入 · 图形（默认矩形，点右侧「形状」选其余 16 种）"
         >
           插入图形
         </button>
-        <button type="button" className="tb-btn" onClick={insertLine}>
+        <button type="button" className="tb-btn" onClick={insertLine} title="插入 · 线条（水平线，可在右侧面板改端点与粗细）">
           插入线条
         </button>
         <button
@@ -789,7 +789,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           className="tb-btn"
           onClick={pickImage}
           disabled={busy}
-          title="从本地选一张图片"
+          title="插入 · 图片（从本地选一张图片）"
         >
           {busy ? '处理中…' : '插入图片'}
         </button>
@@ -800,7 +800,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           style={{ display: 'none' }}
           onChange={onFile}
         />
-        <button type="button" className="tb-btn" onClick={insertTable} title="插入 3 × 3 表格">
+        <button type="button" className="tb-btn" onClick={insertTable} title="插入 · 表格（3 × 3）">
           插入表格
         </button>
         {/* GAP1A：形状下拉面板。触发按钮放在插入组末尾，保证原有 5 个按钮的结构序号不变（e2e 靠它定位）。 */}
@@ -821,7 +821,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
             }
             setShapePanel(true);
           }}
-          title="形状库：矩形 / 椭圆 / 三角形 / 菱形 / 六边形 / 五角星 / 箭头等"
+          title="插入 · 形状库：矩形 / 椭圆 / 三角形 / 菱形 / 六边形 / 五角星 / 箭头等"
           aria-haspopup="menu"
           aria-expanded={shapePanel}
         >
@@ -870,7 +870,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           className="tb-btn"
           data-insert-chart="true"
           onClick={insertChart}
-          title="插入默认柱状图（可在右侧面板改类型和数据）"
+          title="插入 · 默认柱状图（可在右侧面板改类型和数据）"
         >
           图表 ▾
         </button>
@@ -892,7 +892,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
             }
             setSmartPanel(true);
           }}
-          title="关系图：流程 / 循环 / 层级 / 列表 4 种模板（插入为可编辑组合）"
+          title="插入 · 关系图：流程 / 循环 / 层级 / 列表 4 种模板（插入为可编辑组合）"
           aria-haspopup="menu"
           aria-expanded={smartPanel}
         >
@@ -944,7 +944,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
             }
             setMediaPanel(true);
           }}
-          title="媒体：插入视频 / 音频（原生 video / audio）"
+          title="插入 · 媒体：插入视频 / 音频（原生 video / audio）"
           aria-haspopup="menu"
           aria-expanded={mediaPanel}
         >
@@ -1001,7 +1001,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
             }
             setLayoutPanel(true);
           }}
-          title="版式模板：一键套到当前页（替换本页 nodes，可 Ctrl+Z 撤销）"
+          title="插入 · 版式模板：一键套到当前页（替换本页 nodes，可 Ctrl+Z 撤销）"
           aria-haspopup="menu"
           aria-expanded={layoutPanel}
         >
@@ -1051,7 +1051,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           data-ape-undo="true"
           onClick={undo}
           disabled={!undoable}
-          title="撤销 (Ctrl+Z)"
+          title="编辑 · 撤销 (Ctrl+Z)"
         >
           撤销
         </button>
@@ -1061,7 +1061,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           data-ape-redo="true"
           onClick={redo}
           disabled={!redoable}
-          title="重做 (Ctrl+Shift+Z)"
+          title="编辑 · 重做 (Ctrl+Shift+Z)"
         >
           重做
         </button>
@@ -1075,7 +1075,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           className={formatPainter ? 'tb-btn tb-btn--on' : 'tb-btn'}
           data-format-painter="true"
           onClick={() => (formatPainter ? exitFormatPainter() : enterFormatPainter())}
-          title="格式刷：点本按钮进入取格式 → 点源对象 → 点目标对象；Esc 退出"
+          title="编辑 · 格式刷：点本按钮进入取格式 → 点源对象 → 点目标对象；Esc 退出"
         >
           {formatPainter ? '取格式…' : '格式刷'}
         </button>
@@ -1084,7 +1084,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           className={showGrid ? 'tb-btn tb-btn--on' : 'tb-btn'}
           data-toggle-grid="true"
           onClick={toggleGrid}
-          title="切换画布网格（40px，仅视图辅助，不进文档、不导出）"
+          title="视图 · 切换画布网格（40px，仅视图辅助，不进文档、不导出）"
         >
           网格
         </button>
@@ -1094,7 +1094,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           className={showRuler ? 'tb-btn tb-btn--on' : 'tb-btn'}
           data-toggle-ruler="true"
           onClick={toggleRuler}
-          title="切换画布标尺（逻辑坐标 1280×720，每 100px 标注，随缩放同步；不进文档、不导出）"
+          title="视图 · 切换画布标尺（逻辑坐标 1280×720，每 100px 标注，随缩放同步；不进文档、不导出）"
         >
           标尺
         </button>
@@ -1103,7 +1103,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           className={showFind ? 'tb-btn tb-btn--on' : 'tb-btn'}
           data-find="true"
           onClick={toggleFind}
-          title="查找 / 替换文本"
+          title="编辑 · 查找 / 替换文本"
         >
           查找
         </button>
@@ -1116,7 +1116,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           className={showNotes ? 'tb-btn tb-btn--on' : 'tb-btn'}
           data-toggle-notes="true"
           onClick={() => setShowNotes((v) => !v)}
-          title="幻灯片备注：打开 / 关闭当前页的备注编辑面板"
+          title="视图 · 幻灯片备注：打开 / 关闭当前页的备注编辑面板"
         >
           备注
         </button>
@@ -1130,11 +1130,11 @@ export default function TopBar({ onPresent }: TopBarProps) {
           className="tb-zoom-btn"
           onClick={zoomOut}
           disabled={zoomOutStep === undefined}
-          title="缩小"
+          title="视图 · 缩小"
         >
           −
         </button>
-        <button type="button" className="tb-zoom-pct" onClick={() => setZoom(1)} title="重置为 100%">
+        <button type="button" className="tb-zoom-pct" onClick={() => setZoom(1)} title="视图 · 重置为 100%">
           {Math.round(zoom * 100)}%
         </button>
         <button
@@ -1142,7 +1142,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           className="tb-zoom-btn"
           onClick={zoomIn}
           disabled={zoomInStep === undefined}
-          title="放大"
+          title="视图 · 放大"
         >
           +
         </button>
@@ -1167,7 +1167,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           data-export-static="true"
           onClick={onExportStatic}
           disabled={exportingStatic || exporting}
-          title="导出无脚本的静态 HTML（老浏览器 / 邮件 / 归档）"
+          title="导出 · 无脚本的静态 HTML（老浏览器 / 邮件 / 归档）"
         >
           {exportingStatic ? '导出中…' : '导出静态版'}
         </button>
@@ -1177,7 +1177,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           data-export-pptx="true"
           onClick={onExportPptx}
           disabled={pptxBusy || exporting || exportingStatic}
-          title="导出可编辑的 PPTX（PowerPoint / WPS 原生对象，非截图）"
+          title="导出 · 可编辑的 PPTX（PowerPoint / WPS 原生对象，非截图）"
         >
           {pptxBusy ? '处理中…' : '导出 PPTX'}
         </button>
@@ -1187,7 +1187,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           data-import-pptx="true"
           onClick={() => pptxFileRef.current?.click()}
           disabled={pptxBusy || exporting || exportingStatic}
-          title="导入 PPTX 并转成可编辑文档（可 Ctrl+Z 撤销）"
+          title="导出 · 导入 PPTX 并转成可编辑文档（可 Ctrl+Z 撤销）"
         >
           导入 PPTX
         </button>
@@ -1217,7 +1217,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
               setPrintPanel(true);
             }}
             disabled={printing || exporting}
-            title="打印当前文档（在对话框里选另存为 PDF，每页一张、文字可选中）"
+            title="导出 · 打印当前文档（在对话框里选另存为 PDF，每页一张、文字可选中）"
             aria-haspopup="dialog"
             aria-expanded={printPanel}
           >
@@ -1289,7 +1289,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
             </div>
           ) : null}
         </div>
-        <button type="button" className="tb-btn" data-ape-present="true" onClick={onPresent} title="放映 (F5)">
+        <button type="button" className="tb-btn" data-ape-present="true" onClick={onPresent} title="放映 · 放映当前演示 (F5)">
           放映
         </button>
       </div>
@@ -1301,7 +1301,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
         className={showJson ? 'tb-btn tb-btn--on' : 'tb-btn'}
         data-ape-json="true"
         onClick={toggleJson}
-        title="切换 JSON 面板"
+        title="视图 · 切换 JSON 面板"
       >
         JSON
       </button>

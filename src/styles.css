@@ -34,7 +34,8 @@ body {
   color: var(--ink);
   font-family: "Inter", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 13px;
-  line-height: 1.45;
+  /* polish：中文正文 1.45 → 1.6（cjk 建议 1.5–1.7），字号保持不变 */
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -94,6 +95,11 @@ body {
 .tb-btn:active:not(:disabled) { background: #262320; }
 .tb-btn:disabled { opacity: 0.38; cursor: default; }
 .tb-btn--on, .tb-btn--on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* polish：放映是顶栏唯一主操作——唯一赤陶强调按钮；hover 用更深的纯色，不用渐变。
+   padding 保持 3px（GAP1C/D/E 视口坑：加大就会把放映挤出 1440）。 */
+.tb-btn[data-ape-present] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tb-btn[data-ape-present]:hover:not(:disabled) { background: #93391f; border-color: #93391f; color: #fff; }
+.tb-btn[data-ape-present]:active:not(:disabled) { background: #7d301a; border-color: #7d301a; color: #fff; }
 .tb-sep { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 4px; background: var(--bar-3); }
 
 .tb-zoom {
@@ -181,6 +187,73 @@ body {
   border-right: 1px solid var(--line);
 }
 
+/* WPS 风格左栏标签页：缩略图 / 大纲 */
+.thumbs-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-2);
+}
+.thumbs-tab {
+  flex: 1 1 0;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 11px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.thumbs-tab:hover { color: var(--ink-2); }
+.thumbs-tab--on {
+  color: var(--ink);
+  font-weight: 500;
+  border-bottom-color: var(--accent);
+}
+
+/* 大纲视图：只读文本列表，点击切页 */
+.thumbs-outline {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 4px;
+}
+.outline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.outline-row:hover { background: var(--paper); }
+.outline-row--on { background: var(--accent-soft); color: var(--ink); }
+.outline-index {
+  flex: 0 0 auto;
+  color: var(--ink-3);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.outline-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
 .thumbs-list {
   flex: 1 1 auto;
   min-height: 0;
@@ -235,7 +308,9 @@ body {
 
 /* ── 右侧栏容器 ───────────────────────────────────────────────────────────── */
 
-.ape-rail { flex: 0 0 220px; width: 220px; display: flex; flex-direction: column; min-height: 0; background: var(--paper); border-left: 1px solid var(--line); }
+/* polish：220 → 240，输入框不再贴边；改宽前已 grep 全部 e2e：无右栏宽度 / 坐标断言，
+   所有坐标读数都来自运行时的 getBoundingClientRect（layerInfo / docToScreen），随布局自适应。 */
+.ape-rail { flex: 0 0 240px; width: 240px; display: flex; flex-direction: column; min-height: 0; background: var(--paper); border-left: 1px solid var(--line); }
 .inspector { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 
 .insp-head {
@@ -244,16 +319,20 @@ body {
   z-index: 1;
   display: flex;
   align-items: center;
-  height: 28px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 12px;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
   color: var(--ink-2);
   font-size: 11px;
+  font-weight: 500;
   letter-spacing: 0.06em;
 }
-.insp-section { padding: 9px 10px 11px; border-bottom: 1px solid var(--line); }
-.insp-title { margin-bottom: 7px; color: var(--ink-2); font-size: 11px; }
+/* polish：区块统一 4px 网格内边距（9/10/11 → 12），组间距靠 padding 拉开而不是碎边 */
+.insp-section { padding: 12px; border-bottom: 1px solid var(--line); }
+/* polish：区块标题层级——比字段标签更深、更重，统一上间距，让「页面/画布/切换效果/节/母版/主题」读成分组 */
+.insp-title { margin: 0 0 8px; color: var(--ink); font-size: 11px; font-weight: 500; line-height: 1.6; }
+.insp-section .insp-title:first-child { margin-top: 0; }
 .insp-note { margin-top: 7px; padding: 4px 6px; border-left: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-size: 11px; }
 
 /* GAP2-P1：多选对齐 / 分布工具条（≥2 个节点时才出现） */
@@ -479,8 +558,8 @@ body {
   height: 26px;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 10px;
+  gap: 8px;
+  padding: 0 12px;
   background: var(--paper-2);
   border-top: 1px solid var(--line);
   color: var(--ink-2);
@@ -490,6 +569,10 @@ body {
 }
 
 .ape-status-dot { color: var(--line-2); }
+/* polish：文档信息在左，工具入口（检查 / 快捷键）整体右对齐；只加 CSS，不动 App.tsx 的 DOM。
+   工具入口前的分隔点由 margin-left:auto 推走后会悬空，这里一并收掉。 */
+.ape-status [data-spellcheck-btn] { margin-left: auto; }
+.ape-status-dot:has(+ [data-spellcheck-btn]) { display: none; }
 
 /* ── 滚动条 ───────────────────────────────────────────────────────────────── */
 
@@ -541,7 +624,7 @@ body {
   font-family: inherit;
 }
 
-.sel-input:focus { outline: none; border-color: var(--accent); }
+.sel-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(168, 68, 42, 0.14); }
 
 .ctx-menu {
   position: fixed;
@@ -676,7 +759,7 @@ body {
   user-select: text;
 }
 
-.tb-title-input:focus { border-color: var(--accent); }
+.tb-title-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(168, 68, 42, 0.14); }
 
 /* ── S9 新增：模板面板（顶栏按钮下方，点外面 / Esc 关闭） ───────────────────── */
 .tb-menu-wrap { flex: 0 0 auto; position: relative; }
@@ -1030,7 +1113,7 @@ body {
 .find-panel {
   position: fixed;
   top: 52px;
-  right: 240px;
+  right: 252px;
   z-index: 9550;
   width: 400px;
   padding: 10px;
@@ -1081,7 +1164,7 @@ body {
   font-size: 12px;
   user-select: text;
 }
-.find-input:focus { outline: none; border-color: var(--accent); }
+.find-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(168, 68, 42, 0.14); }
 
 .find-btn {
   flex: 0 0 auto;
@@ -1106,7 +1189,7 @@ body {
 /* P1：备注面板（fixed 浮层，避开顶栏 overflow 裁切） */
 .notes-panel {
   position: fixed;
-  right: 236px;
+  right: 252px;
   bottom: 34px;
   z-index: 9550;
   width: 380px;
@@ -1139,7 +1222,7 @@ body {
   resize: vertical;
   user-select: text;
 }
-.notes-input:focus { outline: none; border-color: var(--accent); }
+.notes-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(168, 68, 42, 0.14); }
 
 /* P2：演讲者视图——iframe 缩到左侧，右侧 420px 面板 */
 .ape-present--speaker .ape-present-frame { width: calc(100% - 420px); }
@@ -1428,7 +1511,7 @@ body {
 
 .spellcheck-panel {
   position: fixed;
-  right: 240px;
+  right: 252px;
   bottom: 34px;
   z-index: 9550;
   width: 420px;
@@ -1575,5 +1658,57 @@ body {
   border-top: 1px solid var(--line);
   color: var(--ink-3);
   font-size: 10.5px;
+}
+
+/* ── 空状态引导（EmptyState.tsx · 代码绘制，非交互） ─────────────────────────
+   绝对定位在 .canvas-page 中央，处在 canvas-layer 之前（节点之下）。
+   pointer-events:none + 无 data-*：不参与选中 / 拖拽 / 命中，e2e 从空文档插入节点时完全透明。
+   -------------------------------------------------------------------------- */
+.ape-empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ape-empty-art { display: block; width: 360px; max-width: 60%; height: auto; }
+.ape-empty-copy { text-align: center; }
+
+.ape-empty-title {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.ape-empty-hint {
+  margin-top: 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 签名细节：快捷键是小键帽，不是一整句说明 */
+.ape-empty kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  border-radius: var(--r);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  vertical-align: baseline;
 }
 

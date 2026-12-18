@@ -23,6 +23,7 @@ import { captureStyle } from '../model/ops';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import NodeView, { resolveColor } from './NodeView';
+import EmptyState from './EmptyState';
 import TextEditor from './TextEditor';
 import TableCellEditor, { setCellFocus, useCellFocus } from './TableCellEditor';
 import CanvasContextMenu from './canvas/CanvasContextMenu';
@@ -312,6 +313,9 @@ export default function Canvas() {
             />
           </>
         ) : null}
+        {/* 空文档引导：纯视觉覆盖层（pointer-events:none、无 data-*），在节点之下、canvas-layer 之前。
+            一旦有任何节点即不再渲染，不干扰选中 / 拖拽 / 命中测试。 */}
+        {nodes.length === 0 ? <EmptyState /> : null}
         <div className="canvas-layer" ref={pointer.layerRef} style={layerStyle}>
           {showGrid ? (
             <div

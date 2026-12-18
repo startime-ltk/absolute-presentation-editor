@@ -1103,3 +1103,14 @@ P1 spellCheckDoc：错别字 51 对 + 重复字（29 叠词白名单）+ 多余�
 DocMaster（footer/pageNumber/watermark）+ Doc.master（可选）；共享 CSS 常量在 styleSheet.ts（Canvas 与 renderHTML 同一份），母版元素非 Node（data-master-el / pointer-events:none / 无 data-node-id）；Inspector 页面态编辑，replaceDoc 一步撤销。
 验收：tsc 0 / build 0 / e2e 335/335（301+34）/ verify-shapes 68/68。
 坑 80：水印用「外层不旋转 flex 居中 + 内层旋转文字」而非整块旋转——整块旋转会把 1280×720 外框转出页边界，裁切后文字漂移。
+
+**二十五节 · UI 美术完善（unslop polish mode，2026-12-18）**
+
+依据 temp/ape-ui-audit.md（审计 9 项 + 五条方向）+ WPS 截图参考（temp/wps-reference.md）。
+- 空状态引导：EmptyState.tsx 内联 SVG（纸卡+赤陶标题块+铅笔+刻度尺），仅 nodes.length===0 显示，pointer-events:none
+- CSS polish：右栏 220→240px（浮层 right 252 配套）、区块标题层级化、body line-height 1.6、放映按钮唯一赤陶强调、状态栏工具右对齐、focus ring 统一
+- 顶栏 28 处 title 加功能域前缀（DOM 顺序/data-* 未动）
+- WPS 风格左栏标签页：缩略图 | 大纲（Thumbnails.tsx + styles.css；大纲只读列每页文本、点击切页；默认缩略图，e2e 335 全过）
+- 生图：用户授权积分生图（3 张，国内版 7.31×3=21.93 积分）已评估，最终未采用（位图质感与矢量 UI 不搭），保留 temp/ape-art 候选
+- 功能归类：docs/功能地图.md（10 域）+ README 链接
+验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68

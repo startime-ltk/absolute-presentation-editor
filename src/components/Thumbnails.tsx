@@ -230,6 +230,8 @@ export default function Thumbnails() {
   /** 正在被拖的那一页（只为渲染半透明样式与指示线，所以放 state）。 */
   const [dragId, setDragId] = useState<string | null>(null);
   const [line, setLine] = useState<DropLine | null>(null);
+  /** WPS 风格左栏：缩略图 / 大纲 两个标签页（默认缩略图，e2e 结构不变）。 */
+  const [view, setView] = useState<'thumbs' | 'outline'>('thumbs');
 
   const deletable = slides.length > 1;
 
@@ -324,6 +326,30 @@ export default function Thumbnails() {
 
   return (
     <nav className="ape-thumbs" aria-label="页面缩略图">
+      <div className="thumbs-tabs" role="tablist" aria-label="左栏视图">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'thumbs'}
+          className={view === 'thumbs' ? 'thumbs-tab thumbs-tab--on' : 'thumbs-tab'}
+          data-thumbs-view="thumbs"
+          onClick={() => setView('thumbs')}
+        >
+          缩略图
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'outline'}
+          className={view === 'outline' ? 'thumbs-tab thumbs-tab--on' : 'thumbs-tab'}
+          data-thumbs-view="outline"
+          onClick={() => setView('outline')}
+        >
+          大纲
+        </button>
+      </div>
+      {view === 'thumbs' ? (
+        <>
       <div
         className="thumbs-list"
         ref={listRef}
@@ -368,6 +394,34 @@ export default function Thumbnails() {
       <button type="button" className="thumbs-add" title="新增一页" onClick={() => addSlide()}>
         +
       </button>
+        </>
+      ) : (
+        <div className="thumbs-outline" data-outline-view="true">
+          {slides.map((slide, index) => {
+            const texts = slide.nodes
+              .filter((n) => n.type === 'text')
+              .map((n) => (n.type === 'text' ? n.runs.map((r) => r.t).join('') : ''))
+              .filter((t) => t.trim().length > 0);
+            return (
+              <button
+                key={slide.id}
+                type="button"
+                className={
+                  'outline-row' + (slide.id === currentSlideId ? ' outline-row--on' : '')
+                }
+                data-outline-index={index}
+                onClick={() => setCurrentSlide(slide.id)}
+                title={texts.length > 0 ? texts.join(' / ') : '（无文本）'}
+              >
+                <span className="outline-index">{index + 1}</span>
+                <span className="outline-text">
+                  {texts.length > 0 ? texts.join(' ') : '（无文本）'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </nav>
   );
 }
