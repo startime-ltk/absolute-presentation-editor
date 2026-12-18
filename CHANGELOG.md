@@ -1,3 +1,11 @@
+## v2.6.0（2026-12-18）· 对标 WPS/PowerPoint：差距三连补
+
+**差距1 内容元素**：形状库 3→17 种（CSS clip-path，导出 HTML 随行）、自绘图表（bar / line / pie，逐像素一致）、SmartArt 近似（流程/循环/层级/列表 4 模板）、页切换效果（fade / slide）、进场动画（fadeIn / slideUp / zoomIn）
+**差距2 编辑效率**：对齐/分布（8 种）、格式刷、网格开关、查找替换、标尺、图层面板、批量样式、主题切换（4 套）
+**差距3 放映体验**：备注页（+PPTX 原生 notesSlide）、演讲者视图、放映画笔、放映计时
+
+验收：e2e 154/154（57 既有 + 97 GAP 新增）、verify-shapes 68/68、tsc 0、build:desktop 0
+说明：契约审慎扩展（ShapeNode.shape 16 字面量 / Slide.notes / ChartNode / Slide.transition / BaseNode.anim），全部可选、向后兼容。
 ## v2.5.0（2026-12-18）· 桌面端收官
 
 - **APE 品牌图标**：蓝紫渐变 + 白色 A + 播放三角，替代 Electron 默认图标
