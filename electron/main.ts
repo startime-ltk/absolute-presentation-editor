@@ -8,12 +8,30 @@
  *       写盘用「临时文件 + copyFile 覆盖」（F 盘 rename 覆盖会 EIO，见 PROGRESS 坑 16）。
  */
 
-import { app, BrowserWindow, Menu, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { autoUpdater } from 'electron-updater';
 import { normalizeDoc } from '../src/model/serialize';
 import type { Doc } from '../src/model/types';
+
+/** 作者主页（关于对话框里可点击跳转）。 */
+const AUTHOR_HOME = 'https://github.com/startime-ltk';
+/** 自动更新主源：GitHub Releases（与 electron-builder.yml 的 publish 配置同源）。 */
+const UPDATE_GITHUB_OWNER = 'startime-ltk';
+const UPDATE_GITHUB_REPO = 'absolute-presentation-editor';
+/**
+ * 自动更新镜像源（v2.5.0 附带）：GitHub 加速代理前缀式 URL。
+ * 走的是 releases/latest/download（永远指向最新 Release 资产，含 latest.yml）。
+ * 可用环境变量 APE_UPDATE_MIRROR 覆盖；设为空字符串则禁用镜像回退。
+ */
+const UPDATE_MIRROR_URL =
+  process.env.APE_UPDATE_MIRROR ??
+  `https://ghproxy.net/https://github.com/${UPDATE_GITHUB_OWNER}/${UPDATE_GITHUB_REPO}/releases/latest/download`;
+/** 检查更新的时间（应用启动 3 秒后开始，之后每 4 小时一次）。 */
+const UPDATE_CHECK_START_DELAY_MS = 3000;
+const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 const APE_FORMAT = 'ape-project';
 const APE_VERSION = 1;
@@ -113,6 +131,33 @@ function addRecent(p: string): void {
   }
 }
 
+/**
+ * v2.5.0 功能补强：文件 → 最近打开 子菜单的点击处理。
+ * 主进程读 .ape → unwrapDoc → 经 executeJavaScript 交给渲染层的全局钩子加载。
+ */
+function openRecentByPath(p: string): void {
+  try {
+    const abs = validateApePath(p);
+    const doc = unwrapDoc(fs.readFileSync(abs, 'utf8'));
+    currentSavePath = abs;
+    addRecent(abs);
+    if (mainWindow !== null) {
+      const payload = JSON.stringify(doc);
+      void mainWindow.webContents
+        .executeJavaScript(`window.__apeOpenRecentDoc && window.__apeOpenRecentDoc(${payload})`)
+        .catch(() => undefined);
+    }
+  } catch (err) {
+    void dialog.showMessageBox(mainWindow!, {
+      type: 'warning',
+      title: '打开最近文件失败',
+      message: '无法打开该文件。',
+      detail: err instanceof Error ? err.message : String(err),
+      buttons: ['确定'],
+    });
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 写盘
 // ─────────────────────────────────────────────────────────────────────────────
@@ -159,6 +204,7 @@ function installIpc(): void {
     const doc = unwrapDoc(fs.readFileSync(abs, 'utf8'));
     currentSavePath = abs;
     addRecent(abs);
+    installMenu(); // 刷新「文件 → 最近打开」列表
     return { path: abs, doc };
   });
 
@@ -178,6 +224,7 @@ function installIpc(): void {
     atomicWrite(abs, wrapDoc(doc));
     currentSavePath = abs;
     addRecent(abs);
+    installMenu(); // 刷新「文件 → 最近打开」列表
     return { path: abs };
   });
 
@@ -187,6 +234,7 @@ function installIpc(): void {
     // loadPath 即「打开某个路径」：同步当前路径，使恢复后的自动保存覆盖同一文件。
     currentSavePath = abs;
     addRecent(abs);
+    installMenu(); // 刷新「文件 → 最近打开」列表
     return doc;
   });
 
@@ -213,6 +261,11 @@ function clickRenderer(selector: string): void {
 }
 
 function installMenu(): void {
+  const recents = readRecent();
+  const recentItems: MenuItemConstructorOptions[] =
+    recents.length === 0
+      ? [{ label: '（无）', enabled: false }]
+      : recents.map((p) => ({ label: p, click: () => openRecentByPath(p) }));
   const template: MenuItemConstructorOptions[] = [
     {
       label: '文件',
@@ -221,6 +274,8 @@ function installMenu(): void {
         { label: '打开…', accelerator: 'Ctrl+O', click: () => clickRenderer('[data-ape-open]') },
         { label: '保存', accelerator: 'Ctrl+S', click: () => clickRenderer('[data-ape-save]') },
         { label: '另存为…', accelerator: 'Ctrl+Shift+S', click: () => clickRenderer('[data-ape-save-as]') },
+        { type: 'separator' },
+        { label: '最近打开', submenu: recentItems },
         { type: 'separator' },
         { label: '退出', role: 'quit' },
       ],
@@ -249,19 +304,122 @@ function installMenu(): void {
         {
           label: '关于',
           click: () => {
-            void dialog.showMessageBox(mainWindow!, {
-              type: 'info',
-              title: '关于 APE',
-              message: 'APE · 绝对演示编辑器',
-              detail: '桌面版 v2.4\n项目文件：.ape（纯文本、可 diff）',
-              buttons: ['确定'],
-            });
+            void dialog
+              .showMessageBox(mainWindow!, {
+                type: 'info',
+                title: '关于 APE',
+                message: 'APE · 绝对演示编辑器',
+                detail: `桌面版 v${app.getVersion()}\n项目文件：.ape（纯文本、可 diff）\n\n作者主页：${AUTHOR_HOME}\n点击「打开主页」在浏览器中访问。`,
+                buttons: ['打开主页', '确定'],
+                defaultId: 1,
+                cancelId: 1,
+                noLink: true,
+              })
+              .then(({ response }) => {
+                if (response === 0) void shell.openExternal(AUTHOR_HOME);
+              });
+          },
+        },
+        {
+          label: '检查更新…',
+          click: () => {
+            void autoUpdater
+              .checkForUpdates()
+              .then((result) => {
+                if (result && result.isUpdateAvailable) return; // update-available 弹窗会处理
+                void dialog.showMessageBox(mainWindow!, {
+                  type: 'info',
+                  title: '已是最新版本',
+                  message: '当前已是最新版本。',
+                  detail: `v${app.getVersion()}`,
+                  buttons: ['确定'],
+                });
+              })
+              .catch(() => {
+                void dialog.showMessageBox(mainWindow!, {
+                  type: 'warning',
+                  title: '检查更新失败',
+                  message: '无法连接更新服务器。',
+                  detail: '请检查网络，或稍后再试。',
+                  buttons: ['确定'],
+                });
+              });
           },
         },
       ],
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 自动更新（electron-updater；v2.5.0 新增）
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 静默检查更新；发现新版本后弹窗询问是否下载。 */
+function setupAutoUpdater(): void {
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  let notified = false;
+  let mirrorTried = false;
+
+  autoUpdater.on('update-available', (info) => {
+    if (notified) return;
+    notified = true;
+    void dialog
+      .showMessageBox(mainWindow!, {
+        type: 'info',
+        title: '发现新版本',
+        message: `APE 有新版本 v${info.version} 可用`,
+        detail: '是否现在下载？下载完成后会在退出时自动安装。',
+        buttons: ['下载', '稍后'],
+        defaultId: 0,
+        cancelId: 1,
+      })
+      .then(({ response }) => {
+        if (response === 0) void autoUpdater.downloadUpdate();
+      });
+  });
+
+  autoUpdater.on('update-downloaded', () => {
+    void dialog
+      .showMessageBox(mainWindow!, {
+        type: 'info',
+        title: '更新已就绪',
+        message: '新版本已下载完成。',
+        detail: '退出并安装更新？',
+        buttons: ['立即重启', '稍后'],
+        defaultId: 0,
+        cancelId: 1,
+      })
+      .then(({ response }) => {
+        if (response === 0) setImmediate(() => autoUpdater.quitAndInstall());
+      });
+  });
+
+  autoUpdater.on('error', (err) => {
+    // 静默失败：不打扰用户，只写日志。
+    console.error('[auto-updater]', err?.message ?? String(err));
+    // 镜像源回退（v2.5.0）：GitHub 主源不可达时，切 GitHub 加速代理镜像再试一次。
+    if (!mirrorTried && UPDATE_MIRROR_URL) {
+      mirrorTried = true;
+      try {
+        autoUpdater.setFeedURL({ provider: 'generic', url: UPDATE_MIRROR_URL });
+        void autoUpdater.checkForUpdates().catch(() => undefined);
+      } catch {
+        // 镜像也失败就放弃，不打扰用户
+      }
+    }
+  });
+
+  setTimeout(() => {
+    void autoUpdater.checkForUpdates().catch(() => undefined);
+  }, UPDATE_CHECK_START_DELAY_MS);
+
+  setInterval(() => {
+    void autoUpdater.checkForUpdates().catch(() => undefined);
+  }, UPDATE_CHECK_INTERVAL_MS);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -302,6 +460,7 @@ app.whenReady().then(() => {
   installIpc();
   installMenu();
   createWindow();
+  if (app.isPackaged) setupAutoUpdater();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

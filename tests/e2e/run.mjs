@@ -137,9 +137,9 @@ async function main() {
   process.env.APE_E2E_CDP_PORT = String(cdpPort);
   log('0/5 选空闲 CDP 端口 ' + cdpPort + '（e2e 只管自己启动的进程，不碰 4173）…');
 
-  // 1) build
-  log('1/5 vite build …');
-  const buildCode = runNode(['build']);
+  // 1) build（v2.5.0 起网页端已移除：e2e 直接测桌面构建产物 dist-desktop）
+  log('1/5 vite build --config vite.desktop.config.ts …');
+  const buildCode = runNode(['build', '--config', 'vite.desktop.config.ts']);
   if (buildCode !== 0) throw new Error(`vite build 失败，exit=${buildCode}`);
 
   // 2) preview（e2e 专用端口 4174；启动前只读检查，有人占就明确失败，绝不 taskkill 别人）
@@ -147,10 +147,14 @@ async function main() {
   if (await portInUse(APP_PORT)) {
     throw new Error(`e2e 专用端口 ${APP_PORT} 已被占用；不会杀掉占用者，请释放后重试（4173 上的用户服务与 e2e 无关）。`);
   }
-  previewProc = spawn(process.execPath, [VITE_BIN, 'preview', '--port', String(APP_PORT), '--strictPort'], {
-    cwd: ROOT,
-    stdio: 'ignore',
-  });
+  previewProc = spawn(
+    process.execPath,
+    [VITE_BIN, 'preview', '--config', 'vite.desktop.config.ts', '--port', String(APP_PORT), '--strictPort'],
+    {
+      cwd: ROOT,
+      stdio: 'ignore',
+    },
+  );
   await waitHttp(APP);
   log('preview 已就绪（' + APP + '）');
 

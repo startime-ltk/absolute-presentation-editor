@@ -9,6 +9,7 @@ import { flushSave, useDocStore } from './store/docStore';
 import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
 import { useUiStore } from './store/uiStore';
 import { renderDocHTML } from './export/renderHTML';
+import type { Doc } from './model/types';
 
 export default function App() {
   // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y（输入态自动让路给浏览器）。
@@ -53,6 +54,17 @@ export default function App() {
     const h = () => flushSave();
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
+  }, []);
+
+  // v2.5.0 功能补强：文件 → 最近打开。主进程读文件后用 executeJavaScript 调这个全局钩子。
+  useEffect(() => {
+    const w = window as unknown as { __apeOpenRecentDoc?: (doc: Doc) => void };
+    w.__apeOpenRecentDoc = (doc: Doc) => {
+      useDocStore.getState().loadDocument(doc);
+    };
+    return () => {
+      delete w.__apeOpenRecentDoc;
+    };
   }, []);
 
   const index = slides.findIndex((s) => s.id === currentSlideId);

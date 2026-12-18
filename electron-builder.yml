@@ -22,10 +22,28 @@ extraMetadata:
 
 win:
   target:
+    - nsis
     - portable
-  # 关键：文件名不能含空格。NSIS 自解压用文件名建临时目录，
-  # 空格会导致 "Error writing temporary file"。
-  artifactName: APE-${version}-${arch}-portable.${ext}
+  # 注意：文件名不能含空格（NSIS 自解压用文件名建临时目录，空格会导致 "Error writing temporary file"）。
+  artifactName: APE-${version}-${arch}.${ext}
+  # APE 品牌图标（v2.5.0）：256x256 多尺寸 ICO，由 build/icon-256.png 生成
+  icon: build/icon.ico
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  artifactName: APE-${version}-${arch}-setup.${ext}
 
 portable:
   artifactName: APE-${version}-${arch}-portable.${ext}
+
+# 自动更新：electron-updater 读取发布源（v2.5.0 新增）
+# 主源 = GitHub Releases（latest.yml 随 Release 上传）
+# 镜像源 = GitHub 加速代理（main.ts 的 UPDATE_MIRROR_URL / 环境变量 APE_UPDATE_MIRROR 可切换）
+publish:
+  - provider: github
+    owner: startime-ltk
+    repo: absolute-presentation-editor
+    releaseType: release

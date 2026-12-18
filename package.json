@@ -1,12 +1,9 @@
 {
   "name": "absolute-presentation-editor",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.5.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "e2e": "node tests/e2e/run.mjs",
     "build:desktop": "tsc -p electron/tsconfig.json && vite build --config vite.desktop.config.ts",
@@ -15,6 +12,7 @@
     "dist:win": "npm run build:desktop && set \"ELECTRON_RUN_AS_NODE=\" && electron-builder --win"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "zustand": "^4.5.5"

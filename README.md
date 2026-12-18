@@ -6,7 +6,7 @@
 
 ## 这是什么
 
-一个网页版的演示文稿编辑器：左侧缩略图、中间画布、右侧属性面板，操作习惯接近 PowerPoint。
+一个桌面版（Windows）的演示文稿编辑器：左侧缩略图、中间画布、右侧属性面板，操作习惯接近 PowerPoint。
 
 但和 PPT 不同的是，它的产物不是 `.pptx`，而是**一个双击就能放映的单文件 HTML**。
 
@@ -45,7 +45,7 @@ HTML 能同时解决前两条：字体可以随文件走，坐标可以写死在
 
 ---
 
-## 当前进度（v2.2 · 功能项与技术债均已清空）
+## 当前进度（v2.5.0 · 桌面端收官）
 
 | 冲刺 | 内容 | 状态 |
 |---|---|---|
@@ -64,11 +64,12 @@ HTML 能同时解决前两条：字体可以随文件走，坐标可以写死在
 | S13 | 等距吸附、打印选项（页码 / A4）、5 页完整示例 | 完成 |
 | S14 | 组合内双击编辑、静态降级版导出、性能基准测量 | 完成 |
 | v1.1 | 字体嵌入：产物里内嵌 Noto Sans SC 子集（400 / 700 两个真字重） | 完成 |
-| S15 | 自动化回归：
-pm run e2e（57 条断言，零依赖） | 完成 |
-| v2.2 | bugfix：导出失败提示说人话、e2e 不再误杀用户服务 | 完成 |
+| S15 | 自动化回归：`npm run e2e`（57 条断言，零依赖） | 完成 |
+| S16 | PPTX 双向可编辑导出 / 导入 | 完成 |
+| v2.3–2.4 | Electron 桌面端（.ape 项目文件 / 原生菜单）+ Windows 打包 | 完成 |
+| v2.5 | APE 品牌图标 · 自动更新（GitHub + 镜像）· 关于页作者主页 · 移除网页端 | 完成 |
 
-**v2.2 稳定版：功能闭环、字体随文件走、有自动化回归。**
+**v2.5.0：桌面端收官版（网页端已移除）。**
 
 版本历史见 [CHANGELOG.md](CHANGELOG.md)。 详细进度与踩坑记录见 [PROGRESS.md](PROGRESS.md)。
 
@@ -84,18 +85,25 @@ pm run e2e（57 条断言，零依赖） | 完成 |
 
 ---
 
-## 桌面版
+## 桌面版（v2.5.0 起为唯一形态）
 
 Windows 桌面版对标 WPS 形态：下载一个 `.exe` → 双击安装 → Start 菜单有图标 → 双击图标打开 APE 编辑器。
-`npm run dist:win` 后在 `release/` 找到两个产物（文件名以实际构建为准）：
+`npm run dist:win` 后在 `release/` 找到产物（文件名以实际构建为准）：
 
-- **`APE - Absolute Presentation Editor-0.0.0-x64.exe`**（安装版，约 81 MB）：双击安装，可选安装目录，创建桌面 + Start 菜单快捷方式。
-- **`APE - Absolute Presentation Editor-0.0.0-x64-portable.exe`**（免安装版，约 75 MB）：双击即用，无需安装、无需 Node、无需浏览器。
+- **`APE-2.5.0-x64-portable.exe`**（免安装版）：双击即用，无需安装、无需 Node、无需浏览器。
+- `latest.yml` / `*.blockmap`：自动更新元数据（随 GitHub Release 上传）。
 
-在真实 Windows 桌面上：双击安装版完成安装 → 双击桌面图标打开编辑器 → 可用 `npm run verify:desktop` 补验窗口、菜单、`.ape` 项目文件读写。
-本仓库的自动化会话无法启动 GUI 窗口（见 `HANDOFF-DESKTOP1.md` / `HANDOFF-DESKTOP2.md`），真机双击安装 / 打开窗口需用户完成。
+**装在哪里**：把解压/安装目录放在普通目录（例如 `C:\APE`）。**不要**放 `F:\deepseekharne-workspace` 这类带受限 ACL 的目录——实测该目录的 ACL 会导致 Chromium 启动即崩（0xc0000005）。
 
-> 当前使用 Electron 默认图标，正式发布前需替换为 APE 品牌图标（`build/installer.ico`）。
+**品牌图标**：`build/icon.ico`（由 `build/icon-256.png` 生成，蓝紫渐变 + 白色 A + 播放三角）。
+
+**自动更新**：基于 electron-updater，发布源是 GitHub Releases（`electron-builder.yml` 的 `publish`）。
+GitHub 不可达时自动回退到 GitHub 加速代理镜像（`electron/main.ts` 的 `UPDATE_MIRROR_URL`，可用环境变量 `APE_UPDATE_MIRROR` 覆盖）。
+菜单「帮助 → 检查更新…」可手动检查；启动 3 秒后自动检查（每 4 小时一次）。
+
+**关于**：菜单「帮助 → 关于」显示版本号与作者主页（https://github.com/startime-ltk），可一键在浏览器打开。
+
+**网页端已移除**（v2.5.0）：`src/main.tsx` / `vite.config.ts` / `启动.bat` 已删除；需要网页端代码时在 git 历史里找回（2026-12-18 之前的所有提交）。
 
 ## 产物样本
 
@@ -107,22 +115,21 @@ Windows 桌面版对标 WPS 形态：下载一个 `.exe` → 双击安装 → St
 
 ```bash
 npm install
-npm run dev
+npm run build:desktop   # 编译主进程 + 构建 dist-desktop
+npm run dev:desktop     # 构建并直接启动 Electron 窗口
 ```
-
-浏览器打开 `http://localhost:5173`。
-
-Windows 下也可以直接双击项目根目录的 `启动.bat`。
 
 其他命令：
 
 ```bash
-npm run typecheck   # tsc --noEmit
-npm run build       # 类型检查 + 打包到 dist/
-npm run preview     # 预览打包产物
-npm run e2e         # 一条命令跑完整自动化回归（见下）
+npm run typecheck       # tsc --noEmit
+npm run e2e             # 一条命令跑完整自动化回归（见下）
+npm run dist:win        # 出 Windows 安装包（release/）
+npm run verify:desktop  # 真机校验窗口/菜单/.ape 读写
 node scripts/build-font.mjs   # 重新生成内嵌字体子集（需要联网，见「第三方字体」）
 ```
+
+> v2.5.0 起**网页端已移除**（`src/main.tsx` / `vite.config.ts` / `启动.bat` 已删除，历史在 git 里）。
 
 ---
 
@@ -134,7 +141,7 @@ node scripts/build-font.mjs   # 重新生成内嵌字体子集（需要联网，
 npm run e2e
 ```
 
-它会自动完成：`vite build` → 起 `vite preview:4173` → 起**全新 profile** 的 headless Edge
+它会自动完成：`vite build --config vite.desktop.config.ts` → 起 `vite preview:4174` → 起**全新 profile** 的 headless Edge
 （profile 放系统临时目录，不污染项目）→ 跑 G1—G7 共 **57 条断言** → 清理浏览器与 preview 进程。
 任一断言失败则 `exit 1`，全过 `exit 0`，可直接进 CI。
 
