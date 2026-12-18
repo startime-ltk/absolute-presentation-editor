@@ -449,6 +449,136 @@ export const createSmartArt = (box: Box, kind: SmartArtKind, theme: Theme): Node
   return [group, ...parts];
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// GAP1E：版式模板（母版轻量替代）—— 4 套「一键套到当前页」的节点组合
+//
+// 不改 types.ts：没有新字段。全部用现有 TextNode / ShapeNode 拼出来
+// （颜色走主题引用 @text / @muted / @accent，随主题切换）。
+// 坐标一律按 page.w / page.h 的比例算 —— 换画布尺寸照样成立。
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type LayoutKind = 'cover' | 'title-content' | 'two-col' | 'end';
+
+/** 4 套版式模板（TopBar「版式」面板按这个顺序出按钮）。 */
+export const LAYOUT_KINDS: ReadonlyArray<{ id: LayoutKind; label: string; hint: string }> = [
+  { id: 'cover', label: '封面', hint: '大标题 + 副标题 + 装饰线' },
+  { id: 'title-content', label: '标题 + 内容', hint: '顶部标题 + 内容占位' },
+  { id: 'two-col', label: '两栏', hint: '标题 + 左右两栏文本框' },
+  { id: 'end', label: '结束页', hint: '居中「谢谢」大字' },
+];
+
+/** 版式模板的占位文案（面板文案 / e2e 断言共用同一份）。 */
+export const LAYOUT_TEXT = {
+  coverTitle: '在此输入标题',
+  coverSubtitle: '副标题：一句话说明这份材料要讲什么',
+  title: '在此输入标题',
+  content: '在此输入内容',
+  leftCol: '左栏内容',
+  rightCol: '右栏内容',
+  thanks: '谢谢',
+  thanksSub: '感谢观看',
+} as const;
+
+/** 版式盒：一律取整，避免模板坐标带小数。 */
+const layoutBox = (x: number, y: number, w: number, h: number): Box => ({
+  x: Math.round(x),
+  y: Math.round(y),
+  w: Math.max(1, Math.round(w)),
+  h: Math.max(1, Math.round(h)),
+});
+
+/** 版式文本节点：runs / style 的形状统一在这里造。 */
+const layoutText = (
+  b: Box,
+  t: string,
+  size: number,
+  color: string,
+  align: TextNode['style']['align'],
+  valign: TextNode['style']['valign'],
+  bold = false,
+): TextNode => {
+  const node = createTextNode(b);
+  node.runs = [{ t }];
+  node.style = { size, lineHeight: 1.3, color, align, valign };
+  if (bold) node.style.bold = true;
+  return node;
+};
+
+/** 版式装饰线：一条细的强调色矩形。 */
+const layoutRule = (x: number, y: number, w: number, h: number): ShapeNode => {
+  const node = createShapeNode(layoutBox(x, y, w, h), 'rect');
+  node.fill = '@accent';
+  node.radius = 2;
+  return node;
+};
+
+/**
+ * GAP1E：按版式名生成一组节点（2–4 个 TextNode + 可选 ShapeNode 装饰）。
+ *
+ * page 是 doc.page（默认 1280×720）—— 所有坐标按它的比例算。
+ * 调用方用这组节点**替换**当前页 nodes（replaceDoc → 一步撤销）。
+ */
+export const createLayoutNodes = (layout: LayoutKind, page: { w: number; h: number }): Node[] => {
+  const W = Math.max(1, page.w);
+  const H = Math.max(1, page.h);
+
+  if (layout === 'cover') {
+    // 大标题 48px 居中 + 副标题 24px 居中 + 一条 12% 页宽的强调色装饰线
+    const title = layoutText(
+      layoutBox(W * 0.1, H * 0.34, W * 0.8, 96),
+      LAYOUT_TEXT.coverTitle, 48, '@text', 'center', 'middle', true,
+    );
+    const subtitle = layoutText(
+      layoutBox(W * 0.1, title.box.y + title.box.h + 16, W * 0.8, 40),
+      LAYOUT_TEXT.coverSubtitle, 24, '@muted', 'center', 'top',
+    );
+    const ruleW = Math.round(W * 0.12);
+    const rule = layoutRule((W - ruleW) / 2, subtitle.box.y + subtitle.box.h + 24, ruleW, 4);
+    return [title, subtitle, rule];
+  }
+
+  if (layout === 'title-content') {
+    // 顶部标题 + 一条细分隔线 + 下方内容占位文本框
+    const title = layoutText(
+      layoutBox(W * 0.08, H * 0.08, W * 0.84, 56),
+      LAYOUT_TEXT.title, 32, '@text', 'left', 'middle', true,
+    );
+    const rule = layoutRule(W * 0.08, title.box.y + title.box.h + 12, Math.round(W * 0.84), 3);
+    const content = layoutText(
+      layoutBox(W * 0.08, title.box.y + title.box.h + 28, W * 0.84, H * 0.55),
+      LAYOUT_TEXT.content, 18, '@text', 'left', 'top',
+    );
+    return [title, rule, content];
+  }
+
+  if (layout === 'two-col') {
+    // 标题 + 左右两栏文本框 + 中间一条竖分隔线
+    const title = layoutText(
+      layoutBox(W * 0.08, H * 0.08, W * 0.84, 56),
+      LAYOUT_TEXT.title, 32, '@text', 'left', 'middle', true,
+    );
+    const top = title.box.y + title.box.h + 28;
+    const colH = H * 0.56;
+    const left = layoutText(layoutBox(W * 0.08, top, W * 0.4, colH), LAYOUT_TEXT.leftCol, 18, '@text', 'left', 'top');
+    const right = layoutText(layoutBox(W * 0.52, top, W * 0.4, colH), LAYOUT_TEXT.rightCol, 18, '@text', 'left', 'top');
+    const divider = layoutRule(W * 0.5 - 2, top, 4, colH);
+    return [title, left, right, divider];
+  }
+
+  // end：居中「谢谢」大字 + 小字 + 一条装饰线
+  const thanks = layoutText(
+    layoutBox(W * 0.2, H * 0.38, W * 0.6, 110),
+    LAYOUT_TEXT.thanks, 72, '@text', 'center', 'middle', true,
+  );
+  const sub = layoutText(
+    layoutBox(W * 0.2, thanks.box.y + thanks.box.h + 14, W * 0.6, 36),
+    LAYOUT_TEXT.thanksSub, 20, '@muted', 'center', 'top',
+  );
+  const ruleW = Math.round(W * 0.12);
+  const rule = layoutRule((W - ruleW) / 2, sub.box.y + sub.box.h + 20, ruleW, 4);
+  return [thanks, sub, rule];
+};
+
 /** 新建空文档：1 页、页内无节点、默认主题。 */
 export const createDoc = (title: string = DEFAULT_TITLE): Doc => {
   const now = nowIso();

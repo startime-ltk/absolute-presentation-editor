@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { Box, MediaNode, Node, ShapeNode } from '../model/types';
 import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
-import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, createChartNode, createMediaNode } from '../model/factory';
+import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, LAYOUT_KINDS, createChartNode, createLayoutNodes, createMediaNode } from '../model/factory';
 import { SMART_ART_KINDS, createSmartArt } from '../model/factory';
-import type { SmartArtKind } from '../model/factory';
+import type { LayoutKind, SmartArtKind } from '../model/factory';
 import { centeredBox, fileToDataUrl } from '../utils/image';
 import {
   exportFileName,
@@ -166,6 +166,10 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const [mediaPanel, setMediaPanel] = useState(false);
   const [mediaPos, setMediaPos] = useState<{ left: number; top: number } | null>(null);
   const mediaBtnRef = useRef<HTMLButtonElement | null>(null);
+  /** GAP1E：版式模板（母版轻量替代）下拉面板。同 smartPanel，fixed + 视口坐标。 */
+  const [layoutPanel, setLayoutPanel] = useState(false);
+  const [layoutPos, setLayoutPos] = useState<{ left: number; top: number } | null>(null);
+  const layoutBtnRef = useRef<HTMLButtonElement | null>(null);
   /** 导出结果提示（实际体积）。空 = 不显示。 */
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -408,6 +412,30 @@ export default function TopBar({ onPresent }: TopBarProps) {
     setMediaPanel(false);
   };
 
+  /**
+   * GAP1E：把当前页的 nodes 换成该版式模板的节点（**替换**，不是追加）。
+   *
+   * 走 replaceDoc 整文档替换 → applyDoc 记历史 → 一步 Ctrl+Z 可回退。
+   * 不弹 window.confirm（阻塞会卡住 e2e）；替换这件事已经写进按钮的 title。
+   */
+  const applyLayout = (layout: LayoutKind) => {
+    const state = useDocStore.getState();
+    const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!slide) return;
+    const nodes = createLayoutNodes(layout, state.doc.page);
+    const slides = state.doc.slides.map((s) =>
+      s.id === slide.id ? { ...s, nodes } : s,
+    );
+    replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    setCurrentSlide(slide.id);
+    select(null);
+    setLayoutPanel(false);
+  };
+
   const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = ''; // 允许连续选同一个文件
@@ -636,6 +664,26 @@ export default function TopBar({ onPresent }: TopBarProps) {
       document.removeEventListener('keydown', onKey);
     };
   }, [mediaPanel]);
+
+  /** GAP1E：版式面板开着时，点外面 / Esc 关掉（照 smartPanel 的写法）。 */
+  useEffect(() => {
+    if (!layoutPanel) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && typeof target.closest === 'function' &&
+          (target.closest('.layout-panel') || target.closest('[data-layout-trigger]'))) return;
+      setLayoutPanel(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setLayoutPanel(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [layoutPanel]);
 
   /** 面板开着时：点面板外面 / 按 Esc 关掉（照模板面板的写法）。 */
   useEffect(() => {
@@ -933,6 +981,58 @@ export default function TopBar({ onPresent }: TopBarProps) {
             >
               音频
             </button>
+          </div>
+        ) : null}
+        {/* GAP1E：版式模板按钮，仍放插入组最后（媒体之后），既有按钮序号不变。 */}
+        <button
+          ref={layoutBtnRef}
+          type="button"
+          className={layoutPanel ? 'tb-btn tb-btn--on' : 'tb-btn'}
+          data-layout-trigger="true"
+          onClick={() => {
+            if (layoutPanel) {
+              setLayoutPanel(false);
+              return;
+            }
+            const el = layoutBtnRef.current;
+            if (el !== null) {
+              const rect = el.getBoundingClientRect();
+              setLayoutPos({ left: Math.round(rect.left), top: Math.round(rect.bottom + 6) });
+            }
+            setLayoutPanel(true);
+          }}
+          title="版式模板：一键套到当前页（替换本页 nodes，可 Ctrl+Z 撤销）"
+          aria-haspopup="menu"
+          aria-expanded={layoutPanel}
+        >
+          版式 ▾
+        </button>
+        {layoutPanel ? (
+          <div
+            className="layout-panel"
+            data-layout-panel="true"
+            role="menu"
+            aria-label="版式模板"
+            style={
+              layoutPos === null
+                ? { position: 'fixed' }
+                : { position: 'fixed', left: layoutPos.left, top: layoutPos.top }
+            }
+          >
+            <div className="layout-panel-title">版式模板 · {LAYOUT_KINDS.length} 种</div>
+            {LAYOUT_KINDS.map((spec) => (
+              <button
+                key={spec.id}
+                type="button"
+                className="layout-menu-item"
+                role="menuitem"
+                data-layout={spec.id}
+                onClick={() => applyLayout(spec.id)}
+              >
+                <span className="layout-menu-label">{spec.label}</span>
+                <span className="layout-menu-hint">{spec.hint}</span>
+              </button>
+            ))}
           </div>
         ) : null}
       </div>

@@ -1073,3 +1073,9 @@ MediaNode（video/audio）：原生 <video>/<audio> + mediaAttrs 单一源（Nod
 坑 76：media 不在 ops.assertNode（ops 禁改）→ 插入/修改都走 replaceDoc + setCurrentSlide（同 chart 路径），不要对 media 调 updateNode/setBox。
 坑 77：顶栏加第 N 个按钮 scrollW 1466>1440 → .tb-btn padding 5→4px（present right=1334≤1440）。每加按钮必复验 GAP1D-P1-2/GAP1C-P1-6。
 PTTX limitation：media 无原生嵌入 → nodeXml default 分支跳过计入 unrecognized（不崩），导回 APE 无损，PowerPoint 端丢失。
+
+**二十四节续 6 · GAP1E 版式模板（2026-12-18，v2.7 轮）**
+
+4 套轻量版式（cover/title-content/two-col/end）：factory createLayoutNodes(layout,page) 纯函数、全用现有 TextNode/ShapeNode + 主题引用；TopBar data-layout-trigger 面板，replaceDoc 整页替换一步撤销（无 confirm，Ctrl+Z 回退）；未改 types.ts。
+验收：tsc 0 / build 0 / e2e 217/217（191+26）/ verify-shapes 68/68。
+坑 78：顶栏 padding 已从 10px 一路收到 3px（每次加按钮都挤、每次都要复验 [data-ape-present] right≤1440 + scrollW=clientW）。再添按钮前先跑 GAP1E-P1-2 / GAP1C-P1-6 / GAP1D-P1-2。
