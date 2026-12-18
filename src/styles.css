@@ -15,11 +15,12 @@
   --line-2: #c9c4ba;
   --accent: #a8442a;
   --accent-soft: #f7ece7;
-  --bar: #23211f;
-  --bar-2: #322f2c;
-  --bar-3: #46423e;
-  --bar-ink: #e8e4dc;
-  --bar-ink-2: #b8b2a8;
+  /* WPS 365 风：浅色 Ribbon，赤陶红强调。原深色工具条变量保留同名以便所有引用平滑切换。 */
+  --bar: #f3f3f3;
+  --bar-2: #ffffff;
+  --bar-3: #d9d9d9;
+  --bar-ink: #262626;
+  --bar-ink-2: #6b6b6b;
   --r: 4px;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -57,42 +58,144 @@ body {
 /* ── 顶部工具条 ───────────────────────────────────────────────────────────── */
 
 /* S12-B3：窄窗口下顶栏不挤压 —— 按钮一律不收缩，放不下就横向滚动（不做折叠菜单） */
+/* WPS 365 风：顶栏 = 文档标签栏 + 菜单标签行 + Ribbon 功能区（三层纵向） */
 .ape-topbar {
-  flex: 0 0 44px;
-  height: 44px;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--bar);
+  color: var(--bar-ink);
+  border-bottom: 1px solid #d0d0d0;
+  user-select: none;
+}
+
+/* 第一层：文档标签栏 */
+.wps-tabbar {
+  flex: 0 0 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   gap: 4px;
+  padding: 0 8px;
+  background: #e8e8e8;
+  border-bottom: 1px solid #dcdcdc;
+}
+.wps-tabbar-menu,
+.wps-tabbar-add {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bar-ink-2);
+  cursor: pointer;
+}
+.wps-tabbar-menu:hover,
+.wps-tabbar-add:hover { background: #dcdcdc; color: var(--bar-ink); }
+.wps-doctab {
+  flex: 0 1 auto;
+  max-width: 280px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 0 10px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  background: var(--bar);
+  border-radius: 4px 4px 0 0;
+  font-size: 12px;
   color: var(--bar-ink);
-  border-bottom: 1px solid #171513;
-  user-select: none;
+}
+.wps-doctab--on { background: #fff; border: 1px solid #dcdcdc; border-bottom-color: #fff; }
+.wps-doctab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.wps-doctab-close { margin-left: auto; color: var(--bar-ink-2); font-size: 14px; cursor: default; }
+/* WPS 风：文件名已在文档标签栏展示，隐藏右上角重复的标题 */
+.wps-topbar .tb-title { display: none; }
+
+/* 第二层：菜单标签行 */
+.wps-menubar {
+  flex: 0 0 28px;
+  height: 28px;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0 8px;
+  background: #fff;
+  border-bottom: 1px solid #e5e5e5;
+}
+.wps-menutab {
+  flex: 0 0 auto;
+  min-width: 52px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #444;
+  font-size: 12px;
+  cursor: pointer;
+}
+.wps-menutab:hover { background: #f5f5f5; }
+.wps-menutab--on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }
+
+/* 第三层：Ribbon 功能区（原有按钮结构原样保留，flex 行） */
+.wps-ribbon {
+  flex: 0 0 auto;
+  height: 58px;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 2px 10px 0;
+  background: #fff;
+  overflow: hidden;
+}
+/* WPS 风：每个功能组底部的小灰字组名 */
+.wps-ribbon > [data-ribbon-group] { position: relative; }
+.wps-ribbon > [data-ribbon-group]::after {
+  content: attr(data-ribbon-group);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  text-align: center;
+  font-size: 9px;
+  line-height: 1;
+  color: #9a9a9a;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .tb-group { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
 
 .tb-btn {
   flex: 0 0 auto;
-  height: 26px;
+  height: 40px;
+  /* WPS 风：图标在上、文字在下（竖排），更省宽度 */
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.1;
   /* GAP2B：顶栏按钮多了一个「标尺」后，10px 内边距会把末尾的「放映」挤出 1440px 视口；
      GAP1C：再加「关系图 ▾」后 8px 仍会把放映挤出（右缘 1472 > 1440），再收到 5px 收回 138px。
      GAP1D：再加「媒体」后 scrollWidth 1466 > 1440（放映 right 1380 仍在视口内），再收到 4px 消掉残余溢出。
-     GAP1E：再加「版式 ▾」后 scrollWidth 1469 > 1440（放映 right 1384 仍在视口内），再收到 3px → scrollWidth 回 1440（内容右缘 1430）。 */
-  padding: 0 3px;
-  border: 1px solid var(--bar-3);
+     GAP1E：再加「版式 ▾」后 scrollWidth 1469 > 1440（放映 right 1384 仍在视口内），再收到 3px → scrollWidth 回 1440（内容右缘 1430）。
+     WPS-UI：图标竖排后按钮高度 40、字号 10px、padding 0 4px。 */
+  padding: 0 4px;
+  border: 1px solid transparent;
   border-radius: var(--r);
-  background: var(--bar-2);
+  background: transparent;
   color: var(--bar-ink);
-  font-size: 12px;
+  font-size: 10px;
   cursor: pointer;
 }
+.tb-btn svg { flex: 0 0 auto; }
+.tb-btn:hover:not(:disabled) { background: #eaeaea; }
 
-.tb-btn:hover:not(:disabled) { background: #3d3936; }
-.tb-btn:active:not(:disabled) { background: #262320; }
+.tb-btn:hover:not(:disabled) { background: #eaeaea; }
+.tb-btn:active:not(:disabled) { background: #dedede; }
 .tb-btn:disabled { opacity: 0.38; cursor: default; }
 .tb-btn--on, .tb-btn--on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* polish：放映是顶栏唯一主操作——唯一赤陶强调按钮；hover 用更深的纯色，不用渐变。
@@ -113,7 +216,7 @@ body {
 }
 
 .tb-zoom-btn { width: 24px; border: 0; background: var(--bar-2); color: var(--bar-ink); font-size: 13px; cursor: pointer; }
-.tb-zoom-btn:hover:not(:disabled) { background: #3d3936; }
+.tb-zoom-btn:hover:not(:disabled) { background: #eaeaea; }
 .tb-zoom-btn:disabled { opacity: 0.38; cursor: default; }
 
 .tb-zoom-pct {
@@ -128,7 +231,7 @@ body {
   cursor: pointer;
 }
 
-.tb-zoom-pct:hover { background: #3d3936; }
+.tb-zoom-pct:hover { background: #eaeaea; }
 
 .tb-title {
   flex: 0 1 auto;

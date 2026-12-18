@@ -1114,3 +1114,11 @@ DocMaster（footer/pageNumber/watermark）+ Doc.master（可选）；共享 CSS 
 - 生图：用户授权积分生图（3 张，国内版 7.31×3=21.93 积分）已评估，最终未采用（位图质感与矢量 UI 不搭），保留 temp/ape-art 候选
 - 功能归类：docs/功能地图.md（10 域）+ README 链接
 验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68
+
+**二十六节 · WPS 365 风格界面重做（2026-12-18）**
+
+按用户 WPS 截图改：顶栏三层 = 文档标签栏（文件图标/文件名可改名/+/×）+ 菜单标签行（开始/插入/设计/切换/动画/放映/审阅/视图，开始赤陶下划线）+ Ribbon（图标在上文字在下 16px/10px + 组名小灰字 插入/撤销/编辑/视图/缩放/导出）。
+配色从深色改浅色（--bar #f3f3f3 等，赤陶 accent 不变）；新建 src/components/icons.tsx 28 个内联 SVG 图标。
+验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68。
+坑 81：图标横排把 ribbon 撑到 1899、放映按钮 right 1796 挤出 1440 → 改「图标在上文字在下」竖排（height 40、font 10、padding 0 4）→ ribbon 回 1440、presentRight 1240。
+坑 82：`.wps-ribbon` 需 overflow:hidden 且内容不溢出（e2e 查 .ape-topbar scrollWidth ≤ clientWidth）。

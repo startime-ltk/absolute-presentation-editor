@@ -24,6 +24,12 @@ import FindReplaceDialog from './FindReplaceDialog';
 import NotesPanel from './NotesPanel';
 import { isDesktop } from '../storage/adapter';
 import { setCurrentPath } from '../storage/desktop';
+import {
+  IconChart, IconDoc, IconExport, IconFind, IconFormatPainter, IconGrid, IconImage,
+  IconImport, IconJson, IconLayout, IconLine, IconMedia, IconMenu, IconNotes,
+  IconOpen, IconPlus, IconPresent, IconPrint, IconPptx, IconRedo, IconRuler,
+  IconSave, IconShape, IconShapes, IconSmartArt, IconTable, IconText, IconUndo,
+} from './icons';
 
 const TEXT_W = 420;
 const TEXT_H = 120;
@@ -743,14 +749,54 @@ export default function TopBar({ onPresent }: TopBarProps) {
   };
 
   return (
-    <header className="ape-topbar">
+    <header className="ape-topbar wps-topbar">
+      {/* WPS 365 风第一层：文档标签栏（文件名 + 新建 +） */}
+      <div className="wps-tabbar">
+        <button type="button" className="wps-tabbar-menu" title="文件菜单">
+          <IconMenu size={16} />
+        </button>
+        <div className="wps-doctab wps-doctab--on">
+          <IconDoc size={15} />
+          <span className="wps-doctab-name" title={`${title}（点击可改名）`} onClick={beginTitleEdit}>{title}</span>
+          <span className="wps-doctab-close" title="关闭文档">×</span>
+        </div>
+        <button
+          type="button"
+          className="wps-tabbar-add"
+          title="新建文档 (Ctrl+N)"
+          onClick={() => {
+            forceSaveAs.current = true;
+            setCurrentPath(null);
+            resetDoc();
+          }}
+        >
+          <IconPlus size={15} />
+        </button>
+      </div>
+      {/* WPS 365 风第二层：菜单标签行（当前「开始」赤陶下划线） */}
+      <div className="wps-menubar" role="tablist" aria-label="功能区菜单">
+        {['开始', '插入', '设计', '切换', '动画', '放映', '审阅', '视图'].map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={m === '开始'}
+            className={m === '开始' ? 'wps-menutab wps-menutab--on' : 'wps-menutab'}
+            title={`功能区 · ${m}`}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+      {/* WPS 365 风第三层：Ribbon 功能区（原有按钮结构完全保留，data-* 与序号不变） */}
+      <div className="wps-ribbon">
       {desktop ? (
-        <div className="tb-group" data-desktop-only="true">
+        <div className="tb-group" data-desktop-only="true" data-ribbon-group="文件">
           <button type="button" className="tb-btn" data-ape-open="true" onClick={() => void onOpenApe()} title="文件 · 打开 .ape 项目 (Ctrl+O)">
-            打开
+            <IconOpen size={16} /> 打开
           </button>
           <button type="button" className="tb-btn" data-ape-save="true" onClick={() => void onSaveApe(false)} title="文件 · 保存 .ape 项目 (Ctrl+S)">
-            保存
+            <IconSave size={16} /> 保存
           </button>
           {/* 原生菜单专用触发器：不占可视位置，仍由同一套渲染层逻辑处理 */}
           <button type="button" data-ape-save-as="true" style={{ display: 'none' }} aria-hidden="true" tabIndex={-1} onClick={() => void onSaveApe(true)} />
@@ -769,9 +815,9 @@ export default function TopBar({ onPresent }: TopBarProps) {
         </div>
       ) : null}
       {desktop ? <span className="tb-sep" data-desktop-only="true" /> : null}
-      <div className="tb-group">
+      <div className="tb-group" data-ribbon-group="插入">
         <button type="button" className="tb-btn" onClick={insertText} title="插入 · 文本（画布中央新增可编辑文本框）">
-          插入文本
+          <IconText size={16} /> 插入文本
         </button>
         <button
           type="button"
@@ -779,10 +825,10 @@ export default function TopBar({ onPresent }: TopBarProps) {
           onClick={insertShape}
           title="插入 · 图形（默认矩形，点右侧「形状」选其余 16 种）"
         >
-          插入图形
+          <IconShape size={16} /> 插入图形
         </button>
         <button type="button" className="tb-btn" onClick={insertLine} title="插入 · 线条（水平线，可在右侧面板改端点与粗细）">
-          插入线条
+          <IconLine size={16} /> 插入线条
         </button>
         <button
           type="button"
@@ -791,7 +837,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           disabled={busy}
           title="插入 · 图片（从本地选一张图片）"
         >
-          {busy ? '处理中…' : '插入图片'}
+          <IconImage size={16} /> {busy ? '处理中…' : '插入图片'}
         </button>
         <input
           ref={fileRef}
@@ -801,7 +847,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           onChange={onFile}
         />
         <button type="button" className="tb-btn" onClick={insertTable} title="插入 · 表格（3 × 3）">
-          插入表格
+          <IconTable size={16} /> 插入表格
         </button>
         {/* GAP1A：形状下拉面板。触发按钮放在插入组末尾，保证原有 5 个按钮的结构序号不变（e2e 靠它定位）。 */}
         <button
@@ -825,7 +871,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           aria-haspopup="menu"
           aria-expanded={shapePanel}
         >
-          形状 ▾
+          <IconShapes size={16} /> 形状 ▾
         </button>
         {shapePanel ? (
           <div
@@ -872,7 +918,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           onClick={insertChart}
           title="插入 · 默认柱状图（可在右侧面板改类型和数据）"
         >
-          图表 ▾
+          <IconChart size={16} /> 图表 ▾
         </button>
         {/* GAP1C：关系图（SmartArt 近似）按钮，仍放插入组最后（图表之后），既有按钮序号不变。 */}
         <button
@@ -896,7 +942,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           aria-haspopup="menu"
           aria-expanded={smartPanel}
         >
-          关系图 ▾
+          <IconSmartArt size={16} /> 关系图 ▾
         </button>
         {smartPanel ? (
           <div
@@ -948,7 +994,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           aria-haspopup="menu"
           aria-expanded={mediaPanel}
         >
-          媒体
+          <IconMedia size={16} /> 媒体
         </button>
         {mediaPanel ? (
           <div
@@ -1005,7 +1051,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           aria-haspopup="menu"
           aria-expanded={layoutPanel}
         >
-          版式 ▾
+          <IconLayout size={16} /> 版式 ▾
         </button>
         {layoutPanel ? (
           <div
@@ -1044,7 +1090,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
 
       <span className="tb-sep" />
 
-      <div className="tb-group">
+      <div className="tb-group" data-ribbon-group="撤销">
         <button
           type="button"
           className="tb-btn"
@@ -1053,7 +1099,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           disabled={!undoable}
           title="编辑 · 撤销 (Ctrl+Z)"
         >
-          撤销
+          <IconUndo size={16} /> 撤销
         </button>
         <button
           type="button"
@@ -1063,13 +1109,13 @@ export default function TopBar({ onPresent }: TopBarProps) {
           disabled={!redoable}
           title="编辑 · 重做 (Ctrl+Shift+Z)"
         >
-          重做
+          <IconRedo size={16} /> 重做
         </button>
       </div>
 
       {/* GAP2-P2/P3/P4：编辑效率工具（格式刷 / 网格 / 查找替换） */}
       <span className="tb-sep" />
-      <div className="tb-group" data-gap2-tools="true">
+      <div className="tb-group" data-gap2-tools="true" data-ribbon-group="编辑">
         <button
           type="button"
           className={formatPainter ? 'tb-btn tb-btn--on' : 'tb-btn'}
@@ -1077,7 +1123,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           onClick={() => (formatPainter ? exitFormatPainter() : enterFormatPainter())}
           title="编辑 · 格式刷：点本按钮进入取格式 → 点源对象 → 点目标对象；Esc 退出"
         >
-          {formatPainter ? '取格式…' : '格式刷'}
+          <IconFormatPainter size={16} /> {formatPainter ? '取格式…' : '格式刷'}
         </button>
         <button
           type="button"
@@ -1086,7 +1132,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           onClick={toggleGrid}
           title="视图 · 切换画布网格（40px，仅视图辅助，不进文档、不导出）"
         >
-          网格
+          <IconGrid size={16} /> 网格
         </button>
         {/* GAP2B-P1：标尺（与网格并列，纯视图辅助，不进文档、不导出）。 */}
         <button
@@ -1096,7 +1142,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           onClick={toggleRuler}
           title="视图 · 切换画布标尺（逻辑坐标 1280×720，每 100px 标注，随缩放同步；不进文档、不导出）"
         >
-          标尺
+          <IconRuler size={16} /> 标尺
         </button>
         <button
           type="button"
@@ -1105,12 +1151,12 @@ export default function TopBar({ onPresent }: TopBarProps) {
           onClick={toggleFind}
           title="编辑 · 查找 / 替换文本"
         >
-          查找
+          <IconFind size={16} /> 查找
         </button>
       </div>
 
       {/* GAP3-P1：备注面板开关（面板本体是 fixed 浮层，见文件末尾） */}
-      <div className="tb-group" data-gap3-tools="true">
+      <div className="tb-group" data-gap3-tools="true" data-ribbon-group="视图">
         <button
           type="button"
           className={showNotes ? 'tb-btn tb-btn--on' : 'tb-btn'}
@@ -1118,13 +1164,13 @@ export default function TopBar({ onPresent }: TopBarProps) {
           onClick={() => setShowNotes((v) => !v)}
           title="视图 · 幻灯片备注：打开 / 关闭当前页的备注编辑面板"
         >
-          备注
+          <IconNotes size={16} /> 备注
         </button>
       </div>
 
       <span className="tb-sep" />
 
-      <div className="tb-zoom">
+      <div className="tb-zoom" data-ribbon-group="缩放">
         <button
           type="button"
           className="tb-zoom-btn"
@@ -1150,7 +1196,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
 
       <span className="tb-sep" />
 
-      <div className="tb-group">
+      <div className="tb-group" data-ribbon-group="导出">
         <button
           type="button"
           className="tb-btn"
@@ -1159,7 +1205,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           disabled={exporting || exportingStatic}
           title={EXPORT_TITLE}
         >
-          {exporting ? '导出中…' : '导出'}
+          <IconExport size={16} /> {exporting ? '导出中…' : '导出'}
         </button>
         <button
           type="button"
@@ -1169,7 +1215,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           disabled={exportingStatic || exporting}
           title="导出 · 无脚本的静态 HTML（老浏览器 / 邮件 / 归档）"
         >
-          {exportingStatic ? '导出中…' : '导出静态版'}
+          <IconExport size={16} /> {exportingStatic ? '导出中…' : '导出静态版'}
         </button>
         <button
           type="button"
@@ -1179,7 +1225,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           disabled={pptxBusy || exporting || exportingStatic}
           title="导出 · 可编辑的 PPTX（PowerPoint / WPS 原生对象，非截图）"
         >
-          {pptxBusy ? '处理中…' : '导出 PPTX'}
+          <IconPptx size={16} /> {pptxBusy ? '处理中…' : '导出 PPTX'}
         </button>
         <button
           type="button"
@@ -1189,7 +1235,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           disabled={pptxBusy || exporting || exportingStatic}
           title="导出 · 导入 PPTX 并转成可编辑文档（可 Ctrl+Z 撤销）"
         >
-          导入 PPTX
+          <IconImport size={16} /> 导入 PPTX
         </button>
         <input
           ref={pptxFileRef}
@@ -1221,7 +1267,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
             aria-haspopup="dialog"
             aria-expanded={printPanel}
           >
-            {printing ? '打印中…' : '打印'}
+            <IconPrint size={16} /> {printing ? '打印中…' : '打印'}
           </button>
 
           {printPanel ? (
@@ -1290,7 +1336,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
           ) : null}
         </div>
         <button type="button" className="tb-btn" data-ape-present="true" onClick={onPresent} title="放映 · 放映当前演示 (F5)">
-          放映
+          <IconPresent size={16} /> 放映
         </button>
       </div>
 
@@ -1303,7 +1349,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
         onClick={toggleJson}
         title="视图 · 切换 JSON 面板"
       >
-        JSON
+        <IconJson size={16} /> JSON
       </button>
 
       {notice === null ? null : (
@@ -1369,6 +1415,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
       {showFind ? <FindReplaceDialog /> : null}
       {/* GAP3-P1：备注面板（TopBar 本地开关，fixed 浮层） */}
       {showNotes ? <NotesPanel /> : null}
+      </div>
     </header>
   );
 }
