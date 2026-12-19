@@ -53,6 +53,8 @@ export interface UiStore {
   showRuler: boolean;
   /** GAP2-P4：是否显示查找替换面板。 */
   showFind: boolean;
+  /** DARK：编辑器 UI 是否用暗色主题（纯视图状态，不进文档，刷新恢复亮色）。 */
+  darkUi: boolean;
 
   /** 单选；传 null 清空选择。 */
   select: (id: ID | null) => void;
@@ -80,6 +82,8 @@ export interface UiStore {
   toggleRuler: () => void;
   /** GAP2-P4：切换查找替换面板。 */
   toggleFind: () => void;
+  /** DARK：切换编辑器 UI 暗色主题。 */
+  toggleDarkUi: () => void;
 }
 
 export const useUiStore = create<UiStore>()((set, get) => ({
@@ -92,6 +96,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   showGrid: false,
   showRuler: false,
   showFind: false,
+  darkUi: false,
 
   select: (id) => {
     const selectedIds = id === null ? [] : [id];
@@ -149,4 +154,6 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   toggleRuler: () => set({ showRuler: !get().showRuler }),
 
   toggleFind: () => set({ showFind: !get().showFind }),
+
+  toggleDarkUi: () => set({ darkUi: !get().darkUi }),
 }));

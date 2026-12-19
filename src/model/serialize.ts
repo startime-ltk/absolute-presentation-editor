@@ -22,6 +22,7 @@ import type {
   Node,
   ShapeNode,
   Slide,
+  SlideComment,
   TableCell,
   TableNode,
   TextNode,
@@ -220,6 +221,7 @@ interface BaseFields {
   locked?: boolean;
   opacity?: number;
   anim?: 'fadeIn' | 'slideUp' | 'zoomIn';
+  link?: string;
 }
 
 const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields => {
@@ -238,6 +240,10 @@ const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields 
   // GAP1C：进场动画是可选字段，非法值当没写；旧节点没有该字段保持 undefined。
   const anim = oneOfOptional(src.anim, ANIMS);
   if (anim !== undefined) out.anim = anim;
+  // GAP3C：超链接是可选字段（http/https/mailto/#slide-N 等），空串或非法类型当没写。
+  if (typeof src.link === 'string' && src.link.trim().length > 0) {
+    out.link = src.link.trim();
+  }
   return out;
 };
 
@@ -472,6 +478,19 @@ const normalizeSlide = (raw: unknown): Slide | null => {
   // GAP3B：排练计时可选；只有正数才写入（0 / 负数 / 非法值当没写，旧文档没有该字段保持 undefined）。
   const rehearsalMs = finiteNum(raw.rehearsalMs);
   if (rehearsalMs !== undefined && rehearsalMs > 0) slide.rehearsalMs = Math.round(rehearsalMs);
+  // GAP3D：批注可选数组；只保留 text 非空字符串的条目，空数组不写。
+  if (Array.isArray(raw.comments)) {
+    const list: SlideComment[] = [];
+    for (const c of raw.comments) {
+      if (!isObj(c)) continue;
+      const src = c as Record<string, unknown>;
+      if (typeof src.text !== 'string' || src.text.trim().length === 0) continue;
+      const item: SlideComment = { id: str(src.id, '') || uid('c'), text: src.text };
+      if (typeof src.created === 'string' && src.created.length > 0) item.created = src.created;
+      list.push(item);
+    }
+    if (list.length > 0) slide.comments = list;
+  }
   return slide;
 };
 

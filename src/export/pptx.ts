@@ -1,4 +1,4 @@
-import type { ChartNode, Doc, ImageNode, LineNode, Node, ShapeNode, Slide, TableNode, TextNode } from '../model/types';
+import type { ChartNode, Doc, ImageNode, LineNode, MediaNode, Node, ShapeNode, Slide, TableNode, TextNode } from '../model/types';
 import { resolveColor } from '../components/NodeView';
 import { tableCellGrid } from '../model/ops';
 import { buildZip } from './zip';
@@ -254,6 +254,27 @@ const chartXml = (node: ChartNode, doc: Doc, sid: number): string => {
     `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
 };
 
+/**
+ * WPS3/#7：媒体节点（video / audio）→ 可编辑文本摘要 + cNvPr@descr 完整元数据。
+ * PPTX 没有跨编辑器的原生媒体嵌入等价物（PowerPoint 的 p:video 需要嵌入媒体 blob 与时间轴），
+ * 如实降级成文本：类型 + 源（截断）。cNvPr@descr 仍带完整节点（nodeMeta），导回 APE 时媒体不丢。
+ */
+const mediaXml = (node: MediaNode, doc: Doc, sid: number): string => {
+  const kind = node.media === 'audio' ? '音频' : '视频';
+  const src = typeof node.src === 'string' ? node.src : '';
+  const lines = [`媒体：${kind}`, src.length > 0 ? `${src.slice(0, 80)}${src.length > 80 ? '…' : ''}` : '（未选择媒体）'];
+  const fs = 12;
+  const rPr = `<a:rPr lang="zh-CN" sz="${fontSz(fs)}">` +
+    `<a:solidFill><a:srgbClr val="${colorHex(doc.theme.colors.text, doc)}"/></a:solidFill></a:rPr>`;
+  const body = lines
+    .map((line) => `<a:p><a:r>${rPr}<a:t xml:space="preserve">${esc(line)}</a:t></a:r></a:p>`)
+    .join('');
+  const xf = node.rotate ? rotXfrm(node.box, node.rotate) : xfrm(node.box);
+  return `<p:sp><p:nvSpPr>${cNvPr(node, sid)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+    `<p:spPr>${xf}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` +
+    `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
+};
+
 /** 表格 → p:graphicFrame + a:tbl（gridCol / tr / tc，合并用 span + hMerge/vMerge）。 */
 const tableXml = (node: TableNode, doc: Doc, sid: number): string => {
   const grid = tableCellGrid(node);
@@ -337,6 +358,7 @@ const nodeXml = (node: Node, ctx: SlideCtx): string => {
     case 'line': return lineXml(node as LineNode, ctx.doc, sid);
     case 'table': return tableXml(node as TableNode, ctx.doc, sid);
     case 'chart': return chartXml(node as ChartNode, ctx.doc, sid);
+    case 'media': return mediaXml(node as MediaNode, ctx.doc, sid);
     case 'group': {
       const g = node as Extract<Node, { type: 'group' }>;
       // off/ext = 父坐标；chOff/chExt = 子坐标系（APE 子节点用绝对画布坐标，二者同系）。

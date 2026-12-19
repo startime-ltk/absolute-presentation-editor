@@ -24,6 +24,7 @@ export interface BaseNode {
   locked?: boolean;
   opacity?: number;
   anim?: 'fadeIn' | 'slideUp' | 'zoomIn';   // GAP1C：进入动画（可选，默认无）
+  link?: string;                            // GAP3C：超链接（http/https 或 #slide-N；可选，默认无）
 }
 
 export interface TextNode extends BaseNode {
@@ -119,6 +120,14 @@ export interface Slide {
   transition?: 'fade' | 'slide';   // GAP1C：页切换效果（可选，默认 none）
   section?: string;                // GAP2C：幻灯片段名（可选；相邻同 section 即一节）
   rehearsalMs?: number;            // GAP3B：排练计时（该页排练耗时，毫秒；可选，只有正数才落盘）
+  comments?: SlideComment[];       // GAP3D：批注 / 评论（可选；旧文档没有该字段照常打开）
+}
+
+/** GAP3D：幻灯片批注（一条文本评论）。 */
+export interface SlideComment {
+  id: string;
+  text: string;
+  created?: string;
 }
 
 export interface Doc {

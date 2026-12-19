@@ -1166,6 +1166,11 @@ export default function NodeView({
       {/* GAP1C：进场动画的 keyframes 与导出 HTML 共用同一份常量（仅在有 anim 的节点注入）。 */}
       {anim ? <style>{NODE_ANIM_CSS}</style> : null}
       {renderContent(node, theme, editing, cellRange)}
+      {node.link ? (
+        <span className="ape-link-badge" title={`超链接：${node.link}`} aria-hidden="true">
+          ↗
+        </span>
+      ) : null}
       {selected ? (
         <SelectionFrame
           zoom={zoom}

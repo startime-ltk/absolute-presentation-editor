@@ -7,6 +7,7 @@ import JsonPanel from './components/JsonPanel';
 import RailFuncs from './components/RailFuncs';
 import Present from './components/Present';
 import SpellcheckPanel from './components/SpellcheckPanel';
+import CommentsPanel from './components/CommentsPanel';
 import ShortcutHelpDialog from './components/ShortcutHelpDialog';
 import { flushSave, useDocStore } from './store/docStore';
 import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
@@ -37,6 +38,14 @@ export default function App() {
   const zoom = useUiStore((s) => s.zoom);
   const setZoom = useUiStore((s) => s.setZoom);
   const showJson = useUiStore((s) => s.showJson);
+  const darkUi = useUiStore((s) => s.darkUi);
+  const toggleDarkUi = useUiStore((s) => s.toggleDarkUi);
+
+  // DARK：编辑器 UI 暗色主题 —— 把 data-ui-theme 挂到 <html>，CSS 变量在那边覆盖。
+  useEffect(() => {
+    if (darkUi) document.documentElement.setAttribute('data-ui-theme', 'dark');
+    else document.documentElement.removeAttribute('data-ui-theme');
+  }, [darkUi]);
 
   /**
    * 放映层的 HTML 在「打开那一刻」冻结成字符串：
@@ -50,6 +59,7 @@ export default function App() {
   /** GAP2D：状态栏入口的面板开关（纯视图状态，不进 store / 不进文档）。 */
   const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
+  const [showComments, setShowComments] = useState(false);
   const closeSpellcheck = useCallback(() => setShowSpellcheck(false), []);
   const closeShortcutHelp = useCallback(() => setShowShortcutHelp(false), []);
   /** WPS3-P1：右侧竖排栏「帮助」与状态栏「快捷键」共用同一个开关。 */
@@ -159,6 +169,26 @@ export default function App() {
           快捷键
         </button>
         <span className="ape-status-dot">·</span>
+        <button
+          type="button"
+          className="ape-status-btn"
+          data-toggle-comments="true"
+          onClick={() => setShowComments((v) => !v)}
+          title="当前幻灯片批注 / 评论"
+        >
+          批注
+        </button>
+        <span className="ape-status-dot">·</span>
+        <button
+          type="button"
+          className="ape-status-btn"
+          data-toggle-dark-ui="true"
+          onClick={toggleDarkUi}
+          title="切换编辑器界面暗色主题（不影响文档内容）"
+        >
+          {darkUi ? '亮色' : '暗色'}
+        </button>
+        <span className="ape-status-dot">·</span>
         <label className="zoom-control" title="缩放滑块：拖动调整画布缩放（50%–200%）">
           <input
             type="range"
@@ -175,6 +205,7 @@ export default function App() {
       </footer>
       {showSpellcheck ? <SpellcheckPanel onClose={closeSpellcheck} /> : null}
       {showShortcutHelp ? <ShortcutHelpDialog onClose={closeShortcutHelp} /> : null}
+      {showComments ? <CommentsPanel /> : null}
       {presentHTML === null ? null : <Present html={presentHTML} onClose={closePresent} />}
     </div>
   );

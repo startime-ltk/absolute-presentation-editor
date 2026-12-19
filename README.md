@@ -75,6 +75,7 @@ HTML 能同时解决前两条：字体可以随文件走，坐标可以写死在
 | v2.10 | WPS 365 风格界面重做（三层顶栏 + 图标 Ribbon + 浅色配色） | 完成 |
 | v2.11 | WPS 菜单标签切换功能区（开始/插入/设计/视图/放映…） | 完成 |
 | v2.12 | WPS3 竖排功能栏 · 缩放滑块 · 设计/切换/动画专属功能区 | 完成 |
+| v3.0 | 超链接 · 批注 · 暗色模式 · full-CJK 字体 · PPTX 媒体摘要 | 完成 |
 
 **v2.7.0：剩余差距补齐（音视频/版式/字数/节/双屏/排练）。**
 
@@ -85,7 +86,7 @@ HTML 能同时解决前两条：字体可以随文件走，坐标可以写死在
 | 内容 | 体积 |
 |---|---|
 | 纯形状 / 图片页（无文本） | 几十 KB（不嵌字体） |
-| 含中文文本的 1 页 | **约 3.6 MB**（两个字重的子集字体以 base64 内嵌） |
+| 含中文文本的 1 页 | **约 9.1 MB**（两个字重的 full-CJK 子集字体以 base64 内嵌） |
 
 字体**不参与 app 打包**：编辑器首屏只加载 ~225 KB JS，字体在你点「导出」的那一刻才 `fetch`
 （Network 面板能看到 2 个 `.woff2` 请求）。
@@ -211,13 +212,13 @@ src/
 
 ## 已知限制
 
-- 组合只支持单层，不能嵌套，不能双击进组内
-- 缩放手柄只画不可拖，改尺寸走属性面板
+- 组合只支持单层，不能嵌套（组内文本 / 表格可双击穿透编辑）
 - 撤销历史不持久化，刷新即清空
-- **内嵌字体的汉字覆盖是 GB2312（6,763 字）+ 基本拉丁 + 拉丁补充 + 通用标点 + CJK 标点 + 全角字符**。
-  GB2312 以外的生僻字（含 GB18030 扩展区、繁体专有字）会回退到系统字体，那部分字仍然可能因机器不同而变宽。
-  要收满 U+4E00-9FFF 整块：`node scripts/build-font.mjs --full-cjk`，代价是产物约 8.8 MB（超出单页 6 MB 预算）
+- **内嵌字体汉字覆盖 = U+4E00–9FFF 全块（20,992 字）+ 基本拉丁 + 拉丁补充 + 通用标点 + CJK 标点 + 全角字符**（2026-12-19 起用 `--full-cjk` 构建）。
+  代价值得知道：两个字重 woff2 共 6.79 MB（base64 后 ~9.1 MB），含中文文本的 1 页导出约 9.1 MB（原来 GB2312 子集约 3.6 MB）。
+  想回到小体积可跑 `node scripts/build-font.mjs`（默认 GB2312 子集）；`--full-cjk` 才收满整块。
 - 只实测过 Chromium（Edge）+ `file://`；Safari / Firefox 未实测
+- PPTX 里的图表是文本框摘要（非原生 c:chart）、媒体不嵌入（计入「未导出」）；PPTX 导入不支持图表 / 媒体
 
 ---
 
@@ -235,7 +236,7 @@ src/
 | 许可 | **SIL Open Font License 1.1**，无 Reserved Font Name（允许子集化与随产物再分发） |
 | 上游来源 | <https://github.com/googlefonts/noto-cjk> · `Sans/SubsetOTF/SC/NotoSansSC-{Regular,Bold}.otf`（构建脚本实际通过 jsDelivr 镜像下载） |
 | 子集脚本 | `scripts/build-font.mjs`（依赖 `subset-font`，即 harfbuzz 的 WASM 版 `hb-subset`；仅 devDependency，不参与运行时） |
-| 生成物 | `src/assets/fonts/noto-sans-sc-subset-regular.woff2`（1.34 MB）/ `...-bold.woff2`（1.39 MB） |
+| 生成物 | `src/assets/fonts/noto-sans-sc-subset-regular.woff2`（3.35 MB）/ `...-bold.woff2`（3.44 MB）—— full-CJK 版本 |
 
 重新生成：
 

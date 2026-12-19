@@ -1144,3 +1144,13 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 「切换」专区：点击后 showNotice 确认已设切换效果
 - 「设计」主题：点击后 showNotice 确认已切换主题
 - 竖排栏「主题 / 切换」：对象态（没有对应区块）时先清空选中回到页面态，再滚动到目标区块
+
+**二十八节 · v3.0：超链接 / 批注 / 暗色模式 / full-CJK 字体 / PPTX 媒体摘要（2026-12-19）**
+
+- 超链接（GAP3C）：BaseNode.link 可选；renderNode 覆盖 <a class=ape-link> + data-link；NodeView 链接角标；Inspector data-node-link 输入框。e2e verify-gap3c 7 条。
+- 批注（GAP3D）：Slide.comments?: SlideComment[]；CommentsPanel 浮层（data-comments-panel / data-comment-input / data-comment-add / data-comment-item / data-comment-del）；状态栏 data-toggle-comments 开关。e2e verify-comments 7 条。
+- 暗色模式（DARK）：uiStore.darkUi + toggleDarkUi；html[data-ui-theme=dark] 覆盖 CSS 变量 + 白底规则 + .canvas-scroll !important；状态栏 data-toggle-dark-ui。e2e verify-dark 4 条。
+- 全 CJK 字体：node scripts/build-font.mjs --full-cjk → U+4E00-9FFF 20992 字；regular 3.35MB + bold 3.44MB；导出约 9.1MB（原 3.6MB）
+- PPTX 媒体摘要：新增 mediaXml（文本摘要 + cNvPr@descr 元数据），不再 default 跳过；GAP1D-P3-7 断言同步改
+- README 修过时已知限制（组合双击/手柄缩放早已实现）+ 字体说明改成 full-cjk
+- 验收：e2e 353/353 · verify-shapes 68/68 · tsc 0 · build:desktop 0

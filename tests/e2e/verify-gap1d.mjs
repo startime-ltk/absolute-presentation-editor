@@ -345,8 +345,8 @@ export async function runGap1D(c) {
       notice: (document.querySelector('[role="status"]') || {}).textContent || '',
     })`);
     check(
-      'GAP1D-P3-7 PPTX 导出遇 MediaNode 不崩（default 分支跳过并计入 unrecognized）',
-      pptxEv.alerts.length === 0 && pptxEv.notice.includes('未导出'),
+      'GAP1D-P3-7 PPTX 导出遇 MediaNode 不崩（WPS3 起：导出为文本摘要，不再计入未导出）',
+      pptxEv.alerts.length === 0 && !pptxEv.notice.includes('未导出'),
       pptxEv,
     );
   });

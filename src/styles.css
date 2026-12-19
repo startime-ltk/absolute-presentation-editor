@@ -1867,3 +1867,112 @@ body {
   border-radius: 3px;
   box-sizing: border-box;
 }
+
+/* GAP3C：超链接 —— 编辑器内的链接角标（非 Node、pointer-events:none，不影响命中） */
+.ape-link-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--accent);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ── DARK：编辑器 UI 暗色主题（只改 chrome 的颜色变量；幻灯片内容/文档主题色不动）──── */
+html[data-ui-theme='dark'] {
+  --ink: #e6e2da;
+  --ink-2: #a9a49b;
+  --ink-3: #807b72;
+  --paper: #1a1917;
+  --paper-2: #232220;
+  --stage: #121110;
+  --line: #35322e;
+  --line-2: #43403a;
+  --accent: #c05a3a;
+  --accent-soft: #33261f;
+  --bar: #1e1d1b;
+  --bar-2: #272523;
+  --bar-3: #3c3935;
+  --bar-ink: #e6e2da;
+  --bar-ink-2: #a9a49b;
+  color-scheme: dark;
+}
+html[data-ui-theme='dark'] body { background: var(--paper); color: var(--ink); }
+html[data-ui-theme='dark'] .wps-tabbar { background: #191817; border-bottom-color: #2c2a27; }
+html[data-ui-theme='dark'] .wps-doctab--on,
+html[data-ui-theme='dark'] .wps-menubar,
+html[data-ui-theme='dark'] .wps-ribbon,
+html[data-ui-theme='dark'] .num-input,
+html[data-ui-theme='dark'] .seg,
+html[data-ui-theme='dark'] .color-input,
+html[data-ui-theme='dark'] .chart-data-input,
+html[data-ui-theme='dark'] .theme-preset,
+html[data-ui-theme='dark'] .json-btn,
+html[data-ui-theme='dark'] .sel-input,
+html[data-ui-theme='dark'] .ctx-menu,
+html[data-ui-theme='dark'] .tb-menu,
+html[data-ui-theme='dark'] .print-panel,
+html[data-ui-theme='dark'] .shape-panel,
+html[data-ui-theme='dark'] .shape-menu-item,
+html[data-ui-theme='dark'] .find-panel,
+html[data-ui-theme='dark'] .find-input,
+html[data-ui-theme='dark'] .find-btn,
+html[data-ui-theme='dark'] .notes-panel,
+html[data-ui-theme='dark'] .notes-input,
+html[data-ui-theme='dark'] .smart-panel,
+html[data-ui-theme='dark'] .media-panel,
+html[data-ui-theme='dark'] .media-src-input,
+html[data-ui-theme='dark'] .layout-panel,
+html[data-ui-theme='dark'] .spellcheck-panel,
+html[data-ui-theme='dark'] .spellcheck-item,
+html[data-ui-theme='dark'] .shortcut-dialog,
+html[data-ui-theme='dark'] .thumb-frame { background: var(--paper-2); }
+html[data-ui-theme='dark'] .canvas-scroll { background: #2a2825 !important; }
+
+/* ── GAP3D：幻灯片批注 / 评论面板 ─────────────────────────────────────────── */
+.comments-panel {
+  position: fixed;
+  right: 252px;
+  bottom: 34px;
+  z-index: 9550;
+  width: 380px;
+  padding: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  user-select: none;
+}
+.comments-head { display: flex; align-items: center; justify-content: space-between; }
+.comments-title { color: var(--ink-2); font-size: 11px; letter-spacing: 0.4px; }
+.comments-hint { color: var(--ink-3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.comments-list { display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto; }
+.comments-empty { color: var(--ink-3); font-size: 11px; padding: 6px 0; }
+.comment-item {
+  display: flex; align-items: flex-start; gap: 6px;
+  padding: 5px 6px; border: 1px solid var(--line);
+  border-radius: 3px; background: #fff; font-size: 12px; line-height: 1.45;
+}
+.comment-text { flex: 1 1 auto; min-width: 0; word-break: break-word; color: var(--ink); }
+.comment-del {
+  flex: 0 0 auto; width: 18px; height: 18px; padding: 0;
+  border: 1px solid var(--line-2); border-radius: 2px;
+  background: #fff; color: var(--ink-2); font-size: 12px; line-height: 1; cursor: pointer;
+}
+.comments-add { display: flex; gap: 4px; }
+.comments-input {
+  flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 7px;
+  border: 1px solid var(--line); border-radius: 3px;
+  background: #fff; color: var(--ink); font-family: inherit; font-size: 12px;
+}
+.comments-add-btn {
+  flex: 0 0 auto; height: 26px; padding: 0 10px;
+  border: 1px solid var(--accent); border-radius: 3px;
+  background: var(--accent); color: #fff; font-size: 12px; cursor: pointer;
+}
+.comments-footnote { color: var(--ink-3); font-size: 10px; }

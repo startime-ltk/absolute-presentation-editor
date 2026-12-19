@@ -361,6 +361,23 @@ export default function Inspector() {
         </div>
       </div>
 
+      {/* GAP3C：超链接 —— 文本 / 形状 / 图片等节点可挂链接（BaseNode.link，走 updateNode 一步撤销）。 */}
+      <div className="insp-section">
+        <div className="insp-title">超链接</div>
+        <input
+          className="num-input"
+          data-node-link="true"
+          type="text"
+          aria-label="超链接地址"
+          placeholder="https://…（留空 = 无链接）"
+          value={single.link ?? ''}
+          onChange={(e) => {
+            const v = e.target.value.trim();
+            patch({ link: v.length > 0 ? v : undefined });
+          }}
+        />
+      </div>
+
       {textNode ? (
         <TextSection
           node={textNode}
