@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Box, MediaNode, Node, ShapeNode } from '../model/types';
+import type { Box, MediaNode, Node, ShapeNode, Slide } from '../model/types';
 import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
-import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, LAYOUT_KINDS, createChartNode, createLayoutNodes, createMediaNode } from '../model/factory';
+import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, LAYOUT_KINDS, THEME_PRESETS, createChartNode, createLayoutNodes, createMediaNode } from '../model/factory';
 import { SMART_ART_KINDS, createSmartArt } from '../model/factory';
 import type { LayoutKind, SmartArtKind } from '../model/factory';
 import { centeredBox, fileToDataUrl } from '../utils/image';
@@ -56,6 +56,21 @@ const TABLE_H = TABLE_ROWS * DEFAULT_TABLE_ROW_H;
 
 /** 导出体积提示的展示时长（毫秒）。 */
 const NOTICE_MS = 8000;
+
+/** WPS3-P3：「切换」专区的三个切换效果选项（与 Inspector 同值，轻量复制，不碰 Inspector）。 */
+const RIBBON_TRANSITIONS: ReadonlyArray<{ id: 'none' | 'fade' | 'slide'; label: string }> = [
+  { id: 'none', label: '无' },
+  { id: 'fade', label: '淡入' },
+  { id: 'slide', label: '滑入' },
+];
+
+/** WPS3-P3：「动画」专区的四个进场动画选项（与 Inspector 同值，作用于选中节点）。 */
+const RIBBON_ANIMS: ReadonlyArray<{ id: 'none' | 'fadeIn' | 'slideUp' | 'zoomIn'; label: string }> = [
+  { id: 'none', label: '无' },
+  { id: 'fadeIn', label: '淡入' },
+  { id: 'slideUp', label: '上滑' },
+  { id: 'zoomIn', label: '缩放' },
+];
 
 /** 导出按钮的 title：让用户在点之前就知道代价（TASK-V11 第 5 节）。 */
 const EXPORT_TITLE = '导出 · 单文件 HTML（双击即可放映）· 将内嵌字体，文件约 3.6 MB';
@@ -137,6 +152,18 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const toggleRuler = useUiStore((s) => s.toggleRuler);
   const showFind = useUiStore((s) => s.showFind);
   const toggleFind = useUiStore((s) => s.toggleFind);
+  /** WPS3-P3：设计 / 切换 / 动画 专属功能区的状态读取（新 data 名，不碰旧 data-*）。 */
+  const selectedIds = useUiStore((s) => s.selectedIds);
+  const themeAccent = useDocStore((s) => s.doc.theme.colors.accent);
+  const currentTransition = useDocStore(
+    (s) => s.doc.slides.find((x) => x.id === s.currentSlideId)?.transition ?? 'none',
+  );
+  const selectedAnim = useDocStore((s) => {
+    if (selectedIds.length !== 1) return 'none';
+    const sl = s.doc.slides.find((x) => x.id === s.currentSlideId);
+    const nd = sl?.nodes.find((n) => n.id === selectedIds[0]);
+    return nd?.anim ?? 'none';
+  });
   /** GAP3-P1：备注面板开关（TopBar 本地状态；面板是浮动层）。 */
   const [showNotes, setShowNotes] = useState(false);
 
@@ -751,6 +778,32 @@ export default function TopBar({ onPresent }: TopBarProps) {
     if (zoomOutStep !== undefined) setZoom(zoomOutStep);
   };
 
+  /**
+   * WPS3-P3：「切换」专区 —— 轻量复制 Inspector 的 setSlideTransition 逻辑（不碰 Inspector）。
+   * Slide.transition 没有 store action → replaceDoc 整文档替换（一步撤销），再恢复当前页。
+   */
+  const setRibbonTransition = (value: 'none' | 'fade' | 'slide'): void => {
+    const state = useDocStore.getState();
+    const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!current) return;
+    const next: Slide = { ...current };
+    if (value === 'none') delete next.transition;
+    else next.transition = value;
+    const slides = state.doc.slides.map((s) => (s.id === current.id ? next : s));
+    replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    setCurrentSlide(current.id);
+  };
+
+  /** WPS3-P3：「动画」专区 —— 作用于当前单选节点（走 updateNode，一步撤销）。 */
+  const setRibbonAnim = (value: 'none' | 'fadeIn' | 'slideUp' | 'zoomIn'): void => {
+    if (selectedIds.length !== 1) return;
+    updateNode(selectedIds[0], { anim: value === 'none' ? undefined : value });
+  };
+
   return (
     <header className="ape-topbar wps-topbar">
       {/* WPS 365 风第一层：文档标签栏（文件名 + 新建 +） */}
@@ -1342,6 +1395,55 @@ export default function TopBar({ onPresent }: TopBarProps) {
         <button type="button" className="tb-btn" data-ape-present="true" onClick={onPresent} title="放映 · 放映当前演示 (F5)">
           <IconPresent size={16} /> 放映
         </button>
+      </div>
+
+      {/* WPS3-P3：「设计」专属功能区 —— 四套主题预设。新 data 名 data-design-theme（不碰 data-theme-preset）。 */}
+      <div className="tb-group" data-ribbon-group="设计">
+        {THEME_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            className={themeAccent === preset.theme.colors.accent ? 'tb-btn tb-btn--on' : 'tb-btn'}
+            data-design-theme={preset.id}
+            title={`设计 · 主题：${preset.label}`}
+            onClick={() => useDocStore.getState().setThemePreset(preset.id)}
+          >
+            <span className="rb-theme-chip" style={{ background: preset.theme.colors.accent }} />
+            {preset.label}
+          </button>
+        ))}
+      </div>
+
+      {/* WPS3-P3：「切换」专属功能区 —— 三个切换效果（轻量复制的 setSlideTransition，不碰 Inspector）。 */}
+      <div className="tb-group" data-ribbon-group="切换">
+        {RIBBON_TRANSITIONS.map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            className={currentTransition === opt.id ? 'tb-btn tb-btn--on' : 'tb-btn'}
+            data-rb-transition={opt.id}
+            title={`切换 · 当前页切换效果：${opt.label}`}
+            onClick={() => setRibbonTransition(opt.id)}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      {/* WPS3-P3：「动画」专属功能区 —— 四个进场动画（作用于当前单选节点）。 */}
+      <div className="tb-group" data-ribbon-group="动画">
+        {RIBBON_ANIMS.map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            className={selectedAnim === opt.id ? 'tb-btn tb-btn--on' : 'tb-btn'}
+            data-rb-anim={opt.id}
+            title={`动画 · 选中节点进场动画：${opt.label}`}
+            onClick={() => setRibbonAnim(opt.id)}
+          >
+            {opt.label}
+          </button>
+        ))}
       </div>
 
       <span className="tb-sep" />

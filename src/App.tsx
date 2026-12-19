@@ -4,6 +4,7 @@ import Thumbnails from './components/Thumbnails';
 import Canvas from './components/Canvas';
 import Inspector from './components/Inspector';
 import JsonPanel from './components/JsonPanel';
+import RailFuncs from './components/RailFuncs';
 import Present from './components/Present';
 import SpellcheckPanel from './components/SpellcheckPanel';
 import ShortcutHelpDialog from './components/ShortcutHelpDialog';
@@ -34,6 +35,7 @@ export default function App() {
   const page = useDocStore((s) => s.doc.page);
   const currentSlideId = useDocStore((s) => s.currentSlideId);
   const zoom = useUiStore((s) => s.zoom);
+  const setZoom = useUiStore((s) => s.setZoom);
   const showJson = useUiStore((s) => s.showJson);
 
   /**
@@ -50,6 +52,8 @@ export default function App() {
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
   const closeSpellcheck = useCallback(() => setShowSpellcheck(false), []);
   const closeShortcutHelp = useCallback(() => setShowShortcutHelp(false), []);
+  /** WPS3-P1：右侧竖排栏「帮助」与状态栏「快捷键」共用同一个开关。 */
+  const openShortcutHelp = useCallback(() => setShowShortcutHelp(true), []);
 
   const openPresent = useCallback(() => {
     setPresentHTML(renderDocHTML(useDocStore.getState().doc));
@@ -116,8 +120,11 @@ export default function App() {
           <Canvas />
         </main>
         <aside className={showJson ? 'ape-rail ape-rail--split' : 'ape-rail'}>
-          <Inspector />
-          {showJson ? <JsonPanel /> : null}
+          <RailFuncs onHelp={openShortcutHelp} />
+          <div className="ape-rail-main">
+            <Inspector />
+            {showJson ? <JsonPanel /> : null}
+          </div>
         </aside>
       </div>
       <footer className="ape-status">
@@ -151,6 +158,20 @@ export default function App() {
         >
           快捷键
         </button>
+        <span className="ape-status-dot">·</span>
+        <label className="zoom-control" title="缩放滑块：拖动调整画布缩放（50%–200%）">
+          <input
+            type="range"
+            className="zoom-slider"
+            min={50}
+            max={200}
+            step={10}
+            value={Math.round(zoom * 100)}
+            aria-label="缩放滑块"
+            onChange={(e) => setZoom(Number(e.target.value) / 100)}
+          />
+          <span className="zoom-slider-pct">{Math.round(zoom * 100)}%</span>
+        </label>
       </footer>
       {showSpellcheck ? <SpellcheckPanel onClose={closeSpellcheck} /> : null}
       {showShortcutHelp ? <ShortcutHelpDialog onClose={closeShortcutHelp} /> : null}

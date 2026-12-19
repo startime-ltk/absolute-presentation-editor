@@ -333,3 +333,26 @@ export function IconMenu(props: IconProps) {
     </Base>
   );
 }
+
+/** WPS3-P1：滑块（右侧竖排栏「属性」） */
+export function IconSliders(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M4 6h16M4 12h16M4 18h16" />
+      <circle cx="9" cy="6" r="2" />
+      <circle cx="15" cy="12" r="2" />
+      <circle cx="7" cy="18" r="2" />
+    </Base>
+  );
+}
+
+/** WPS3-P1：问号圆圈（右侧竖排栏「帮助」） */
+export function IconHelp(props: IconProps) {
+  return (
+    <Base {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.3 9.3a2.7 2.7 0 1 1 3.8 2.5c-.8.4-1.1.9-1.1 1.8" />
+      <circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none" />
+    </Base>
+  );
+}

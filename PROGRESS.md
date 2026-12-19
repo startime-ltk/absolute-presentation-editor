@@ -1130,3 +1130,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 「视图」显示缩放+视图组，「放映」显示导出组，「审阅」显示编辑组；非「开始」时顺带隐藏分隔线/模板/JSON。
 纯 CSS 显隐（data-* 仍在 DOM）。
 验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68。
+
+**二十七节 · WPS3：竖排功能栏 + 缩放滑块 + 设计/切换/动画 功能区（2026-12-19）**
+
+- P1 右侧竖排功能栏 RailFuncs.tsx（40px：属性/动画/切换/主题/帮助，data-rail-func；点击滚到 Inspector 对应区块；帮助=快捷键一览）
+- P2 状态栏缩放滑块 .zoom-slider（50-200，onChange→setZoom，与顶栏缩放同步）
+- P3 「设计/切换/动画」三组专属 ribbon 组（data-ribbon-group=设计|切换|动画，data-design-theme / data-rb-transition / data-rb-anim 新 data 名；只在对应 activeTab 显示）
+- 验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68。执行体中断后 Lead 接手验收。
