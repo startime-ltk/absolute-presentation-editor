@@ -1154,3 +1154,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - PPTX 媒体摘要：新增 mediaXml（文本摘要 + cNvPr@descr 元数据），不再 default 跳过；GAP1D-P3-7 断言同步改
 - README 修过时已知限制（组合双击/手柄缩放早已实现）+ 字体说明改成 full-cjk
 - 验收：e2e 353/353 · verify-shapes 68/68 · tsc 0 · build:desktop 0
+
+**二十九节 · v3.1：生图图标集 + app 图标 + 暗色批注修复（2026-12-19）**
+
+- 生图图标：workbuddy 生图（hunyuan-image-alpha，4 张 43.56 积分）→ 两套图标集切 30 张 64×64 透明 PNG（src/assets/icons/*.png），重写 icons.tsx 31 个组件 → <img class="ape-icon-img">；暗色用 CSS 滤镜反相适配
+- app 图标：赤陶 A 暖纸（生图）→ build/icon-256.png + 多尺寸 build/icon.ico（16/32/48/64/128/256，PNG 内嵌）
+- 修 bug：暗色下 .comments-panel 白底（v3.0 漏暗色覆盖）→ 补 CSS；.comment-item / .comments-input / .comment-del 同时
+- 验收：e2e 353/353 · tsc 0 · build:desktop 0

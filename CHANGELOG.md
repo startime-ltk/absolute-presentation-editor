@@ -1,3 +1,10 @@
+## v3.1.0（2026-12-19）· 生图图标集 + app 图标 + 暗色批注修复
+
+- **生图图标**：用 workbuddy 生图（hunyuan-image-alpha）生成两套暖纸线性图标集 → 切 30 张 64×64 透明 PNG → icons.tsx 31 个图标组件全换 `<img class="ape-icon-img">`（不再用内联 SVG 线条）
+- **app 图标**：赤陶 A 暖纸（生图）→ build/icon-256.png + 6 尺寸 build/icon.ico
+- **修 bug**：暗色模式下批注面板仍是白底（v3.0 漏的暗色覆盖）→ 补 CSS
+- 暗色下生图图标用 CSS 滤镜反相适配
+- e2e 353/353
 ## v3.0.0（2026-12-19）· 里程碑：超链接 / 批注 / 暗色模式 / full-CJK 字体 / PPTX 媒体摘要
 
 - **超链接**：`BaseNode.link`（文本 / 形状 / 图片可挂链接）→ 导出 HTML 可点（`a.ape-link` 覆盖层）；Inspector「超链接」输入框；画布链接角标
