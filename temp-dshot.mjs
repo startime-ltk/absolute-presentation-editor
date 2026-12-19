@@ -1,0 +1,13 @@
+﻿import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process';
+import { connect, sleep } from './tests/e2e/cdp.mjs';
+const URL='http://127.0.0.1:4180/', PORT=9354;
+const exe=['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe','C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'].find(p=>fs.existsSync(p));
+const prof=fs.mkdtempSync(path.join(os.tmpdir(),'ape-dshot-'));
+const e=spawn(exe,['--headless=new',`--remote-debugging-port=${PORT}`,`--user-data-dir=${prof}`,'--disable-sync','--disable-extensions','--no-first-run','--no-default-browser-check','--window-size=1440,900',URL],{stdio:'ignore'});
+const c=await connect(PORT,URL); await sleep(1100);
+await c.eval(`document.querySelector('[data-toggle-dark-ui]').click()`); await sleep(300);
+await c.eval(`(()=>{const el=[...document.querySelectorAll('button')].find(b=>(b.textContent||'').trim().startsWith('形状')); el&&el.click();})()`); await sleep(400);
+const s=await c.send('Page.captureScreenshot',{format:'png'});
+fs.writeFileSync('F:/deepseekharne-workspace/temp/ape-dark-panel.png', Buffer.from(s.data,'base64'));
+console.log('saved');
+c.close(); e.kill();

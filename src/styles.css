@@ -1986,3 +1986,59 @@ html[data-ui-theme='dark'] .comments-panel,
 html[data-ui-theme='dark'] .comment-item,
 html[data-ui-theme='dark'] .comments-input,
 html[data-ui-theme='dark'] .comment-del { background: var(--paper-2); }
+
+/* ── DARK 全覆盖：所有面板 / 菜单 / 对话框（v3.1.1）──────────────────────────
+   用属性选择器覆盖 [class*='-panel'] 一族，避免逐个面板漏项；
+   文档内容（canvas-page / thumb-stage）不匹配，保持原样。 */
+html[data-ui-theme='dark'] [class*='-panel'],
+html[data-ui-theme='dark'] [class*='-dialog'],
+html[data-ui-theme='dark'] .ctx-menu,
+html[data-ui-theme='dark'] .tb-menu,
+html[data-ui-theme='dark'] .tb-menu-wrap {
+  background: var(--paper-2);
+  color: var(--ink);
+  border-color: var(--line);
+}
+/* 面板标题 / 菜单标签：次级文字色 */
+html[data-ui-theme='dark'] [class*='-panel-title'],
+html[data-ui-theme='dark'] [class*='-menu-label'],
+html[data-ui-theme='dark'] [class*='-menu-hint'],
+html[data-ui-theme='dark'] [class*='-panel-title'] { color: var(--ink-2); }
+/* 面板内的输入框 / 按钮 / 菜单项：统一深色底 */
+html[data-ui-theme='dark'] [class*='-panel'] input,
+html[data-ui-theme='dark'] [class*='-panel'] textarea,
+html[data-ui-theme='dark'] [class*='-panel'] select,
+html[data-ui-theme='dark'] [class*='-panel'] button,
+html[data-ui-theme='dark'] [class*='-dialog'] input,
+html[data-ui-theme='dark'] [class*='-dialog'] button,
+html[data-ui-theme='dark'] [class*='-menu-item'],
+html[data-ui-theme='dark'] [class*='-close'] {
+  background: var(--bar-2);
+  color: var(--ink);
+  border-color: var(--line);
+}
+html[data-ui-theme='dark'] [class*='-close']:hover,
+html[data-ui-theme='dark'] [class*='-menu-item']:hover {
+  background: var(--bar-3);
+}
+/* JSON 面板（代码高亮区）*/
+html[data-ui-theme='dark'] .json-panel { background: var(--paper-2); }
+html[data-ui-theme='dark'] .json-pre { background: transparent; color: var(--ink); }
+/* 主题预设 / 形状色块：暗色下加细边框，避免与背景糊在一起 */
+html[data-ui-theme='dark'] .theme-preset,
+html[data-ui-theme='dark'] .shape-menu-swatch { border-color: var(--line-2); }
+
+/* v3.1.1：导出组「生僻字」勾选框 */
+.tb-fullcjk {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 2px;
+  color: var(--ink-2);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+.tb-fullcjk input { width: 12px; height: 12px; margin: 0; accent-color: var(--accent); cursor: pointer; }

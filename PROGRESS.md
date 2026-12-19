@@ -1161,3 +1161,13 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - app 图标：赤陶 A 暖纸（生图）→ build/icon-256.png + 多尺寸 build/icon.ico（16/32/48/64/128/256，PNG 内嵌）
 - 修 bug：暗色下 .comments-panel 白底（v3.0 漏暗色覆盖）→ 补 CSS；.comment-item / .comments-input / .comment-del 同时
 - 验收：e2e 353/353 · tsc 0 · build:desktop 0
+
+**三十节 · v3.2：图标重切片 / 暗色全覆盖 / 双字体 / 原生图表 / 嵌套组合（2026-12-19）**
+
+- #1 README 过时描述修正（PPTX 媒体/图表、字体双模式、组合嵌套）
+- #2 生图图标重切片：alpha (232-lum)/(232-70) → (246-lum)/(246-85)，16px 更实（未花新积分）
+- #3 暗色全覆盖：属性选择器 [class*='-panel'/'-dialog'] 统一覆盖；json-panel / shortcut-close / spellcheck-close 等白底全修
+- #4 组合嵌套：groupableIds 允许顶层组合、防环；childAtPoint 递归穿透；Ctrl+G/Ctrl+Shift+G 可用；新增 NEST e2e 6 条
+- #5 双字体模式：导出组「生僻字」勾选框；默认 GB2312（导出 ~3.6MB），勾上 full-CJK（~9.1MB）；loadFontFaceCss(fullCjk) 按模式缓存
+- #6 PPTX 原生 c:chart：graphicFrame + chart1.xml（c:barChart/c:lineChart/c:pieChart，strCache/numCache 内联数据）+ ContentTypes/rels；保留 cNvPr@descr 元数据与空数据降级
+- 验收：tsc 0 / build:desktop 0 / e2e **359/359**（353 + NEST 6）

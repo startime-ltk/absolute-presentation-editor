@@ -78,8 +78,12 @@ export type { PrintOptions };
 import { buildRuntimeScript } from './runtime';
 // `?url` 只把「资源地址」编进 bundle（vite 把 woff2 复制进 dist/assets 并返回带 hash 的路径），
 // 字体本体不进 JS。
+// 双字体（v3.1.1）：默认 GB2312 子集（~1.4MB×2，导出 ~3.6MB）；
+// 需要生僻字（U+4E00–9FFF 全块）时由用户勾选切到 full 版（~3.5MB×2，导出 ~9.1MB）。
 import regularFontUrl from '../assets/fonts/noto-sans-sc-subset-regular.woff2?url';
 import boldFontUrl from '../assets/fonts/noto-sans-sc-subset-bold.woff2?url';
+import regularFullFontUrl from '../assets/fonts/noto-sans-sc-full-regular.woff2?url';
+import boldFullFontUrl from '../assets/fonts/noto-sans-sc-full-bold.woff2?url';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CSSProperties → inline style 字符串
@@ -169,9 +173,14 @@ const styleAttr = (style: CSSProperties | undefined): string => {
  * 只有 400 与 700 两种字重，所以两段 @font-face 就够，不需要 font-synthesis 合成粗体
  * （合成粗体各浏览器算法不同，会把「跨环境一致」这个卖点直接毁掉）。
  */
-const FONT_FACES: ReadonlyArray<{ url: string; weight: 400 | 700; file: string }> = [
+const FONT_FACES_GB: ReadonlyArray<{ url: string; weight: 400 | 700; file: string }> = [
   { url: regularFontUrl, weight: 400, file: 'noto-sans-sc-subset-regular.woff2' },
   { url: boldFontUrl, weight: 700, file: 'noto-sans-sc-subset-bold.woff2' },
+];
+/** 生僻字兼容档：U+4E00–9FFF 全块（体积约 2.5 倍）。 */
+const FONT_FACES_FULL: ReadonlyArray<{ url: string; weight: 400 | 700; file: string }> = [
+  { url: regularFullFontUrl, weight: 400, file: 'noto-sans-sc-full-regular.woff2' },
+  { url: boldFullFontUrl, weight: 700, file: 'noto-sans-sc-full-bold.woff2' },
 ];
 
 /**
@@ -200,16 +209,17 @@ const fontFaceBlock = (weight: 400 | 700, base64: string): string =>
   font-display: block;
 }`;
 
-/** 已经算好的 @font-face 块；null = 还没拉过（进程级缓存，一次导出后 4MB 不再重读）。 */
-let fontCssCache: string | null = null;
-/** 正在拉取中的 Promise；并发导出（连点两次）只触发一次文件读取。 */
-let fontCssPending: Promise<string> | null = null;
+/** 已经算好的 @font-face 块（按模式分别缓存）；null = 该模式还没拉过。 */
+const fontCssCache: Record<'gb' | 'full', string | null> = { gb: null, full: null };
+/** 正在拉取中的 Promise（按模式隔离）；并发导出（连点两次）只触发一次文件读取。 */
+const fontCssPending: Record<'gb' | 'full', Promise<string> | null> = { gb: null, full: null };
+const fontMode = (fullCjk: boolean): 'gb' | 'full' => (fullCjk ? 'full' : 'gb');
 
 /**
  * 当前已嵌入的 @font-face 块。冷启动时是空串 —— `renderDocHTML` 是同步纯函数，
  * 它在「还没拉过字体」的那一刻只能产出不含字体的 HTML（编辑器内放映层就是这样用的）。
  */
-export const embeddedFontCss = (): string => fontCssCache ?? '';
+export const embeddedFontCss = (): string => fontCssCache.gb ?? '';
 
 /**
  * 读取两个 woff2 → base64 → @font-face。**只在点「导出」时调用。**
@@ -218,13 +228,15 @@ export const embeddedFontCss = (): string => fontCssCache ?? '';
  * 网络错误换成人话（Failed to fetch 用户既看不懂也无从下手），404 / 字节异常保留原文（修法不同）。
  * 导出的产物如果没有字体，用户拿到的是「在别人机器上会变形」的文件，静默降级比报错危险得多。
  */
-export const loadFontFaceCss = (): Promise<string> => {
-  if (fontCssCache !== null) return Promise.resolve(fontCssCache);
-  if (fontCssPending) return fontCssPending;
+export const loadFontFaceCss = (fullCjk = false): Promise<string> => {
+  const mode = fontMode(fullCjk);
+  if (fontCssCache[mode] !== null) return Promise.resolve(fontCssCache[mode] as string);
+  if (fontCssPending[mode]) return fontCssPending[mode] as Promise<string>;
+  const faces = fullCjk ? FONT_FACES_FULL : FONT_FACES_GB;
 
   const pending = (async (): Promise<string> => {
     const blocks: string[] = [];
-    for (const face of FONT_FACES) {
+    for (const face of faces) {
       const res = await fetch(face.url);
       if (!res.ok) {
         throw new Error(`字体读取失败：${face.file}（HTTP ${res.status} ${res.statusText}）`);
@@ -235,14 +247,14 @@ export const loadFontFaceCss = (): Promise<string> => {
       }
       blocks.push(fontFaceBlock(face.weight, toBase64(bytes)));
     }
-    fontCssCache = blocks.join('\n');
-    return fontCssCache;
+    fontCssCache[mode] = blocks.join('\n');
+    return fontCssCache[mode] as string;
   })();
 
-  fontCssPending = pending;
+  fontCssPending[mode] = pending;
   // 失败后清掉 pending，让用户再点一次「导出」能重试（缓存只在成功时才落）。
   pending.catch(() => {
-    if (fontCssPending === pending) fontCssPending = null;
+    if (fontCssPending[mode] === pending) fontCssPending[mode] = null;
   });
   return pending;
 };

@@ -224,13 +224,12 @@ const cellBorders = (node: TableNode, doc: Doc): string => {
 };
 
 /**
- * GAP1B：图表 → 一个文本框摘要。
+ * GAP1B：图表 → 一个文本框摘要（**降级兜底**）。
  *
- * PPTX 没有 APE 这种「自绘 DOM 图表」的原生等价物：落成原生 c:chart 会立刻丢掉
- * 「同一文件任何环境看起来一样」的承诺（各版本 PowerPoint 排版不同），所以选择
- * 如实降级成可编辑文本。cNvPr@descr 仍带完整节点元数据，导回 APE 时图表不丢。
+ * 当图表数据为空或 chart 类型非法时用这条路径；cNvPr@descr 仍带完整节点元数据，导回 APE 不丢。
+ * 正常有数据的图表走 chartXml()（原生 c:chart）。
  */
-const chartXml = (node: ChartNode, doc: Doc, sid: number): string => {
+const chartFallbackXml = (node: ChartNode, doc: Doc, sid: number): string => {
   const typeName = node.chart === 'bar' ? '柱状' : node.chart === 'line' ? '折线' : '饼';
   const lines = [`图表：${typeName}`];
   if (Array.isArray(node.data) && node.data.length > 0) {
@@ -273,6 +272,86 @@ const mediaXml = (node: MediaNode, doc: Doc, sid: number): string => {
   return `<p:sp><p:nvSpPr>${cNvPr(node, sid)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
     `<p:spPr>${xf}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` +
     `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
+};
+
+/**
+ * v3.1.1：原生 OOXML 图表（c:chart）。
+ *
+ * 数据用 strCache / numCache 内联，**不建 workbook 部件**（避免额外 rels）；
+ * 图表作为独立部件 ppt/charts/chartN.xml 写入，幻灯片通过 rId 引用。
+ * cNvPr@descr 仍带 APEX1 元数据 → 导回 APE 时图表节点不丢。
+ */
+const REL_CHART = `${NS_R}/chart`;
+const CT_CHART = 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml';
+/** 由图表序号得到部件名（全局编号，1-based）。 */
+const chartPartName = (n: number): string => `ppt/charts/chart${n}.xml`;
+
+/** 生成 c:chart 部件的 XML（内联缓存数据）。 */
+const buildChartPartXml = (node: ChartNode, doc: Doc): string => {
+  const kind = node.chart === 'bar' ? 'barChart' : node.chart === 'line' ? 'lineChart' : 'pieChart';
+  const data = (Array.isArray(node.data) ? node.data : []).filter(
+    (d) => d && typeof d.value === 'number' && Number.isFinite(d.value),
+  );
+  const accent = colorHex(doc.theme.colors.accent, doc);
+  const catCount = data.length;
+  const catBlock = `<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$${catCount + 1}</c:f>` +
+    `<c:strCache><c:ptCount val="${catCount}"/>` +
+    data.map((d, i) => `<c:pt idx="${i}"><c:v>${esc(typeof d.label === 'string' ? d.label : '')}</c:v></c:pt>`).join('') +
+    `</c:strCache></c:strRef></c:cat>`;
+  const valBlock = `<c:val><c:numRef><c:f>Sheet1!$B$2:$B$${catCount + 1}</c:f>` +
+    `<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${catCount}"/>` +
+    data.map((d, i) => `<c:pt idx="${i}"><c:v>${d.value}</c:v></c:pt>`).join('') +
+    `</c:numCache></c:numRef></c:val>`;
+  const ser = `<c:ser><c:idx val="0"/><c:order val="0"/>` +
+    `<c:tx><c:strRef><c:f>Sheet1!$B$1</c:f><c:strCache><c:ptCount val="1"/>` +
+    `<c:pt idx="0"><c:v>${esc(doc.meta.title || '数据')}</c:v></c:pt></c:strCache></c:strRef></c:tx>` +
+    `<c:spPr><a:solidFill><a:srgbClr val="${accent}"/></a:solidFill></c:spPr>` +
+    catBlock + valBlock + `</c:ser>`;
+  const plot = kind === 'barChart'
+    ? `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>${ser}<c:axId val="111111111"/><c:axId val="222222222"/></c:barChart>`
+    : kind === 'lineChart'
+      ? `<c:lineChart><c:grouping val="standard"/>${ser}<c:axId val="111111111"/><c:axId val="222222222"/></c:lineChart>`
+      : `<c:pieChart><c:varyColors val="0"/>${ser}</c:pieChart>`;
+  const axes = kind === 'pieChart' ? '' :
+    `<c:catAx><c:axId val="111111111"/><c:scaling><c:orientation val="minMax"/></c:scaling>` +
+    `<c:axPos val="b"/><c:crossAx val="222222222"/></c:catAx>` +
+    `<c:valAx><c:axId val="222222222"/><c:scaling><c:orientation val="minMax"/></c:scaling>` +
+    `<c:axPos val="l"/><c:crossAx val="111111111"/></c:valAx>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" ` +
+    `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ` +
+    `xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+    `<c:date1904 val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/>` +
+    `<a:p><a:r><a:rPr lang="zh-CN"/><a:t>${esc(doc.meta.title || '图表')}</a:t></a:r></a:p>` +
+    `</c:rich></c:tx><c:overlay val="0"/></c:title>` +
+    `<c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>${plot}${axes}</c:plotArea>` +
+    `<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/></c:chart></c:chartSpace>`;
+};
+
+/** 原生图表节点 → p:graphicFrame（内部通过 rId 引用 chart 部件）。 */
+const chartXml = (node: ChartNode, doc: Doc, sid: number, ctx: SlideCtx): string => {
+  const data = Array.isArray(node.data) ? node.data : [];
+  const usable = data.length > 0 && data.some((d) => d && typeof d.value === 'number' && Number.isFinite(d.value));
+  if (!usable || (node.chart !== 'bar' && node.chart !== 'line' && node.chart !== 'pie')) {
+    return chartFallbackXml(node, doc, sid);
+  }
+  const partNo = ctx.chartCount.value + 1;
+  ctx.chartCount.value = partNo;
+  // rId 从 100 起，避开图片的 rId2..N 与备注 rId（srcs.length+2）。
+  const rid = `rId${99 + partNo}`;
+  ctx.chartRels.push({ id: rid, type: REL_CHART, target: `../charts/chart${partNo}.xml` });
+  ctx.chartParts.push({ name: chartPartName(partNo), data: new TextEncoder().encode(buildChartPartXml(node, doc)) });
+  const b = node.box;
+  const xfrmInner = `<a:off x="${emu(b.x)}" y="${emu(b.y)}"/><a:ext cx="${emu(b.w)}" cy="${emu(b.h)}"/>`;
+  // p:xfrm 与 a:xfrm 是同名但不同命名空间的元素，直接写 p: 前缀版本。
+  const pXfrm = `<p:xfrm${node.rotate ? ` rot="${Math.round(node.rotate * 60000)}"` : ''}>${xfrmInner}</p:xfrm>`;
+  return `<p:graphicFrame><p:nvGraphicFramePr>${cNvPr(node, sid)}` +
+    `<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
+    pXfrm +
+    `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">` +
+    `<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" ` +
+    `xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="${rid}"/>` +
+    `</a:graphicData></a:graphic></p:graphicFrame>`;
 };
 
 /** 表格 → p:graphicFrame + a:tbl（gridCol / tr / tc，合并用 span + hMerge/vMerge）。 */
@@ -325,6 +404,10 @@ interface SlideCtx {
   relBase: number;
   nextId: { value: number };
   unknown: { value: number };
+  /** v3.1.1：原生图表的 rels（挂到本页 slide.xml.rels）与部件（写入 zip）。 */
+  chartRels: Rel[];
+  chartParts: ZipEntry[];
+  chartCount: { value: number };
 }
 
 /** 本页所有图片的 src（含组合内），按首次出现顺序去重。 */
@@ -357,7 +440,7 @@ const nodeXml = (node: Node, ctx: SlideCtx): string => {
     }
     case 'line': return lineXml(node as LineNode, ctx.doc, sid);
     case 'table': return tableXml(node as TableNode, ctx.doc, sid);
-    case 'chart': return chartXml(node as ChartNode, ctx.doc, sid);
+    case 'chart': return chartXml(node as ChartNode, ctx.doc, sid, ctx);
     case 'media': return mediaXml(node as MediaNode, ctx.doc, sid);
     case 'group': {
       const g = node as Extract<Node, { type: 'group' }>;
@@ -399,7 +482,7 @@ const relsXml = (rels: Rel[]): string =>
   rels.map((r) => `<Relationship Id="${r.id}" Type="${r.type}" Target="${esc(r.target)}"${r.external ? ' TargetMode="External"' : ''}/>`).join('') +
   '</Relationships>';
 
-const contentTypesXml = (slides: number, media: MediaInfo[], noteSlides: number[] = []): string => {
+const contentTypesXml = (slides: number, media: MediaInfo[], noteSlides: number[] = [], chartCount = 0): string => {
   const defaults = new Map<string, string>([
     ['rels', 'application/vnd.openxmlformats-package.relationships+xml'],
     ['xml', 'application/xml'],
@@ -421,6 +504,9 @@ const contentTypesXml = (slides: number, media: MediaInfo[], noteSlides: number[
   // GAP3：有备注的页才写 notesSlide；有任何一页有备注就配一个 notesMaster。
   for (const i of noteSlides) {
     overrides.push([`/ppt/notesSlides/notesSlide${i}.xml`, 'application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml']);
+  }
+  for (let i = 1; i <= chartCount; i += 1) {
+    overrides.push([`/${chartPartName(i)}`, CT_CHART]);
   }
   if (noteSlides.length > 0) {
     overrides.push(['/ppt/notesMasters/notesMaster1.xml', 'application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml']);
@@ -557,12 +643,29 @@ export interface PptxExportResult {
   unrecognized: number;
 }
 
+/** 预扫描：会走原生 c:chart 的图表节点数（用于 [Content_Types].xml 声明）。 */
+const countNativeCharts = (doc: Doc): number => {
+  let n = 0;
+  for (const slide of doc.slides) {
+    for (const node of slide.nodes) {
+      if (node.type !== 'chart') continue;
+      const c = node as ChartNode;
+      const usable = Array.isArray(c.data) && c.data.length > 0 &&
+        c.data.some((d) => d && typeof d.value === 'number' && Number.isFinite(d.value));
+      if (usable && (c.chart === 'bar' || c.chart === 'line' || c.chart === 'pie')) n += 1;
+    }
+  }
+  return n;
+};
+
 /** Doc → PPTX 字节。纯函数，不碰 DOM / store。 */
 export const exportDocToPptx = (doc: Doc): PptxExportResult => {
   const { infos: media, indexBySrc } = collectMedia(doc);
   const entries: ZipEntry[] = [];
   const enc = (name: string, text: string) => entries.push({ name, data: new TextEncoder().encode(text) });
   const unknown = { value: 0 };
+  const chartCount = { value: 0 };
+  const allChartParts: ZipEntry[] = [];
 
   const presRels: Rel[] = [
     { id: 'rId1', type: REL_SLIDE_MASTER, target: 'slideMasters/slideMaster1.xml' },
@@ -578,7 +681,7 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
     presRels.push({ id: `rId${doc.slides.length + 3}`, type: REL_NOTES_MASTER, target: 'notesMasters/notesMaster1.xml' });
   }
 
-  enc('[Content_Types].xml', contentTypesXml(doc.slides.length, media, noteSlides));
+  enc('[Content_Types].xml', contentTypesXml(doc.slides.length, media, noteSlides, countNativeCharts(doc)));
   enc('_rels/.rels', relsXml([
     { id: 'rId1', type: REL_OFFICE_DOC, target: 'ppt/presentation.xml' },
     { id: 'rId2', type: REL_CORE, target: 'docProps/core.xml' },
@@ -612,7 +715,10 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
     const globalIdxOf = (src: string) => indexBySrc.get(src) ?? 0;
     const mediaIndex = new Map<string, number>();
     srcs.forEach((src, k) => mediaIndex.set(src, k));
-    const ctx: SlideCtx = { doc, nodeById, mediaIndex, relBase: 1, nextId: { value: 2 }, unknown };
+    const ctx: SlideCtx = {
+      doc, nodeById, mediaIndex, relBase: 1, nextId: { value: 2 }, unknown,
+      chartRels: [], chartParts: [], chartCount,
+    };
     enc(`ppt/slides/slide${si + 1}.xml`, slideXml(slide, doc, ctx));
 
     const slideRels: Rel[] = [{ id: 'rId1', type: REL_SLIDE_LAYOUT, target: '../slideLayouts/slideLayout1.xml' }];
@@ -636,8 +742,11 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
         { id: 'rId2', type: REL_NOTES_MASTER, target: '../notesMasters/notesMaster1.xml' },
       ]));
     }
-    enc(`ppt/slides/_rels/slide${si + 1}.xml.rels`, relsXml(slideRels));
+    for (const part of ctx.chartParts) allChartParts.push(part);
+    enc(`ppt/slides/_rels/slide${si + 1}.xml.rels`, relsXml([...slideRels, ...ctx.chartRels]));
   });
+
+  for (const part of allChartParts) entries.push(part);
 
   for (const m of media) {
     if (m.bytes !== null) entries.push({ name: m.path, data: m.bytes });

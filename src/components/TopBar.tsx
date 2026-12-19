@@ -174,6 +174,8 @@ export default function TopBar({ onPresent }: TopBarProps) {
   /** S16：导出 / 导入 PPTX 进行中，期间禁用两个按钮防连点。 */
   const [pptxBusy, setPptxBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
+  /** v3.1.1：生僻字兼容档 —— 勾上后导出嵌 full-CJK 字体（U+4E00–9FFF 全块，约 9.1MB）。 */
+  const [fullCjk, setFullCjk] = useState(false);
   /** 「导出静态版」进行中：读字体 + 拼长文档，禁用按钮防止连点。 */
   const [exportingStatic, setExportingStatic] = useState(false);
   /** 「导出 PDF」进行中：从读字体到打印对话框关闭为止都算，防止连点弹两个对话框。 */
@@ -523,7 +525,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
     setExporting(true);
     let html: string;
     try {
-      if (needsFonts) await loadFontFaceCss();
+      if (needsFonts) await loadFontFaceCss(fullCjk);
       html = renderDocHTML(doc);
     } catch (err) {
       setExporting(false);
@@ -606,7 +608,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
     setExportingStatic(true);
     let html: string;
     try {
-      if (needsFonts) await loadFontFaceCss();
+      if (needsFonts) await loadFontFaceCss(fullCjk);
       html = renderStaticHTML(doc);
     } catch (err) {
       setExportingStatic(false);
@@ -1259,6 +1261,18 @@ export default function TopBar({ onPresent }: TopBarProps) {
       <span className="tb-sep" />
 
       <div className="tb-group" data-ribbon-group="导出">
+        <label
+          className="tb-fullcjk"
+          title="生僻字兼容：内嵌 U+4E00–9FFF 全块字体（约 9.1MB）；不勾选约 3.6MB（GB2312 子集）"
+        >
+          <input
+            type="checkbox"
+            data-export-full-cjk="true"
+            checked={fullCjk}
+            onChange={(e) => setFullCjk(e.target.checked)}
+          />
+          生僻字
+        </label>
         <button
           type="button"
           className="tb-btn"

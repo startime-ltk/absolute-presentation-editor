@@ -22,6 +22,7 @@ import { runGap1F } from './verify-gap1f.mjs';
 import { runGap3C } from './verify-gap3c.mjs';
 import { runDark } from './verify-dark.mjs';
 import { runComments } from './verify-comments.mjs';
+import { runNesting } from './verify-nesting.mjs';
 import { runChart } from './verify-chart.mjs';
 import { openTarget, sleep } from './cdp.mjs';
 import {
@@ -507,6 +508,9 @@ export async function runGroups(c) {
 
   // ── GAP3D：幻灯片批注 / 评论 ─────────────────────────────────────────────────
   await runComments(c);
+
+  // ── NEST：嵌套组合（v3.1.1）─────────────────────────────────────────────────
+  await runNesting(c);
 
   check('全程零未捕获异常 / 零 console.error', realProblems(problems).length === 0, { problems: realProblems(problems).slice(0, 6) });
   void tableOf;

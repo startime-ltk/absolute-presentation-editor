@@ -151,6 +151,11 @@ const childAtPoint = (group: Node, px: number, py: number, nodes: Node[]): Node 
     const b = node.box;
     if (px >= b.x && py >= b.y && px <= b.x + b.w && py <= b.y + b.h) found = node;
   }
+  // v3.1.1：递归穿透嵌套组合，直到最深层的非组合子节点。
+  if (found && found.type === 'group') {
+    const deeper = childAtPoint(found, px, py, nodes);
+    if (deeper) return deeper;
+  }
   return found;
 };
 

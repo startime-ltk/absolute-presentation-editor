@@ -1,3 +1,11 @@
+## v3.2.0（2026-12-19）· 双字体 + 原生图表 + 嵌套组合 + 暗色全覆盖
+
+- **双字体模式**：导出组新增「生僻字」勾选框 —— 默认 GB2312 子集（导出约 3.6 MB），勾选切 U+4E00–9FFF 全块（约 9.1 MB），解决 full-CJK 超 6 MB 预算
+- **PPTX 原生图表**：ChartNode 导出为真正的 `c:chart`（bar/line/pie，内联 strCache/numCache，PowerPoint/WPS 可编辑）；空数据仍降级为文本摘要；cNvPr@descr 元数据保留，导回不丢
+- **组合嵌套**：groupableIds 允许组合参与编组并防环；双击穿透递归到最深层；Ctrl+G / Ctrl+Shift+G 支持嵌套组合
+- **暗色全覆盖**：所有面板/菜单/对话框统一暗色覆盖，修 json-panel / shortcut-close / spellcheck-close 白底
+- **图标重切片**：alpha 映射改善，16px 下线条更实（不花新积分）
+- e2e **359/359**（新增 NEST 6 条）
 ## v3.1.0（2026-12-19）· 生图图标集 + app 图标 + 暗色批注修复
 
 - **生图图标**：用 workbuddy 生图（hunyuan-image-alpha）生成两套暖纸线性图标集 → 切 30 张 64×64 透明 PNG → icons.tsx 31 个图标组件全换 `<img class="ape-icon-img">`（不再用内联 SVG 线条）

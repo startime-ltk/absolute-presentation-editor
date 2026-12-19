@@ -501,18 +501,38 @@ const bboxOf = (nodes: Node[]): Box | null => {
  * - 必须是顶层节点（已在别的组合里就不能再编）；
  * - 不能是组合自己（v1 只允许单层，不做组合套组合）。
  */
+/**
+ * 可编组的 id：顶层节点，或**另一个顶层组合**（v3.1.1 支持嵌套组合）。
+ * 组合本身不许跟自己的后代一起编组（会形成环），后代也不能被单独编组。
+ */
 export const groupableIds = (slide: Slide, ids: ID[]): ID[] => {
   if (!Array.isArray(ids)) return [];
   const out: ID[] = [];
+  const descendantOf = (nodeId: ID, maybeAncestor: ID): boolean => {
+    let cur: Node | undefined = slide.nodes.find((n) => n.id === nodeId);
+    const seen = new Set<ID>();
+    while (cur && typeof cur.parentId === 'string' && cur.parentId.length > 0 && !seen.has(cur.parentId)) {
+      if (cur.parentId === maybeAncestor) return true;
+      seen.add(cur.parentId);
+      cur = slide.nodes.find((n) => n.id === cur!.parentId);
+    }
+    return false;
+  };
   for (const id of ids) {
     if (typeof id !== 'string' || id.length === 0 || out.includes(id)) continue;
     const node = slide.nodes.find((n) => n.id === id);
     if (!node) continue;
-    if (node.type === 'group') continue;
+    // 组内后代不单独编组；顶层节点与顶层组合都可以。
     if (!isTopLevel(node)) continue;
+    // 若同时选了某组合和它的后代，跳过后代（后代已被组合覆盖）。
+    if (out.some((picked) => descendantOf(id, picked))) continue;
     out.push(id);
   }
-  return out;
+  // 二次过滤：若先选了后代再选祖先，移除后代。
+  const final = out.filter((id) => !out.some((other) =>
+    other !== id && slide.nodes.find((n) => n.id === other)?.type === 'group' && descendantOf(id, other),
+  ));
+  return final;
 };
 
 /**
