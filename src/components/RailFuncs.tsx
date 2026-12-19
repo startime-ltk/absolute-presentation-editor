@@ -44,6 +44,20 @@ function scrollToSection(key: RailFuncKey): void {
     (el) => (el.textContent ?? '').trim() === ANCHOR[key],
   );
   if (!title) {
+    // 有选中对象时 Inspector 是「对象态」（没有 主题色板 / 切换效果 / 进场动画 区块）→
+    // 先清掉选中，回到页面态再找（下一帧 DOM 才更新）。找不到也只滚回顶部。
+    if (key === 'theme' || key === 'transition') {
+      try {
+        // 动态 import 避免顶层耦合（同样走 store 的公开 action）
+        void import('../store/uiStore').then(({ useUiStore }) => {
+          useUiStore.getState().select(null);
+          window.requestAnimationFrame(() => scrollToSection(key));
+        });
+      } catch {
+        inspector.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
     inspector.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }

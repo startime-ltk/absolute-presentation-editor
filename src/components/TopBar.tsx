@@ -796,12 +796,17 @@ export default function TopBar({ onPresent }: TopBarProps) {
       slides,
     });
     setCurrentSlide(current.id);
+    showNotice(`已设当前页切换效果：${RIBBON_TRANSITIONS.find((t) => t.id === value)?.label ?? value}`);
   };
 
-  /** WPS3-P3：「动画」专区 —— 作用于当前单选节点（走 updateNode，一步撤销）。 */
+  /** WPS3-P3：「动画」专区 —— 作用于当前单选节点（走 updateNode，一步撤销）。未选中给轻提示。 */
   const setRibbonAnim = (value: 'none' | 'fadeIn' | 'slideUp' | 'zoomIn'): void => {
-    if (selectedIds.length !== 1) return;
+    if (selectedIds.length !== 1) {
+      showNotice(selectedIds.length === 0 ? '先在画布上选中一个对象，再设置进场动画' : '一次只能给一个对象设置进场动画');
+      return;
+    }
     updateNode(selectedIds[0], { anim: value === 'none' ? undefined : value });
+    if (value !== 'none') showNotice(`已设置进场动画：${RIBBON_ANIMS.find((a) => a.id === value)?.label ?? value}`);
   };
 
   return (
@@ -1406,7 +1411,10 @@ export default function TopBar({ onPresent }: TopBarProps) {
             className={themeAccent === preset.theme.colors.accent ? 'tb-btn tb-btn--on' : 'tb-btn'}
             data-design-theme={preset.id}
             title={`设计 · 主题：${preset.label}`}
-            onClick={() => useDocStore.getState().setThemePreset(preset.id)}
+            onClick={() => {
+              useDocStore.getState().setThemePreset(preset.id);
+              showNotice(`已切换主题：${preset.label}`);
+            }}
           >
             <span className="rb-theme-chip" style={{ background: preset.theme.colors.accent }} />
             {preset.label}

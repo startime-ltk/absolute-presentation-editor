@@ -1137,3 +1137,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - P2 状态栏缩放滑块 .zoom-slider（50-200，onChange→setZoom，与顶栏缩放同步）
 - P3 「设计/切换/动画」三组专属 ribbon 组（data-ribbon-group=设计|切换|动画，data-design-theme / data-rb-transition / data-rb-anim 新 data 名；只在对应 activeTab 显示）
 - 验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68。执行体中断后 Lead 接手验收。
+
+**二十七节续 · UX 反馈完善（2026-12-19）**
+
+- 「动画」专区：未选中对象点击时给轻提示（先选中对象 / 一次只能一个），多选时提示一次只设置一个
+- 「切换」专区：点击后 showNotice 确认已设切换效果
+- 「设计」主题：点击后 showNotice 确认已切换主题
+- 竖排栏「主题 / 切换」：对象态（没有对应区块）时先清空选中回到页面态，再滚动到目标区块
