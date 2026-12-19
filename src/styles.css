@@ -166,6 +166,21 @@ body {
   pointer-events: none;
 }
 
+/* WPS 365 风：菜单标签切换功能区。
+   默认「开始」（data-active-tab="开始"）显示全部组；
+   切到其它标签时，只显示映射到该标签的组，其余组隐藏（data-* 仍在 DOM，e2e 零回归）。 */
+.wps-ribbon[data-active-tab='插入'] > [data-ribbon-group]:not([data-ribbon-group='插入']) { display: none; }
+.wps-ribbon[data-active-tab='设计'] > [data-ribbon-group]:not([data-ribbon-group='版式']) { display: none; }
+.wps-ribbon[data-active-tab='切换'] > [data-ribbon-group]:not([data-ribbon-group='视图']),
+.wps-ribbon[data-active-tab='动画'] > [data-ribbon-group]:not([data-ribbon-group='视图']) { display: none; }
+.wps-ribbon[data-active-tab='放映'] > [data-ribbon-group]:not([data-ribbon-group='导出']) { display: none; }
+.wps-ribbon[data-active-tab='审阅'] > [data-ribbon-group]:not([data-ribbon-group='编辑']) { display: none; }
+.wps-ribbon[data-active-tab='视图'] > [data-ribbon-group]:not([data-ribbon-group='缩放']):not([data-ribbon-group='视图']) { display: none; }
+/* 非「开始」标签：把不属于任何组的散件（分隔线 / 模板 / JSON）也藏掉 */
+.wps-ribbon:not([data-active-tab='开始']) > .tb-sep,
+.wps-ribbon:not([data-active-tab='开始']) > .tb-menu-wrap,
+.wps-ribbon:not([data-active-tab='开始']) > .tb-btn { display: none; }
+
 .tb-group { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
 
 .tb-btn {

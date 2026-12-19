@@ -1122,3 +1122,11 @@ DocMaster（footer/pageNumber/watermark）+ Doc.master（可选）；共享 CSS 
 验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68。
 坑 81：图标横排把 ribbon 撑到 1899、放映按钮 right 1796 挤出 1440 → 改「图标在上文字在下」竖排（height 40、font 10、padding 0 4）→ ribbon 回 1440、presentRight 1240。
 坑 82：`.wps-ribbon` 需 overflow:hidden 且内容不溢出（e2e 查 .ape-topbar scrollWidth ≤ clientWidth）。
+
+**二十六节续 · WPS 菜单标签切换功能区（2026-12-19）**
+
+v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state + .wps-ribbon[data-active-tab]。
+「开始」显示全部组（默认，e2e 零回归）；点「插入」只显示插入组（插入/形状/图表/关系图/媒体/版式），
+「视图」显示缩放+视图组，「放映」显示导出组，「审阅」显示编辑组；非「开始」时顺带隐藏分隔线/模板/JSON。
+纯 CSS 显隐（data-* 仍在 DOM）。
+验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68。

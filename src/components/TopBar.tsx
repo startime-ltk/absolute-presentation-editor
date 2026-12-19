@@ -184,6 +184,9 @@ export default function TopBar({ onPresent }: TopBarProps) {
   /** 新建之后必须先另存为一次：主进程仍记着旧路径，不能让空白文档覆盖它。 */
   const forceSaveAs = useRef(false);
 
+  /** WPS 365 风：菜单标签行的当前激活项。'开始' 显示全部组；其它标签只显示对应组（用 CSS data-active-tab 控制显隐）。 */
+  const [activeTab, setActiveTab] = useState('开始');
+
   /** 顶栏标题原地编辑（P3）：编辑态 + 草稿 + 输入框引用。 */
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
@@ -773,23 +776,24 @@ export default function TopBar({ onPresent }: TopBarProps) {
           <IconPlus size={15} />
         </button>
       </div>
-      {/* WPS 365 风第二层：菜单标签行（当前「开始」赤陶下划线） */}
+      {/* WPS 365 风第二层：菜单标签行（点击切换功能区显示；「开始」= 全部） */}
       <div className="wps-menubar" role="tablist" aria-label="功能区菜单">
         {['开始', '插入', '设计', '切换', '动画', '放映', '审阅', '视图'].map((m) => (
           <button
             key={m}
             type="button"
             role="tab"
-            aria-selected={m === '开始'}
-            className={m === '开始' ? 'wps-menutab wps-menutab--on' : 'wps-menutab'}
+            aria-selected={m === activeTab}
+            className={m === activeTab ? 'wps-menutab wps-menutab--on' : 'wps-menutab'}
             title={`功能区 · ${m}`}
+            onClick={() => setActiveTab(m)}
           >
             {m}
           </button>
         ))}
       </div>
-      {/* WPS 365 风第三层：Ribbon 功能区（原有按钮结构完全保留，data-* 与序号不变） */}
-      <div className="wps-ribbon">
+      {/* WPS 365 风第三层：Ribbon 功能区（原有按钮结构完全保留，data-* 与序号不变；「开始」显示全部） */}
+      <div className="wps-ribbon" data-active-tab={activeTab}>
       {desktop ? (
         <div className="tb-group" data-desktop-only="true" data-ribbon-group="文件">
           <button type="button" className="tb-btn" data-ape-open="true" onClick={() => void onOpenApe()} title="文件 · 打开 .ape 项目 (Ctrl+O)">
