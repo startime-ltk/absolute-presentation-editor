@@ -1171,3 +1171,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #5 双字体模式：导出组「生僻字」勾选框；默认 GB2312（导出 ~3.6MB），勾上 full-CJK（~9.1MB）；loadFontFaceCss(fullCjk) 按模式缓存
 - #6 PPTX 原生 c:chart：graphicFrame + chart1.xml（c:barChart/c:lineChart/c:pieChart，strCache/numCache 内联数据）+ ContentTypes/rels；保留 cNvPr@descr 元数据与空数据降级
 - 验收：tsc 0 / build:desktop 0 / e2e **359/359**（353 + NEST 6）
+
+**三十一节 · v3.2.1：空状态插画生图化 + 文档版本号修正（2026-12-20）**
+
+- 空状态插画：EmptyState.tsx 的手绘 SVG → workbuddy 生图（hunyuan-image-alpha，7.26 积分）→ 裁水印、缩 720×480 → src/assets/empty-state.png；亮色/暗色均保持白纸观感（暗色不反相，画布本身是白纸）
+- README 三处「v3.1.1 起」笔误 → 改为 v3.2.0（实际发布版本）
+- 验收：tsc 0 / build:desktop 0 / e2e 359/359
+- 累计生图积分：43.56 + 7.26 = 50.82
