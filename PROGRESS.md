@@ -1204,3 +1204,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 新增「适应」按钮（data-zoom-fit）：把页面缩放到完整可见并居中（min(availW/pageW, availH/pageH)，夹到 50%-200%，5% 刻度）
 - 实测：50% left/right gap 224/224；fit 100%→80% gap 32/32；100% 页面宽于容器时仍贴左（物理限制，需 fit）
 - 验收：tsc 0 / build:desktop 0 / e2e 370/370（新增 ZOOMFIT 5 条）
+
+**三十五节 · v3.4.2：鹰眼导航图（2026-12-20）**
+
+- 用户反馈「放大时出现简略图和框」→ 实现为鹰眼导航图（整页缩略图 + 视口框）
+- CanvasMinimap.tsx：仅在 zoom > 1.05 显示；读 canvas-scroll 的 scrollLeft/Top 换算文档坐标视口框；点击/拖动缩略图跳转视口
+- 复用 ThumbNode 渲染（与缩略图逐像素一致）；零侵入（DOM 查询取滚动容器，不引入新 ref）
+- 验收：tsc 0 / build:desktop 0 / e2e 375/375（新增 MINIMAP 5 条）

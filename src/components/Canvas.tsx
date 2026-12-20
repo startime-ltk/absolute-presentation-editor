@@ -24,6 +24,7 @@ import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import NodeView, { resolveColor } from './NodeView';
 import EmptyState from './EmptyState';
+import CanvasMinimap from './CanvasMinimap';
 import TextEditor from './TextEditor';
 import TableCellEditor, { setCellFocus, useCellFocus } from './TableCellEditor';
 import CanvasContextMenu from './canvas/CanvasContextMenu';
@@ -500,6 +501,9 @@ export default function Canvas() {
           ) : null}
         </div>
       </div>
+
+      {/* 鹰眼导航图：放大后画布超出视口时显示整页缩略图 + 视口框 */}
+      <CanvasMinimap />
 
       <CanvasContextMenu menu={menu} onClose={closeMenu} />
     </div>
