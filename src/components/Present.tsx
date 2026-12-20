@@ -33,6 +33,8 @@ export interface PresentProps {
   html: string;
   /** 关闭放映层（Esc / 脚本通知）。 */
   onClose: () => void;
+  /** 起始页下标（0-based）；「当页播放」时从当前页开始，默认 0。 */
+  startIndex?: number;
 }
 
 interface PenStroke {
@@ -183,14 +185,14 @@ const syncSpeakerWindow = (win: Window, view: SpeakerWindowView): void => {
   }
 };
 
-export default function Present({ html, onClose }: PresentProps) {
+export default function Present({ html, onClose, startIndex = 0 }: PresentProps) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
 
   /* ── GAP3 状态 ─────────────────────────────────────────────────────────── */
   const [speaker, setSpeaker] = useState(false);
   const [pen, setPen] = useState(false);
   const [strokeCount, setStrokeCount] = useState(0);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(startIndex);
   const [elapsedMs, setElapsedMs] = useState(0);
 
   /** 计时起点：进入放映 = 本组件挂载那一刻。 */
@@ -213,7 +215,7 @@ export default function Present({ html, onClose }: PresentProps) {
   const rehearsalStartRef = useRef(0);
   const rehearsalPageStartRef = useRef(0);
   const prevRehearsalIndexRef = useRef(0);
-  const activeIndexRef = useRef(0);
+  const activeIndexRef = useRef(startIndex);
   const slidesRef = useRef(slides);
   const speakerWinRef = useRef<Window | null>(null);
 

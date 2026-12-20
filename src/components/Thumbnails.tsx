@@ -31,8 +31,9 @@ const resolveColor = (value: string, theme: Theme): string => {
 /**
  * 用真实节点渲染缩略图内容，靠外层 transform: scale 缩小，
  * 不另画一套简化图形——缩略图与画布读的是同一份节点数据。
+ * v3.4：导出给「幻灯片浏览视图」复用（同一份渲染，缩略图与浏览页逐像素一致）。
  */
-function ThumbNode({ node, theme }: { node: Node; theme: Theme }) {
+export function ThumbNode({ node, theme }: { node: Node; theme: Theme }) {
   const base: CSSProperties = {
     position: 'absolute',
     left: node.box.x,

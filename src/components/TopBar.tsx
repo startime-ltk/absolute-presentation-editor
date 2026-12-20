@@ -113,9 +113,11 @@ const avoidOverlap = (box: Box, nodes: Node[]): Box => {
 export interface TopBarProps {
   /** 打开编辑器内放映层（App 持有放映层与 F5 快捷键）。 */
   onPresent: () => void;
+  /** 从当前页开始放映（当页播放）。 */
+  onPresentFromCurrent: () => void;
 }
 
-export default function TopBar({ onPresent }: TopBarProps) {
+export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps) {
   const page = useDocStore((s) => s.doc.page);
   const title = useDocStore((s) => s.doc.meta.title);
   const setTitle = useDocStore((s) => s.setTitle);
@@ -173,6 +175,7 @@ export default function TopBar({ onPresent }: TopBarProps) {
   const [busy, setBusy] = useState(false);
   /** S16：导出 / 导入 PPTX 进行中，期间禁用两个按钮防连点。 */
   const [pptxBusy, setPptxBusy] = useState(false);
+  const [showTools, setShowTools] = useState(false);
   const [exporting, setExporting] = useState(false);
   /** v3.1.1：生僻字兼容档 —— 勾上后导出嵌 full-CJK 字体（U+4E00–9FFF 全块，约 9.1MB）。 */
   const [fullCjk, setFullCjk] = useState(false);
@@ -811,6 +814,64 @@ export default function TopBar({ onPresent }: TopBarProps) {
     if (value !== 'none') showNotice(`已设置进场动画：${RIBBON_ANIMS.find((a) => a.id === value)?.label ?? value}`);
   };
 
+  // ── v3.4 工具下拉：节 / 字体 / 重置 ────────────────────────────────────────
+  /** 给当前页设节名（与 Inspector 的 setSlideSection 同逻辑，replaceDoc 一步撤销）。 */
+  const setRibbonSection = (value: string): void => {
+    const state = useDocStore.getState();
+    const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!current) return;
+    if ((current.section ?? '') === value) return;
+    const next: Slide = { ...current };
+    if (value.length > 0) next.section = value;
+    else delete next.section;
+    const slides = state.doc.slides.map((s) => (s.id === current.id ? next : s));
+    state.replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    useDocStore.getState().setCurrentSlide(current.id);
+    showNotice(value.length > 0 ? `本页已归入「${value}」节` : '已清除本页节名');
+  };
+
+  /** 切换选中文本节点的 B/I（走 updateNode，一步撤销）。 */
+  const toggleTextStyle = (key: 'bold' | 'italic'): void => {
+    if (selectedIds.length !== 1) {
+      showNotice('先在画布上选中一个文本对象，再设置字体样式');
+      return;
+    }
+    const node = useDocStore.getState().doc.slides
+      .find((s) => s.id === useDocStore.getState().currentSlideId)?.nodes
+      .find((n) => n.id === selectedIds[0]);
+    if (!node || node.type !== 'text') {
+      showNotice('选中的不是文本对象');
+      return;
+    }
+    const label = key === 'bold' ? '粗体' : '斜体';
+    showNotice(`已切换${label}：${node.style[key] ? '关' : '开'}`);
+    updateNode(selectedIds[0], { style: { ...node.style, [key]: !node.style[key] } });
+  };
+
+  /** 重置本页：清空节点、保留背景与节（WPS「重置」对应恢复干净版式）。 */
+  const resetCurrentSlide = (): void => {
+    const state = useDocStore.getState();
+    const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!current) return;
+    if (current.nodes.length === 0) {
+      showNotice('本页已经是空白页');
+      return;
+    }
+    const next: Slide = { ...current, nodes: [] };
+    const slides = state.doc.slides.map((s) => (s.id === current.id ? next : s));
+    state.replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    useDocStore.getState().setCurrentSlide(current.id);
+    showNotice('已重置本页内容（可 Ctrl+Z 撤销）');
+  };
+
   return (
     <header className="ape-topbar wps-topbar">
       {/* WPS 365 风第一层：文档标签栏（文件名 + 新建 +） */}
@@ -1217,6 +1278,58 @@ export default function TopBar({ onPresent }: TopBarProps) {
         >
           <IconFind size={16} /> 查找
         </button>
+        <div className="tb-menu-wrap">
+          <button
+            type="button"
+            className={showTools ? 'tb-btn tb-btn--on' : 'tb-btn'}
+            data-tools-menu="true"
+            onClick={() => setShowTools((v) => !v)}
+            title="工具 · 节 / 字体样式 / 重置本页"
+          >
+            <IconMenu size={16} /> 工具
+          </button>
+          {showTools ? (
+            <div className="tb-menu" data-tools-panel="true">
+              <button
+                type="button"
+                className="tb-menu-item"
+                data-tool-new-section="true"
+                onClick={() => {
+                  const name = window.prompt('节名（留空 = 清除本页节名）', useDocStore.getState().doc.slides.find((s) => s.id === useDocStore.getState().currentSlideId)?.section ?? '');
+                  if (name !== null) setRibbonSection(name.trim());
+                  setShowTools(false);
+                }}
+              >
+                节 · 新建 / 重命名
+              </button>
+              <button
+                type="button"
+                className="tb-menu-item"
+                data-tool-bold="true"
+                onClick={() => { toggleTextStyle('bold'); setShowTools(false); }}
+              >
+                字体 · 粗体 (B)
+              </button>
+              <button
+                type="button"
+                className="tb-menu-item"
+                data-tool-italic="true"
+                onClick={() => { toggleTextStyle('italic'); setShowTools(false); }}
+              >
+                字体 · 斜体 (I)
+              </button>
+              <div className="tb-menu-sep" />
+              <button
+                type="button"
+                className="tb-menu-item"
+                data-tool-reset="true"
+                onClick={() => { resetCurrentSlide(); setShowTools(false); }}
+              >
+                重置本页内容
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {/* GAP3-P1：备注面板开关（面板本体是 fixed 浮层，见文件末尾） */}
@@ -1411,6 +1524,15 @@ export default function TopBar({ onPresent }: TopBarProps) {
             </div>
           ) : null}
         </div>
+        <button
+          type="button"
+          className="tb-btn"
+          data-ape-present-current="true"
+          onClick={onPresentFromCurrent}
+          title="当页播放 · 从当前幻灯片开始放映"
+        >
+          <IconPresent size={16} /> 当页
+        </button>
         <button type="button" className="tb-btn" data-ape-present="true" onClick={onPresent} title="放映 · 放映当前演示 (F5)">
           <IconPresent size={16} /> 放映
         </button>

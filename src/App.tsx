@@ -6,6 +6,7 @@ import Inspector from './components/Inspector';
 import JsonPanel from './components/JsonPanel';
 import RailFuncs from './components/RailFuncs';
 import Present from './components/Present';
+import SlideSorter from './components/SlideSorter';
 import SpellcheckPanel from './components/SpellcheckPanel';
 import CommentsPanel from './components/CommentsPanel';
 import ShortcutHelpDialog from './components/ShortcutHelpDialog';
@@ -55,19 +56,31 @@ export default function App() {
    * null = 未在放映。
    */
   const [presentHTML, setPresentHTML] = useState<string | null>(null);
+  /** 当页播放：进入放映的起始页下标（0 = 从头放映）。 */
+  const [presentStart, setPresentStart] = useState(0);
 
   /** GAP2D：状态栏入口的面板开关（纯视图状态，不进 store / 不进文档）。 */
   const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
   const [showComments, setShowComments] = useState(false);
+  /** 视图模式：normal（普通）/ sorter（幻灯片浏览）/ reading（阅读）。 */
+  const [viewMode, setViewMode] = useState<'normal' | 'sorter' | 'reading'>('normal');
   const closeSpellcheck = useCallback(() => setShowSpellcheck(false), []);
   const closeShortcutHelp = useCallback(() => setShowShortcutHelp(false), []);
   /** WPS3-P1：右侧竖排栏「帮助」与状态栏「快捷键」共用同一个开关。 */
   const openShortcutHelp = useCallback(() => setShowShortcutHelp(true), []);
 
-  const openPresent = useCallback(() => {
+  const openPresent = useCallback((startIndex = 0) => {
+    setPresentStart(startIndex);
     setPresentHTML(renderDocHTML(useDocStore.getState().doc));
   }, []);
+
+  /** 当页播放：从当前页开始放映。 */
+  const presentFromCurrent = useCallback(() => {
+    const state = useDocStore.getState();
+    const idx = state.doc.slides.findIndex((s) => s.id === state.currentSlideId);
+    openPresent(idx >= 0 ? idx : 0);
+  }, [openPresent]);
 
   const closePresent = useCallback(() => {
     setPresentHTML(null);
@@ -123,19 +136,32 @@ export default function App() {
 
   return (
     <div className="ape-app">
-      <TopBar onPresent={openPresent} />
+      <TopBar onPresent={openPresent} onPresentFromCurrent={presentFromCurrent} />
       <div className="ape-body">
-        <Thumbnails />
-        <main className="ape-canvas-area">
-          <Canvas />
-        </main>
-        <aside className={showJson ? 'ape-rail ape-rail--split' : 'ape-rail'}>
-          <RailFuncs onHelp={openShortcutHelp} />
-          <div className="ape-rail-main">
-            <Inspector />
-            {showJson ? <JsonPanel /> : null}
-          </div>
-        </aside>
+        {viewMode === 'sorter' ? (
+          <SlideSorter onBack={() => setViewMode('normal')} />
+        ) : viewMode === 'reading' ? (
+          <>
+            <Thumbnails />
+            <main className="ape-canvas-area ape-canvas-area--reading">
+              <Canvas />
+            </main>
+          </>
+        ) : (
+          <>
+            <Thumbnails />
+            <main className="ape-canvas-area">
+              <Canvas />
+            </main>
+            <aside className={showJson ? 'ape-rail ape-rail--split' : 'ape-rail'}>
+              <RailFuncs onHelp={openShortcutHelp} />
+              <div className="ape-rail-main">
+                <Inspector />
+                {showJson ? <JsonPanel /> : null}
+              </div>
+            </aside>
+          </>
+        )}
       </div>
       <footer className="ape-status">
         <span>
@@ -149,6 +175,34 @@ export default function App() {
         <span>缩放 {Math.round(zoom * 100)}%</span>
         <span className="ape-status-dot">·</span>
         <span data-word-count="true" data-word-total={totalChars} data-word-page={pageChars}>字数 {totalChars}（本页 {pageChars}）</span>
+        <span className="ape-status-dot">·</span>
+        <button
+          type="button"
+          className="ape-status-btn"
+          data-view-normal="true"
+          onClick={() => setViewMode('normal')}
+          title="普通视图 · 可编辑"
+        >
+          普通
+        </button>
+        <button
+          type="button"
+          className="ape-status-btn"
+          data-view-sorter="true"
+          onClick={() => setViewMode('sorter')}
+          title="幻灯片浏览视图 · 网格查看全部页"
+        >
+          浏览
+        </button>
+        <button
+          type="button"
+          className="ape-status-btn"
+          data-view-reading="true"
+          onClick={() => setViewMode('reading')}
+          title="阅读视图 · 隐藏属性面板，专注看幻灯片"
+        >
+          阅读
+        </button>
         <span className="ape-status-dot">·</span>
         <button
           type="button"
@@ -206,7 +260,7 @@ export default function App() {
       {showSpellcheck ? <SpellcheckPanel onClose={closeSpellcheck} /> : null}
       {showShortcutHelp ? <ShortcutHelpDialog onClose={closeShortcutHelp} /> : null}
       {showComments ? <CommentsPanel /> : null}
-      {presentHTML === null ? null : <Present html={presentHTML} onClose={closePresent} />}
+      {presentHTML === null ? null : <Present html={presentHTML} startIndex={presentStart} onClose={closePresent} />}
     </div>
   );
 }

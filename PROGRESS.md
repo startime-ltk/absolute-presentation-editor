@@ -1185,3 +1185,14 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 合法性校验：数字类型、最小 900×600、必须落在某显示器 workArea 内（换屏 / 拔显示器 / 分辨率变化 → 回退默认 1280×800 居中）；文件损坏静默回退
 - 零新增依赖（用 node:fs + app.getPath('userData')）；不影响 sandbox/webPreferences 安全设置
 - 验收：electron tsc 0 / build:desktop 0 / e2e 359/359；桌面 GUI 环境无法启动 Electron 做真机验证，需用户确认
+
+**三十三节 · v3.4：对照 WPS 截图补齐视图与工具（2026-12-20）**
+
+- #1 当页播放：Present 加 startIndex prop，App 记录 presentStart，TopBar 加 data-ape-present-current 按钮
+- #2 幻灯片浏览视图：SlideSorter.tsx（网格，复用 ThumbNode 渲染），状态栏 data-view-sorter 切换
+- #3 阅读视图：隐藏属性面板，ape-canvas-area--reading，状态栏 data-view-reading 切换
+- #4 节管理：工具下拉 data-tool-new-section（window.prompt 输入节名，复用 setSlideSection 逻辑）
+- #5 字体快捷：工具下拉 data-tool-bold / data-tool-italic（updateNode style，不碰 model 契约）
+- #6 重置本页：工具下拉 data-tool-reset（清空 nodes 保留背景/节，replaceDoc 一步撤销）
+- 顶栏宽度：present right 1360<1440，ribbon 不溢出；tb-group 前 5 序号未动
+- 验收：tsc 0 / build:desktop 0 / e2e 365/365（新增 VIEWTOOLS 6 条）
