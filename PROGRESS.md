@@ -1196,3 +1196,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #6 重置本页：工具下拉 data-tool-reset（清空 nodes 保留背景/节，replaceDoc 一步撤销）
 - 顶栏宽度：present right 1360<1440，ribbon 不溢出；tb-group 前 5 序号未动
 - 验收：tsc 0 / build:desktop 0 / e2e 365/365（新增 VIEWTOOLS 6 条）
+
+**三十四节 · v3.4.1：修复缩放失效 + 页面居中（2026-12-20）**
+
+- 根因：canvas-page 布局盒固定 page.w×page.h，缩放靠内层 canvas-layer 的 transform（不改变布局盒）→ margin:auto 基于未缩放尺寸，页面贴左、缩放看起来失效
+- 修复：canvas-page 布局盒 = page.w×z / page.h×z；命中测试不受影响（toModel 用 layerRef 包围盒，内部坐标仍是文档坐标）
+- 新增「适应」按钮（data-zoom-fit）：把页面缩放到完整可见并居中（min(availW/pageW, availH/pageH)，夹到 50%-200%，5% 刻度）
+- 实测：50% left/right gap 224/224；fit 100%→80% gap 32/32；100% 页面宽于容器时仍贴左（物理限制，需 fit）
+- 验收：tsc 0 / build:desktop 0 / e2e 370/370（新增 ZOOMFIT 5 条）

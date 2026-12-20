@@ -24,6 +24,7 @@ import { runDark } from './verify-dark.mjs';
 import { runComments } from './verify-comments.mjs';
 import { runNesting } from './verify-nesting.mjs';
 import { runViewTools } from './verify-viewtools.mjs';
+import { runZoomFit } from './verify-zoomfit.mjs';
 import { runChart } from './verify-chart.mjs';
 import { openTarget, sleep } from './cdp.mjs';
 import {
@@ -515,6 +516,9 @@ export async function runGroups(c) {
 
   // ── VIEWTOOLS：视图切换与工具（v3.4）────────────────────────────────────────
   await runViewTools(c);
+
+  // ── ZOOMFIT：缩放居中与适应窗口（v3.4.1）────────────────────────────────────
+  await runZoomFit(c);
 
   check('全程零未捕获异常 / 零 console.error', realProblems(problems).length === 0, { problems: realProblems(problems).slice(0, 6) });
   void tableOf;

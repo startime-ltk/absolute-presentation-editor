@@ -212,8 +212,13 @@ export default function Canvas() {
 
   const pageStyle: CSSProperties = {
     position: 'relative',
-    width: page.w,
-    height: page.h,
+    // v3.4.1：布局盒尺寸 = 文档尺寸 × zoom。
+    // 之前布局盒固定 page.w×page.h，缩放靠内层 canvas-layer 的 transform（不改变布局盒），
+    // 导致 margin:auto 基于未缩放的 1280px 宽计算 → 页面贴左、小缩放时也不居中。
+    // 让布局盒跟着缩放变，margin:auto 就能在任意缩放下正确居中；
+    // 命中测试不受影响（toModel 用的是 layerRef 的包围盒，layer 内部坐标仍是文档坐标）。
+    width: page.w * z,
+    height: page.h * z,
     boxSizing: 'border-box',
     margin: '32px auto',
     background: pageBackground,

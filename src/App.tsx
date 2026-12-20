@@ -82,6 +82,19 @@ export default function App() {
     openPresent(idx >= 0 ? idx : 0);
   }, [openPresent]);
 
+  /** 适应窗口：把当前页完整缩放进画布区并居中（对标 WPS 右下角「适应窗口」）。 */
+  const fitZoom = useCallback(() => {
+    const host = document.querySelector<HTMLElement>('.canvas-scroll');
+    const state = useDocStore.getState();
+    if (!host) return;
+    const availW = host.clientWidth - 64;
+    const availH = host.clientHeight - 64;
+    if (availW <= 0 || availH <= 0) return;
+    const raw = Math.min(availW / state.doc.page.w, availH / state.doc.page.h);
+    const clamped = Math.max(0.5, Math.min(2, raw));
+    setZoom(Math.round(clamped * 20) / 20); // 对齐 5% 刻度
+  }, [setZoom]);
+
   const closePresent = useCallback(() => {
     setPresentHTML(null);
   }, []);
@@ -243,6 +256,15 @@ export default function App() {
           {darkUi ? '亮色' : '暗色'}
         </button>
         <span className="ape-status-dot">·</span>
+        <button
+          type="button"
+          className="ape-status-btn"
+          data-zoom-fit="true"
+          onClick={fitZoom}
+          title="适应窗口 · 把当前页完整缩放进画布区并居中"
+        >
+          适应
+        </button>
         <label className="zoom-control" title="缩放滑块：拖动调整画布缩放（50%–200%）">
           <input
             type="range"
