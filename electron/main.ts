@@ -8,7 +8,7 @@
  *       写盘用「临时文件 + copyFile 覆盖」（F 盘 rename 覆盖会 EIO，见 PROGRESS 坑 16）。
  */
 
-import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, screen, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -426,12 +426,70 @@ function setupAutoUpdater(): void {
 // 窗口
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * 窗口位置 / 大小持久化（v3.3）。
+ *
+ * 存到 userData/window-bounds.json（普通 JSON，可手改 / 删除恢复默认）。
+ * 只存 bounds + maximized；不引入 electron-window-state 等依赖。
+ * 读取时做合法性校验：数字、最小尺寸、且必须落在某块显示器工作区内，
+ * 否则回退默认 1280×800 居中（换屏 / 拔显示器 / 分辨率变化都不会开到屏幕外）。
+ */
+interface WindowBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  maximized: boolean;
+}
+const WINDOW_BOUNDS_PATH = () => path.join(app.getPath('userData'), 'window-bounds.json');
+const WINDOW_MIN_W = 900;
+const WINDOW_MIN_H = 600;
+
+const readWindowBounds = (): WindowBounds | null => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(WINDOW_BOUNDS_PATH(), 'utf8')) as Partial<WindowBounds>;
+    const { x, y, width, height } = raw;
+    if (![x, y, width, height].every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
+    if ((width as number) < WINDOW_MIN_W || (height as number) < WINDOW_MIN_H) return null;
+    // 落在任意显示器的工作区内才算合法（多显示器 / 分辨率变化保护）。
+    const workArea = screen.getAllDisplays().find((d) => {
+      const a = d.workArea;
+      return (x as number) >= a.x - 20 && (y as number) >= a.y - 20 &&
+        (x as number) < a.x + a.width && (y as number) < a.y + a.height;
+    });
+    if (!workArea) return null;
+    return {
+      x: x as number,
+      y: y as number,
+      width: width as number,
+      height: height as number,
+      maximized: raw.maximized === true,
+    };
+  } catch {
+    return null; // 文件不存在 / 损坏 → 默认窗口
+  }
+};
+
+const writeWindowBounds = (win: BrowserWindow): void => {
+  try {
+    const bounds = win.getBounds();
+    const data: WindowBounds = { ...bounds, maximized: win.isMaximized() };
+    fs.mkdirSync(path.dirname(WINDOW_BOUNDS_PATH()), { recursive: true });
+    fs.writeFileSync(WINDOW_BOUNDS_PATH(), JSON.stringify(data, null, 2), 'utf8');
+  } catch {
+    // 写失败（磁盘只读等）静默忽略：窗口功能不受影响，只是这次不记忆。
+  }
+};
+
 function createWindow(): void {
+  const saved = readWindowBounds();
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 900,
-    minHeight: 600,
+    width: saved?.width ?? 1280,
+    height: saved?.height ?? 800,
+    x: saved?.x,
+    y: saved?.y,
+    minWidth: WINDOW_MIN_W,
+    minHeight: WINDOW_MIN_H,
     title: 'APE · 绝对演示编辑器',
     webPreferences: {
       nodeIntegration: false,
@@ -440,6 +498,7 @@ function createWindow(): void {
       preload: PRELOAD_PATH,
     },
   });
+  if (saved?.maximized) mainWindow.maximize();
 
   // 调试时可设 APE_DESKTOP_URL=http://localhost:5173 加载 dev server；
   // 默认加载 base:'./' 构建的 file:// 产物。
@@ -447,6 +506,10 @@ function createWindow(): void {
   if (devUrl) void mainWindow.loadURL(devUrl);
   else void mainWindow.loadFile(INDEX_PATH);
 
+  // 关窗时记住位置 / 大小 / 最大化状态（下次打开恢复）。
+  mainWindow.on('close', () => {
+    if (mainWindow !== null) writeWindowBounds(mainWindow);
+  });
   mainWindow.on('closed', () => {
     mainWindow = null;
   });

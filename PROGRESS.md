@@ -1178,3 +1178,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - README 三处「v3.1.1 起」笔误 → 改为 v3.2.0（实际发布版本）
 - 验收：tsc 0 / build:desktop 0 / e2e 359/359
 - 累计生图积分：43.56 + 7.26 = 50.82
+
+**三十二节 · v3.3：窗口位置 / 大小持久化（2026-12-20）**
+
+- electron/main.ts：BrowserWindow 创建时读 userData/window-bounds.json 恢复 bounds + maximized；close 时写回
+- 合法性校验：数字类型、最小 900×600、必须落在某显示器 workArea 内（换屏 / 拔显示器 / 分辨率变化 → 回退默认 1280×800 居中）；文件损坏静默回退
+- 零新增依赖（用 node:fs + app.getPath('userData')）；不影响 sandbox/webPreferences 安全设置
+- 验收：electron tsc 0 / build:desktop 0 / e2e 359/359；桌面 GUI 环境无法启动 Electron 做真机验证，需用户确认
