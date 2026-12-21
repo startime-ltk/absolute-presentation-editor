@@ -20,6 +20,8 @@ export const useCanvasKeyboard = (): void => {
   const deleteNodes = useDocStore((state) => state.deleteNodes);
   const groupSelection = useDocStore((state) => state.groupSelection);
   const ungroup = useDocStore((state) => state.ungroup);
+  const copySelection = useDocStore((state) => state.copySelection);
+  const pasteClipboard = useDocStore((state) => state.pasteClipboard);
 
   const editingId = useUiStore((state) => state.editingId);
   const selectedIds = useUiStore((state) => state.selectedIds);
@@ -57,6 +59,36 @@ export const useCanvasKeyboard = (): void => {
         return;
       }
 
+      // v3.6.2：复制 / 粘贴 / 剪切 / 直接复制（mac 用 Cmd）。
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const k = event.key.toLowerCase();
+        if (k === 'c') {
+          event.preventDefault();
+          copySelection(selectedIds);
+          return;
+        }
+        if (k === 'x') {
+          event.preventDefault();
+          copySelection(selectedIds);
+          deleteNodes(selectedIds);
+          select(null);
+          return;
+        }
+        if (k === 'v') {
+          event.preventDefault();
+          const pasted = pasteClipboard();
+          if (pasted.length > 0) selectMany(pasted);
+          return;
+        }
+        if (k === 'd') {
+          event.preventDefault();
+          copySelection(selectedIds);
+          const dup = pasteClipboard();
+          if (dup.length > 0) selectMany(dup);
+          return;
+        }
+      }
+
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
         deleteNodes(selectedIds);
@@ -92,5 +124,5 @@ export const useCanvasKeyboard = (): void => {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [deleteNodes, editingId, groupSelection, moveMany, nodes, select, selectMany, selectedIds, ungroup]);
+  }, [copySelection, deleteNodes, editingId, groupSelection, moveMany, nodes, pasteClipboard, select, selectMany, selectedIds, ungroup]);
 };

@@ -241,6 +241,46 @@ export const addNode = (slide: Slide, node: Node): Slide => {
 };
 
 /**
+ * v3.6.2 克隆选中节点（含组合子节点），全部换新 id，粘贴到画布时右下偏移 16px。
+ * 返回新节点数组（新 id 已建立父子映射）；调用方负责把节点追加进 slide 并返回新 id 供选中。
+ */
+export const cloneNodes = (slide: Slide, ids: ID[]): Node[] => {
+  const idMap = new Map<string, string>();
+  const newId = (): string => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  // 展开：选中集 + 所有组合子节点（扁平结构按 parentId 找）
+  const wanted = new Set<string>(ids);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const n of slide.nodes) {
+      if (typeof n.parentId === 'string' && wanted.has(n.parentId) && !wanted.has(n.id)) {
+        wanted.add(n.id);
+        grew = true;
+      }
+    }
+  }
+  const out: Node[] = [];
+  for (const n of slide.nodes) {
+    if (!wanted.has(n.id)) continue;
+    const nextId = newId();
+    idMap.set(n.id, nextId);
+    const copy: Node = {
+      ...n,
+      id: nextId,
+      box: { ...n.box, x: n.box.x + 16, y: n.box.y + 16 },
+    };
+    if (n.parentId && idMap.has(n.parentId)) {
+      (copy as { parentId?: ID | null }).parentId = idMap.get(n.parentId) as ID;
+    }
+    if (n.type === 'group') {
+      (copy as GroupNode).children = (n as GroupNode).children.map((c) => idMap.get(c) as ID).filter((c) => c !== undefined);
+    }
+    out.push(copy);
+  }
+  return out;
+};
+
+/**
  * 删除节点。
  *
  * 级联规则（项目方案 6.4：组合用扁平 + parentId 存）：

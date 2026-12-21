@@ -21,7 +21,7 @@
  */
 
 import { create } from 'zustand';
-import type { Box, Doc, ID, Slide } from '../model/types';
+import type { Box, Doc, ID, Node, Slide } from '../model/types';
 import type { AlignMode, BatchStylePatch, CellRange, LayerMove, NodeMove, NodePatch, StyleSnapshot, TableCellPatch, TableCellTarget, TextMatch, ZMove } from '../model/ops';
 import {
   addNode,
@@ -29,6 +29,7 @@ import {
   alignNodes,
   applyBatchStyle,
   applyStyle,
+  cloneNodes,
   findTextMatches,
   replaceTextMatches,
   groupNodes,
@@ -241,6 +242,10 @@ export interface DocStore extends SlideHost {
   updateNode: (id: ID, patch: NodePatch) => void;
   /** 删除节点，组合会级联删除子节点。 */
   deleteNodes: (ids: ID[]) => void;
+  /** v3.6.2：复制选中节点到内部剪贴板（含组合子节点）。 */
+  copySelection: (ids: ID[]) => void;
+  /** v3.6.2：粘贴剪贴板节点（复制一份新 id，右下偏移 16px），返回新选中 id。 */
+  pasteClipboard: () => ID[];
   /** 新增一页并切到新页，返回新页 id。afterId 省略时插在当前页之后。 */
   addSlide: (afterId?: ID) => ID;
   /** 删除一页；只剩一页时不动作（不变量由 ops 兜底）。 */
@@ -319,7 +324,28 @@ export const useDocStore = create<DocStore>()((set, get) => {
     scheduleSave(next);
   };
 
-  /** 面板 / 按钮动作的统一入口：先在当前页上跑纯函数，再交给 applyDoc。 */
+  /** v3.6.2：内部剪贴板（复制/粘贴节点的快照；不进撤销栈，只存节点 blob）。 */
+let clipboardNodes: Node[] = [];
+
+/** 从剪贴板快照重建一组新节点：换新 id、父子映射重建、统一右下偏移。 */
+const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () => string }): Node[] => {
+  const idMap = new Map<string, string>();
+  for (const n of snap) idMap.set(n.id, off.newId());
+  return snap.map((n) => {
+    const copy: Node = { ...n, id: idMap.get(n.id) as string, box: { ...n.box, x: n.box.x + off.x, y: n.box.y + off.y } };
+    if (n.parentId && idMap.has(n.parentId)) {
+      (copy as { parentId?: ID | null }).parentId = idMap.get(n.parentId) as ID;
+    }
+    if (n.type === 'group') {
+      (copy as import('../model/types').GroupNode).children = (n as import('../model/types').GroupNode).children
+        .map((c) => idMap.get(c))
+        .filter((c): c is string => c !== undefined);
+    }
+    return copy;
+  });
+};
+
+/** 面板 / 按钮动作的统一入口：先在当前页上跑纯函数，再交给 applyDoc。 */
   const applySlide = (mutate: (slide: Slide) => Slide, mergeKey?: string): Doc | null => {
     const state = get();
     const patch = onCurrentSlide(state, mutate);
@@ -492,6 +518,24 @@ export const useDocStore = create<DocStore>()((set, get) => {
     deleteNodes: (ids) => {
       if (ids.length === 0) return;
       applySlide((slide) => removeNodes(slide, ids));
+    },
+
+    copySelection: (ids) => {
+      if (ids.length === 0) return;
+      const slide = get().doc.slides.find((s) => s.id === get().currentSlideId);
+      if (!slide) return;
+      clipboardNodes = cloneNodes(slide, ids);
+    },
+
+    pasteClipboard: () => {
+      if (clipboardNodes.length === 0) return [];
+      // 用剪贴板快照重克隆（每次粘贴都是新 id + 新偏移），实现连续粘贴。
+      const clones = cloneFromSnapshot(clipboardNodes, {
+        x: 16, y: 16, newId: () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+      });
+      if (clones.length === 0) return [];
+      applySlide((s) => ({ ...s, nodes: [...s.nodes, ...clones] }));
+      return clones.map((n) => n.id);
     },
 
     addSlide: (afterId) => {

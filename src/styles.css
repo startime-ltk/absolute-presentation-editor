@@ -2129,3 +2129,8 @@ html[data-ui-theme='dark'] .canvas-minimap { background: var(--paper-2); }
 .anim-pane-x:hover { border-color: var(--accent); color: var(--accent); }
 .anim-pane-clear { margin-top: 6px; padding: 3px 8px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--paper-2); color: var(--ink-2); font-size: 11px; cursor: pointer; }
 .anim-pane-clear:hover { border-color: var(--accent); color: var(--accent); }
+
+/* v3.6.2 UI 打磨：Inspector 底部留白、主题预设标签不截断 */
+.inspector { scrollbar-gutter: stable; }
+.insp-section:last-child { border-bottom: 0; padding-bottom: 24px; }
+.theme-preset-label { overflow: visible; white-space: normal; line-height: 1.3; }

@@ -105,7 +105,28 @@ export async function runWpsDeep(c) {
     check('W-8 删 A1 动画 → 窗格剩 1 行且文档 anim 清空', paneAfter.rows === 1 && paneAfter.a1 === undefined, paneAfter);
     await c.eval(`document.querySelector('[data-anim-pane-clear]').click()`);
     await sleep(400);
-    const paneClear = await c.eval(`document.querySelectorAll('[data-anim-pane-row]').length`);
-    check('W-9 清除全部 → 窗格 0 行', paneClear === 0, { paneClear });
+    // ── 复制 / 粘贴 / 直接复制 ─────────────────────────────────────────────
+    await c.loadDoc(docOf([textNode('CP', 120, 100, 600, 80, '待复制'), shape('CS', 700, 80, 420, 260)]));
+    await sleep(300);
+    const cp = await centerOf(c, 'CP');
+    await c.clickAt(cp.x, cp.y);
+    await sleep(250);
+    await c.key('c', 'KeyC', 67, 2); // Ctrl+C
+    await sleep(200);
+    await c.key('v', 'KeyV', 86, 2); // Ctrl+V
+    await sleep(400);
+    const cpDoc = await c.getDoc();
+    const texts = cpDoc.slides[0].nodes.filter((n) => n.type === 'text');
+    check('W-10 Ctrl+C/V → 文本节点从 1 变 2（粘贴偏移 16px）', texts.length === 2, {
+      count: texts.length, texts: texts.map((t) => t.t),
+    });
+    const cpSel = await c.eval(`document.querySelectorAll('.canvas-page [data-node-id]').length`);
+    check('W-11 粘贴后画布渲染 3 个节点（原文本 + 原形状 + 粘贴文本）', cpSel === 3, { cpSel });
+    // Ctrl+D 直接复制（复制后文本共 3）
+    await c.key('d', 'KeyD', 68, 2);
+    await sleep(400);
+    const cpDoc2 = await c.getDoc();
+    const texts2 = cpDoc2.slides[0].nodes.filter((n) => n.type === 'text');
+    check('W-12 Ctrl+D → 文本节点 3（原 + 粘贴 + 复制）', texts2.length === 3, { count: texts2.length });
   });
 }

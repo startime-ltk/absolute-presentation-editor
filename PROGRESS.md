@@ -1246,3 +1246,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 放映顺序播放：runtime paint() 收集当前页带动画节点按序错开重播（基础 8ms 间隔），遵守 inline animation-duration/delay；data-anim-trigger 输出到 NodeView 与导出 HTML
 - e2e 397/397（WPSDEEP +W-7/8/9 动画窗格断言）
 - 说明：PPTX 真嵌入视频/音频评估后暂缓（OOXML p:video 结构复杂且媒体多为外链/大 base64），保持文本摘要降级
+
+**四十节 · v3.6 WPS 深度扩展第三波：复制粘贴 + UI 打磨（自主迭代 2026-12-21）**
+
+- 复制/粘贴/剪切/直接复制：ops.cloneNodes（含组合子节点、新 id、右下偏移 16px）；docStore copySelection/pasteClipboard（内部剪贴板快照 cloneFromSnapshot，连续粘贴每次新 id+偏移）；useCanvasKeyboard 绑定 Ctrl+C/X/V/D
+- 修复快捷键帮助里声明了 Ctrl+C/V 但从未实现的问题（文档与实现一致）
+- UI 打磨：Inspector 底部留白、主题预设 label 不截断、scrollbar-gutter
+- e2e 399/399（WPSDEEP +W-10/11/12 复制粘贴断言）
