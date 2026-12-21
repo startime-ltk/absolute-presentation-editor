@@ -2151,3 +2151,11 @@ html[data-ui-theme='dark'] .thumbs-ctx-menu { background: var(--paper-2); }
 .master-ph-row { padding: 6px 0; border-top: 1px solid var(--line); }
 .master-ph-label { display: block; color: var(--ink-2); font-size: 11px; margin-bottom: 4px; }
 .master-ph-row .color-input { width: 100%; }
+
+/* v3.7.2：SmartArt 数据编辑窗格 */
+.smartart-data { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.smartart-data-row { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+.smartart-data-idx { flex: 0 0 16px; color: var(--ink-3); font-size: 10px; font-variant-numeric: tabular-nums; }
+.smartart-data-row .num-input { flex: 1 1 auto; min-width: 0; }
+.smartart-data-del { flex: 0 0 auto; width: 18px; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 2px; background: var(--paper-2); color: var(--ink-2); font-size: 12px; line-height: 1; cursor: pointer; }
+.smartart-data-del:hover { border-color: var(--accent); color: var(--accent); }

@@ -1302,3 +1302,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - applyLayout / applyTemplate 套版式时按角色应用母版占位符样式覆盖
 - 踩坑：面板放母版区块内会把主题预设按钮挤出 e2e 可视区 → 移到主题区块之后（主题按钮上方不受影响）
 - e2e 409/409（WPSDEEP +W-20/21/22 母版占位符断言）
+
+**四十八节 · v3.7.2 SmartArt 数据编辑窗格（深水区 #3，2026-12-21）**
+
+- GroupNode 加 smartArt 标记（process/cycle/hierarchy/list），createSmartArt 设置 + serialize 归一
+- Inspector GroupSection 在 SmartArt 组合下显示「数据」窗格：列出组内文本子节点，逐项编辑文本（实时重绘 + Ctrl+Z 逐步撤销），支持清空某项
+- e2e 412/412（WPSDEEP +W-23/24/25 SmartArt 数据编辑断言）

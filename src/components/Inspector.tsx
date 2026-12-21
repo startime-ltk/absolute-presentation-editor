@@ -463,7 +463,16 @@ export default function Inspector() {
       <div className="insp-head">{head}</div>
 
       {groupNode ? (
-        <GroupSection node={groupNode} />
+        <GroupSection
+          node={groupNode}
+          nodesById={new Map(nodes.map((n) => [n.id, n]))}
+          onSmartArtText={(childId, text) => {
+            const child = nodes.find((n) => n.id === childId);
+            if (child && child.type === 'text') {
+              updateNode(childId, { runs: [{ ...(child.runs[0] ?? { t: '' }), t: text }] });
+            }
+          }}
+        />
       ) : (
         <div className="insp-section">
           <div className="insp-title">位置与尺寸</div>

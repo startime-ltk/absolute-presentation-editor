@@ -216,5 +216,35 @@ export async function runWpsDeep(c) {
     const titleNode = applied.slides[0].nodes.find((n) => n.placeholder === 'title');
     check('W-22 套用版式 → 标题占位符应用母版居中样式',
       coverClicked && !!titleNode && titleNode.style.align === 'center', { coverClicked, align: titleNode?.style.align, nodes: applied.slides[0].nodes.map((n) => n.placeholder) });
+
+    // ── SmartArt 数据编辑窗格 ─────────────────────────────────────────────
+    await c.loadDoc(docOf([]));
+    await sleep(250);
+    await c.clickSel('[data-insert-smartart="true"]');
+    await sleep(200);
+    await c.clickSel('[data-smartart="process"]');
+    await sleep(900);
+    const saDoc = await c.getDoc();
+    const saGroup = saDoc.slides[0].nodes.find((n) => n.type === 'group' && n.smartArt === 'process');
+    check('W-23 插入 SmartArt → group 带 smartArt 标记',
+      !!saGroup && saGroup.smartArt === 'process', { smartArt: saGroup?.smartArt });
+    // 点画布中 group 中心选中（命中子节点会提升到 group）
+    const saPos = await c.eval(`(()=>{const g=document.querySelector('[data-node-type="group"]');if(!g)return null;const r=g.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+    if (saPos) { await c.clickAt(saPos.x, saPos.y); await sleep(300); }
+    check('W-24 选中 SmartArt → 数据编辑窗格出现',
+      (await c.eval(`!!document.querySelector('[data-smartart-data]')`)) &&
+      (await c.eval(`document.querySelectorAll('[data-smartart-input]').length`)) >= 1);
+    // 编辑第一项文本（真实键盘：focus → Ctrl+A → type → blur）
+    const firstInput = await c.eval(`(()=>{const el=document.querySelector('[data-smartart-input]');if(!el)return null;el.focus();return el.getAttribute('data-smartart-input')})()`);
+    if (firstInput) {
+      await c.key('a', 'KeyA', 65, 2);
+      await c.type('新步骤');
+      await c.key('Tab', 'Tab', 9);
+      await sleep(400);
+    }
+    const saAfter = await c.getDoc();
+    const edited = saAfter.slides[0].nodes.find((n) => n.id === firstInput);
+    check('W-25 编辑 SmartArt 数据 → 子节点文本落盘',
+      !!edited && edited.runs?.some((r) => r.t === '新步骤'), { text: edited?.runs?.map((r) => r.t) });
   });
 }

@@ -411,6 +411,9 @@ const normalizeNode = (raw: unknown): Node | null => {
           ? raw.children.filter((c): c is string => typeof c === 'string' && c.length > 0)
           : [],
       };
+      // v3.7.2：SmartArt 近似标记归一。
+      const sa = oneOfOptional(raw.smartArt, ['process', 'cycle', 'hierarchy', 'list'] as const);
+      if (sa !== undefined) node.smartArt = sa;
       return node;
     }
     case 'table': {

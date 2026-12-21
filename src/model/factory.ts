@@ -446,6 +446,7 @@ export const createSmartArt = (box: Box, kind: SmartArtKind, theme: Theme): Node
 
   const group = createGroupNode(cloneBox(box), parts.map((p) => p.id));
   group.id = groupId; // 子节点 parentId 用的就是 groupId，这里对齐 group 自己的 id
+  group.smartArt = kind; // v3.7.2：标记为 SmartArt，Inspector 显示数据编辑窗格
   return [group, ...parts];
 };
 

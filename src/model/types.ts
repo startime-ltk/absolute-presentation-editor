@@ -99,6 +99,8 @@ export interface LineNode extends BaseNode {
 export interface GroupNode extends BaseNode {
   type: 'group';
   children: ID[];
+  /** v3.7.2：SmartArt 近似模板标记（process/cycle/hierarchy/list）；普通组合无此字段。 */
+  smartArt?: 'process' | 'cycle' | 'hierarchy' | 'list';
 }
 
 export interface TableCell {
