@@ -353,12 +353,13 @@ export default function Canvas() {
             </div>
           ) : null}
 
-          {nodes.map((node, index) => (
-            <NodeView
-              key={node.id}
-              node={node}
-              theme={theme}
-              zoom={z}
+          {nodes.map((node, index) =>
+            node.hidden ? null : (
+              <NodeView
+                key={node.id}
+                node={node}
+                theme={theme}
+                zoom={z}
               index={index}
               selected={selectedIds.includes(node.id)}
               editing={editingId === node.id}

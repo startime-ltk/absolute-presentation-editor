@@ -238,6 +238,9 @@ export const alignToFlex = (align: 'left' | 'center' | 'right'): CSSProperties['
  */
 export const textBoxStyle = (node: TextNode, theme: Theme = DEFAULT_THEME): CSSProperties => {
   const style = node.style;
+  const decorations: string[] = [];
+  if (style.underline) decorations.push('underline');
+  if (style.strike) decorations.push('line-through');
   return {
     fontSize: style.size,
     lineHeight: style.lineHeight,
@@ -245,12 +248,20 @@ export const textBoxStyle = (node: TextNode, theme: Theme = DEFAULT_THEME): CSSP
     fontStyle: style.italic ? 'italic' : 'normal',
     color: resolveColor(style.color, theme),
     textAlign: style.align,
-    letterSpacing: 0,
+    letterSpacing: style.letterSpacing ?? 0,
+    textDecoration: decorations.length > 0 ? decorations.join(' ') : undefined,
+    fontFamily: style.fontFamily,
+    padding: 0,
+    // 段落缩进 / 段前段后（WPS 深度）
+    textIndent: style.indent ? Math.min(style.size * 2, style.indent) : style.bullet ? style.size : undefined,
+    paddingLeft: style.indent ? style.indent : style.bullet || style.numbered ? style.size * 1.6 : undefined,
+    marginTop: style.spaceBefore,
+    marginBottom: style.spaceAfter,
+    // 上下标用字号缩小 + 垂直对齐近似（编辑器与导出共用同一份样式）
+    verticalAlign: style.superscript ? 'super' : style.subscript ? 'sub' : undefined,
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
     boxSizing: 'border-box',
-    margin: 0,
-    padding: 0,
     border: 'none',
     overflow: 'hidden',
   };
@@ -1315,6 +1326,10 @@ export default function NodeView({
     opacity: node.opacity === undefined ? 1 : node.opacity,
     zIndex: index,
     userSelect: 'none',
+    ...(node.anim ? {
+      animationDuration: node.animDuration === undefined ? undefined : `${node.animDuration}ms`,
+      animationDelay: node.animDelay === undefined ? undefined : `${node.animDelay}ms`,
+    } : {}),
   };
 
   const anim = node.anim;

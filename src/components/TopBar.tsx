@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Box, MediaNode, Node, ShapeNode, Slide } from '../model/types';
+import type { Box, MediaNode, Node, ShapeNode, Slide, TextNode } from '../model/types';
 import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
 import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, LAYOUT_KINDS, THEME_PRESETS, createChartNode, createLayoutNodes, createMediaNode } from '../model/factory';
@@ -464,8 +464,15 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
     const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
     if (!slide) return;
     const nodes = createLayoutNodes(layout, state.doc.page);
+    // v3.6：套用版式 = 生成占位文案（GAP1E 契约）+ 标记 placeholder 角色 + 记录 slide.layout。
+    // 不保留旧文本（旧行为），placeholder 字段供后续母版自动填充使用。
+    const marked = nodes.map((n, i) => {
+      if (n.type !== 'text') return n;
+      const role = i === 0 ? 'title' : i === 1 ? 'subtitle' : 'body';
+      return { ...(n as TextNode), placeholder: role };
+    });
     const slides = state.doc.slides.map((s) =>
-      s.id === slide.id ? { ...s, nodes } : s,
+      s.id === slide.id ? { ...s, nodes: marked, layout } : s,
     );
     replaceDoc({
       ...state.doc,

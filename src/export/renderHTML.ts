@@ -560,6 +560,10 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
     zIndex: index,
     userSelect: 'text',
     WebkitUserSelect: 'text',
+    ...(node.anim ? {
+      animationDuration: node.animDuration === undefined ? undefined : `${node.animDuration}ms`,
+      animationDelay: node.animDelay === undefined ? undefined : `${node.animDelay}ms`,
+    } : {}),
   };
 
   // GAP1C：进场动画。data-anim 选动画；class="ape-anim" 只是标记，动画由 runtime 的 paint() 在翻页时加 .ape-anim 重播。

@@ -555,7 +555,13 @@ export const useDocStore = create<DocStore>()((set, get) => {
       if (!tpl) return false;
       // build() 返回的 Slide 只取 nodes：页 id / 背景沿用当前页（任务书 3.2）。
       const built = tpl.build(get().doc.page);
-      return applySlide((slide) => setSlideNodes(slide, built.nodes)) !== null;
+      // v3.6：占位符标记（不保留旧文本 —— 与 applyLayout 的 GAP1E 契约一致；placeholder 供母版填充用）。
+      const nodes = built.nodes.map((n, i) => {
+        if (n.type !== 'text') return n;
+        const role = i === 0 ? 'title' : i === 1 ? 'subtitle' : 'body';
+        return { ...(n as import('../model/types').TextNode), placeholder: role };
+      });
+      return applySlide((slide) => ({ ...setSlideNodes(slide, nodes), layout: id })) !== null;
     },
 
     replaceDoc: (doc) => {

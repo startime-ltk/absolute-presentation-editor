@@ -89,7 +89,7 @@ export default function LayersSection() {
                 }}
               >
                 <span className="layer-type">{TYPE_LABEL[node.type] ?? node.type}</span>
-                <span className="layer-name">{nodeName(node)}</span>
+                <span className={node.hidden ? 'layer-name layer-name--muted' : 'layer-name'}>{node.name ?? nodeName(node)}</span>
                 <span className="layer-moves">
                   <button type="button" data-layer-move="top" title="置于顶层" onClick={(e) => onMove(e, 'top')}>⇈</button>
                   <button type="button" data-layer-move="up" title="上移一层" onClick={(e) => onMove(e, 'up')}>↑</button>

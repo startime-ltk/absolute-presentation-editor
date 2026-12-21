@@ -227,12 +227,19 @@ interface BaseFields {
   rotate?: number;
   parentId?: ID | null;
   locked?: boolean;
+  hidden?: boolean;
+  name?: string;
   opacity?: number;
   anim?: 'fadeIn' | 'slideUp' | 'zoomIn'
     | 'flyIn' | 'wipeIn' | 'bounceIn' | 'spinIn' | 'dropIn'
     | 'pulse' | 'shake' | 'grow' | 'bounce'
     | 'fadeOut' | 'flyOut' | 'shrinkOut' | 'wipeOut';
   link?: string;
+  placeholder?: string;
+  animDuration?: number;
+  animDelay?: number;
+  animTrigger?: 'click' | 'with' | 'after';
+  animOrder?: number;
 }
 
 const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields => {
@@ -246,6 +253,11 @@ const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields 
   else if (typeof src.parentId === 'string' && src.parentId.length > 0) out.parentId = src.parentId;
   const locked = bool(src.locked);
   if (locked !== undefined) out.locked = locked;
+  const hidden = bool(src.hidden);
+  if (hidden !== undefined) out.hidden = hidden;
+  if (typeof src.name === 'string' && src.name.trim().length > 0) {
+    out.name = src.name.trim().slice(0, 60);
+  }
   const opacity = finiteNum(src.opacity);
   if (opacity !== undefined) out.opacity = clamp01(opacity);
   // GAP1C：进场动画是可选字段，非法值当没写；旧节点没有该字段保持 undefined。
@@ -255,6 +267,15 @@ const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields 
   if (typeof src.link === 'string' && src.link.trim().length > 0) {
     out.link = src.link.trim();
   }
+  if (typeof src.placeholder === 'string' && src.placeholder.trim().length > 0) {
+    out.placeholder = src.placeholder.trim().slice(0, 40);
+  }
+  for (const key of ['animDuration', 'animDelay', 'animOrder'] as const) {
+    const v = finiteNum(src[key]);
+    if (v !== undefined) out[key] = Math.max(0, Math.round(v));
+  }
+  const trigger = oneOfOptional(src.animTrigger, ['click', 'with', 'after'] as const);
+  if (trigger !== undefined) out.animTrigger = trigger;
   return out;
 };
 
@@ -272,6 +293,18 @@ const normalizeTextStyle = (raw: unknown): TextNode['style'] => {
   if (bold !== undefined) style.bold = bold;
   const italic = bool(src.italic);
   if (italic !== undefined) style.italic = italic;
+  // v3.6：富文本 / 段落深度（全部可选，旧文档没有这些字段保持 undefined）
+  for (const key of ['underline', 'strike', 'superscript', 'subscript', 'bullet', 'numbered'] as const) {
+    const v = bool(src[key]);
+    if (v !== undefined) style[key] = v;
+  }
+  for (const key of ['indent', 'spaceBefore', 'spaceAfter', 'letterSpacing'] as const) {
+    const v = finiteNum(src[key]);
+    if (v !== undefined) style[key] = Math.max(0, v);
+  }
+  if (typeof src.fontFamily === 'string' && src.fontFamily.trim().length > 0) {
+    style.fontFamily = src.fontFamily.trim().slice(0, 120);
+  }
   return style;
 };
 
@@ -486,6 +519,7 @@ const normalizeSlide = (raw: unknown): Slide | null => {
   if (transition !== undefined) slide.transition = transition;
   // GAP2C：节名可选；只有非空字符串才写入（空串 = 无节，旧文档没有该字段保持 undefined）。
   if (typeof raw.section === 'string' && raw.section.length > 0) slide.section = raw.section;
+  if (typeof raw.layout === 'string' && raw.layout.length > 0) slide.layout = raw.layout;
   // GAP3B：排练计时可选；只有正数才写入（0 / 负数 / 非法值当没写，旧文档没有该字段保持 undefined）。
   const rehearsalMs = finiteNum(raw.rehearsalMs);
   if (rehearsalMs !== undefined && rehearsalMs > 0) slide.rehearsalMs = Math.round(rehearsalMs);

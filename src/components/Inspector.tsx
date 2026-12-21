@@ -220,6 +220,14 @@ export default function Inspector() {
             onChange={(e) => setSlideSection(e.target.value)}
           />
         </div>
+        {/* v3.6：版式 / 占位符信息（只读；套用版式入口在顶栏「版式」面板）。
+            折叠：默认收起，不占垂直空间（否则把下方主题预设挤出可视区，GAP2B 点不到）。 */}
+        <details className="insp-section anim-ext-details" data-layout-info="true">
+          <summary className="insp-title">版式</summary>
+          <div className="insp-note" data-layout-name="true">
+            {slide?.layout ?? '未套用版式'} · 占位符 {slide?.nodes.filter((n) => n.placeholder).length ?? 0} 个
+          </div>
+        </details>
         {/* GAP1F：文档级母版（页脚 / 页码 / 水印），所有页自动显示。改值走 replaceDoc，一步撤销。 */}
         <div className="insp-section" data-master-section="true">
           <div className="insp-title">母版（所有页）</div>
@@ -363,6 +371,40 @@ export default function Inspector() {
         </div>
       )}
 
+      {/* v3.6：图层操作（隐藏 / 锁定 / 重命名）——对象态，折叠不挤面板高度 */}
+      <details className="insp-section anim-ext-details" data-node-actions-section="true">
+        <summary className="insp-title">图层操作</summary>
+        <div className="seg-row">
+          <button
+            type="button"
+            className={single.hidden ? 'seg seg--on' : 'seg'}
+            data-node-action="hide"
+            onClick={() => patch({ hidden: !single.hidden })}
+          >
+            {single.hidden ? '显示' : '隐藏'}
+          </button>
+          <button
+            type="button"
+            className={single.locked ? 'seg seg--on' : 'seg'}
+            data-node-action="lock"
+            onClick={() => patch({ locked: !single.locked })}
+          >
+            {single.locked ? '解锁' : '锁定'}
+          </button>
+          <button
+            type="button"
+            className="seg"
+            data-node-action="rename"
+            onClick={() => {
+              const name = window.prompt('图层名称（留空 = 自动）', single.name ?? '');
+              if (name !== null) patch({ name: name.trim() || undefined });
+            }}
+          >
+            重命名
+          </button>
+        </div>
+      </details>
+
       {/* GAP1C：当前节点进场动画（走 updateNode，一步撤销）。 */}
       <div className="insp-section">
         <div className="insp-title">进场动画</div>
@@ -381,6 +423,31 @@ export default function Inspector() {
           ))}
         </div>
       </div>
+
+      {/* v3.6：动画时间参数（折叠，不影响原按钮位置） */}
+      <details className="insp-section anim-ext-details" data-anim-timing-section="true">
+        <summary className="insp-title">动画时间参数</summary>
+        <div className="grid2">
+          <NumField label="时长ms" value={single.animDuration ?? 420} min={0} onCommit={(v) => patch({ animDuration: v })} />
+          <NumField label="延迟ms" value={single.animDelay ?? 0} min={0} onCommit={(v) => patch({ animDelay: v })} />
+        </div>
+        <div className="field-row">
+          <span className="field-label">开始方式</span>
+          <div className="seg-row">
+            {([['click', '单击'], ['with', '同时'], ['after', '之后']] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={(single.animTrigger ?? 'click') === id ? 'seg seg--on' : 'seg'}
+                data-anim-timing={id}
+                onClick={() => patch({ animTrigger: id })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </details>
 
       {/* v3.5：按 WPS 深度扩展的动画（进入 / 强调 / 退出），原 4 按钮不动。
           用 details 折叠：默认收起，不占垂直空间（否则会把下方表格按钮挤到可视区外，G3 用例点不到）。 */}

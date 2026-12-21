@@ -77,6 +77,47 @@ export default function TextSection({ node, theme, onStyle }: TextSectionProps) 
           </button>
         </div>
       </div>
+
+      {/* v3.6：富文本 / 段落深度（全部可选，旧文档兼容；新 data 名 data-text-ext） */}
+      <div className="field-row" data-text-ext-section="true">
+        <span className="field-label">字形</span>
+        <div className="seg-row">
+          <button type="button" className={node.style.bold ? 'seg seg--on' : 'seg'} data-text-ext="bold" onClick={() => onStyle({ bold: !node.style.bold })}>B</button>
+          <button type="button" className={node.style.italic ? 'seg seg--on' : 'seg'} data-text-ext="italic" onClick={() => onStyle({ italic: !node.style.italic })}>I</button>
+          <button type="button" className={node.style.underline ? 'seg seg--on' : 'seg'} data-text-ext="underline" onClick={() => onStyle({ underline: !node.style.underline })}>U</button>
+          <button type="button" className={node.style.strike ? 'seg seg--on' : 'seg'} data-text-ext="strike" onClick={() => onStyle({ strike: !node.style.strike })}>S</button>
+          <button type="button" className={node.style.superscript ? 'seg seg--on' : 'seg'} data-text-ext="superscript" onClick={() => onStyle({ superscript: !node.style.superscript, subscript: false })}>上标</button>
+          <button type="button" className={node.style.subscript ? 'seg seg--on' : 'seg'} data-text-ext="subscript" onClick={() => onStyle({ subscript: !node.style.subscript, superscript: false })}>下标</button>
+        </div>
+      </div>
+
+      <div className="field-row">
+        <span className="field-label">段落</span>
+        <div className="seg-row">
+          <button type="button" className={node.style.bullet ? 'seg seg--on' : 'seg'} data-text-ext="bullet" onClick={() => onStyle({ bullet: !node.style.bullet, numbered: false })}>项目符号</button>
+          <button type="button" className={node.style.numbered ? 'seg seg--on' : 'seg'} data-text-ext="numbered" onClick={() => onStyle({ numbered: !node.style.numbered, bullet: false })}>编号</button>
+        </div>
+      </div>
+
+      <div className="grid2">
+        <NumField label="缩进" value={node.style.indent ?? 0} min={0} onCommit={(v) => onStyle({ indent: v })} />
+        <NumField label="字距" value={node.style.letterSpacing ?? 0} min={0} decimals={1} onCommit={(v) => onStyle({ letterSpacing: v })} />
+        <NumField label="段前" value={node.style.spaceBefore ?? 0} min={0} onCommit={(v) => onStyle({ spaceBefore: v })} />
+        <NumField label="段后" value={node.style.spaceAfter ?? 0} min={0} onCommit={(v) => onStyle({ spaceAfter: v })} />
+      </div>
+
+      <div className="field-row">
+        <span className="field-label">字体</span>
+        <input
+          className="sel-input"
+          data-text-ext="font-family"
+          type="text"
+          aria-label="字体族"
+          placeholder="继承主题字体"
+          value={node.style.fontFamily ?? ''}
+          onChange={(e) => onStyle({ fontFamily: e.target.value.trim() || undefined })}
+        />
+      </div>
     </div>
   );
 }

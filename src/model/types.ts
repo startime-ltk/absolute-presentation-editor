@@ -22,6 +22,8 @@ export interface BaseNode {
   rotate?: number;
   parentId?: ID | null;  // 组合用扁平结构
   locked?: boolean;
+  hidden?: boolean;         // v3.6：图层隐藏（不渲染、不参与命中）
+  name?: string;            // v3.6：自定义名称（选择窗格重命名）
   opacity?: number;
   /**
    * 进场 / 强调 / 退出动画（可选，默认无）。
@@ -31,7 +33,13 @@ export interface BaseNode {
     | 'flyIn' | 'wipeIn' | 'bounceIn' | 'spinIn' | 'dropIn'
     | 'pulse' | 'shake' | 'grow' | 'bounce'
     | 'fadeOut' | 'flyOut' | 'shrinkOut' | 'wipeOut';
+  /** v3.6：动画时间参数（全部可选，旧节点无这些字段时走默认） */
+  animDuration?: number;  // 毫秒，默认 420
+  animDelay?: number;     // 毫秒，默认 0
+  animTrigger?: 'click' | 'with' | 'after';  // 点击/与上一动画同时/上一动画之后
+  animOrder?: number;     // 动画顺序
   link?: string;                            // GAP3C：超链接（http/https 或 #slide-N；可选，默认无）
+  placeholder?: string;                     // v3.6：占位符角色（title/body/subtitle/footer）；可选，旧节点无
 }
 
 export interface TextNode extends BaseNode {
@@ -45,6 +53,18 @@ export interface TextNode extends BaseNode {
     valign: 'top' | 'middle' | 'bottom';
     bold?: boolean;
     italic?: boolean;
+    // v3.6：富文本 / 段落深度（全部可选，旧文档兼容）
+    underline?: boolean;
+    strike?: boolean;
+    superscript?: boolean;
+    subscript?: boolean;
+    bullet?: boolean;
+    numbered?: boolean;
+    indent?: number;        // 左缩进像素
+    spaceBefore?: number;   // 段前像素
+    spaceAfter?: number;    // 段后像素
+    letterSpacing?: number; // 字距像素
+    fontFamily?: string;    // 字体族（默认继承主题）
   };
 }
 
@@ -133,6 +153,7 @@ export interface Slide {
   section?: string;                // GAP2C：幻灯片段名（可选；相邻同 section 即一节）
   rehearsalMs?: number;            // GAP3B：排练计时（该页排练耗时，毫秒；可选，只有正数才落盘）
   comments?: SlideComment[];       // GAP3D：批注 / 评论（可选；旧文档没有该字段照常打开）
+  layout?: string;                 // v3.6：本页采用的版式（cover/title-content/...）；可选
 }
 
 /** GAP3D：幻灯片批注（一条文本评论）。 */

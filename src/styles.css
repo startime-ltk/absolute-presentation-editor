@@ -2101,3 +2101,19 @@ html[data-ui-theme='dark'] .canvas-minimap { background: var(--paper-2); }
 .shape-panel-ext > summary { cursor: pointer; list-style: none; }
 .shape-panel-ext > summary::-webkit-details-marker { display: none; }
 .shape-panel-ext[open] > summary { margin-bottom: 6px; }
+
+/* v3.6：图层操作（隐藏 / 锁定 / 重命名）— 默认隐藏，hover/选中行时显示，
+   避免操作按钮占行宽导致 e2e 点行中心落不到名称上 */
+.layer-actions { display: none; align-items: center; gap: 3px; margin-left: 4px; }
+.layer-row:hover .layer-actions,
+.layer-row--on .layer-actions { display: inline-flex; }
+.layer-actions .layer-moves { display: inline-flex; gap: 2px; }
+.layer-act {
+  width: 18px; height: 18px; padding: 0;
+  border: 1px solid var(--line); border-radius: 2px;
+  background: var(--paper-2); color: var(--ink-2);
+  font-size: 10px; line-height: 1; cursor: pointer;
+}
+.layer-act:hover { border-color: var(--accent); color: var(--accent); }
+.layer-act--on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.layer-name--muted { color: var(--ink-3); text-decoration: line-through; }

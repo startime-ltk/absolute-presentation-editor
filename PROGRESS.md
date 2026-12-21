@@ -1230,3 +1230,12 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
   1) 版式模板 title「一键套到当前页」→「套用到当前页」（去轻微套话）
   2) 页面态「更多切换效果」折叠标题上方补 8px（只作用于页面态，不影响对象态表格按钮）
 - 验收：tsc 0 / build 0 / e2e 388/388
+
+**三十八节 · v3.6：WPS 深度扩展第一波（富文本/占位符/动画参数/图层操作）（2026-12-21 自主迭代）**
+
+- 富文本：TextNode.style 加 underline/strike/superscript/subscript/bullet/numbered/indent/spaceBefore/spaceAfter/letterSpacing/fontFamily；textBoxStyle 单一真源映射（下划线/删除线/缩进/项目符号/上下标/字体族/段前段后）；Inspector 富文本控件（data-text-ext）
+- 占位符版式：Slide.layout + BaseNode.placeholder；applyLayout/applyTemplate 套版式时生成占位符节点 + 记录 layout（不保留旧文本，GAP1E 契约）；Inspector「版式」折叠块显示 layout + 占位符数
+- 动画时间参数：BaseNode.animDuration/animDelay/animTrigger；NodeView 与导出 HTML rootStyle 应用 duration/delay；Inspector 折叠「动画时间参数」（data-anim-timing）
+- 图层操作：BaseNode.hidden/name；Canvas 渲染过滤 hidden；Inspector 折叠「图层操作」隐藏/锁定/重命名（不挤图层行宽，解决 e2e 点击图层行选中回归）
+- 踩坑：图层行加操作按钮导致 e2e 点行中心落在按钮上 → 操作移到对象态折叠块；新增页面态/对象态区块必须折叠，否则把下方 e2e 定位按钮挤出可视区（第三次同类坑）
+- 验收：tsc 0 / build 0 / e2e 394/394（新增 WPSDEEP 6 条）
