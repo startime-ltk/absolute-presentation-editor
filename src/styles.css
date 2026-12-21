@@ -2117,3 +2117,15 @@ html[data-ui-theme='dark'] .canvas-minimap { background: var(--paper-2); }
 .layer-act:hover { border-color: var(--accent); color: var(--accent); }
 .layer-act--on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .layer-name--muted { color: var(--ink-3); text-decoration: line-through; }
+
+/* v3.6：动画窗格 */
+.anim-pane-empty { color: var(--ink-3); font-size: 11px; padding: 6px 0; }
+.anim-pane-list { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.anim-pane-row { display: flex; align-items: center; gap: 5px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 3px; font-size: 11px; }
+.anim-pane-idx { flex: 0 0 18px; color: var(--ink-3); font-variant-numeric: tabular-nums; font-size: 10px; }
+.anim-pane-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.anim-pane-kind { flex: 0 0 auto; color: var(--accent); font-size: 10px; }
+.anim-pane-x { flex: 0 0 auto; width: 18px; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 2px; background: var(--paper-2); color: var(--ink-2); font-size: 12px; line-height: 1; cursor: pointer; }
+.anim-pane-x:hover { border-color: var(--accent); color: var(--accent); }
+.anim-pane-clear { margin-top: 6px; padding: 3px 8px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--paper-2); color: var(--ink-2); font-size: 11px; cursor: pointer; }
+.anim-pane-clear:hover { border-color: var(--accent); color: var(--accent); }

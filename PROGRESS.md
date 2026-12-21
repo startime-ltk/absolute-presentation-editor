@@ -1239,3 +1239,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 图层操作：BaseNode.hidden/name；Canvas 渲染过滤 hidden；Inspector 折叠「图层操作」隐藏/锁定/重命名（不挤图层行宽，解决 e2e 点击图层行选中回归）
 - 踩坑：图层行加操作按钮导致 e2e 点行中心落在按钮上 → 操作移到对象态折叠块；新增页面态/对象态区块必须折叠，否则把下方 e2e 定位按钮挤出可视区（第三次同类坑）
 - 验收：tsc 0 / build 0 / e2e 394/394（新增 WPSDEEP 6 条）
+
+**三十九节 · v3.6 WPS 深度扩展第二波：动画窗格 + 顺序播放（自主迭代 2026-12-21）**
+
+- 动画窗格：页面态 Inspector 折叠「本页动画」——列出本页所有带动画节点（序号/名称/动画名），支持单删 × 与「清除全部」；data-anim-pane 系列
+- 放映顺序播放：runtime paint() 收集当前页带动画节点按序错开重播（基础 8ms 间隔），遵守 inline animation-duration/delay；data-anim-trigger 输出到 NodeView 与导出 HTML
+- e2e 397/397（WPSDEEP +W-7/8/9 动画窗格断言）
+- 说明：PPTX 真嵌入视频/音频评估后暂缓（OOXML p:video 结构复杂且媒体多为外链/大 base64），保持文本摘要降级

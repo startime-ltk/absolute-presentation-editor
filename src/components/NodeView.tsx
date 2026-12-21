@@ -1339,6 +1339,7 @@ export default function NodeView({
       data-node-id={node.id}
       data-node-type={node.type}
       data-anim={anim}
+      data-anim-trigger={node.animTrigger}
       className={anim ? 'ape-anim' : undefined}
       style={rootStyle}
     >

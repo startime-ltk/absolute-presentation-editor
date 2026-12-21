@@ -142,6 +142,15 @@ export default function Inspector() {
 
   const nodes = slide ? slide.nodes : [];
   const single = selectedIds.length === 1 ? nodes.find((n) => n.id === selectedIds[0]) : undefined;
+  /** v3.6 动画窗格：本页所有带动画的节点（按节点顺序；animProps 是渲染用的展示名）。 */
+  const animatedNodes = nodes.filter((n) => n.anim !== undefined).map((n) => {
+    const label = TYPE_LABEL[n.type] ?? n.type;
+    const extra = n.type === 'text'
+      ? (n.runs ?? []).map((r: { t: string }) => r.t).join('').slice(0, 8)
+      : n.type === 'shape' ? (n as { shape?: string }).shape : n.type === 'chart' ? (n as { chart?: string }).chart : '';
+    return { id: n.id, anim: n.anim as string, name: `${label}${extra ? '·' + extra : ''}`, kind: n.anim as string };
+  });
+  const nodeNameForAnim = (n: { name: string }): string => n.name;
   /** GAP2-P1：多选时把对齐 / 分布工具条放在 Inspector 顶部。 */
   const alignBar = selectedIds.length > 1 ? <AlignBar /> : null;
 
@@ -292,6 +301,44 @@ export default function Inspector() {
               </button>
             ))}
           </div>
+          {/* v3.6 动画窗格：本页所有带动画的节点列表（折叠；不影响上方主题按钮位置） */}
+          <details className="insp-section anim-ext-details" data-anim-pane="true">
+            <summary className="insp-title">本页动画 · {animatedNodes.length} 个</summary>
+            {animatedNodes.length === 0 ? (
+              <div className="anim-pane-empty" data-anim-pane-empty="true">本页暂无动画（选中对象设置进场动画）</div>
+            ) : (
+              <div className="anim-pane-list" data-anim-pane-list="true">
+                {animatedNodes.map((n, idx) => (
+                  <div key={n.id} className="anim-pane-row" data-anim-pane-row={n.id}>
+                    <span className="anim-pane-idx">{idx + 1}</span>
+                    <span className="anim-pane-name" data-anim-pane-name={n.id}>{nodeNameForAnim(n)}</span>
+                    <span className="anim-pane-kind">{n.kind}</span>
+                    <button
+                      type="button"
+                      className="anim-pane-x"
+                      data-anim-pane-del={n.id}
+                      title="删除此动画"
+                      onClick={() => updateNode(n.id, { anim: undefined, animDuration: undefined, animDelay: undefined, animTrigger: undefined })}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className="anim-pane-clear"
+                  data-anim-pane-clear="true"
+                  onClick={() => {
+                    for (const n of animatedNodes) {
+                      updateNode(n.id, { anim: undefined, animDuration: undefined, animDelay: undefined, animTrigger: undefined });
+                    }
+                  }}
+                >
+                  清除全部动画
+                </button>
+              </div>
+            )}
+          </details>
         </div>
       </section>
     );

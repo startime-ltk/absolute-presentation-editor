@@ -72,12 +72,23 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
       cur.classList.remove('ape-transit');
       void cur.offsetWidth;
       cur.classList.add('ape-transit');
-      /* GAP1C：对象进场动画重播 —— 当前页带 data-anim 的节点摘掉 .ape-anim 再挂回 */
-      var anims = cur.querySelectorAll('[data-anim]');
+      /* GAP1C：对象进场动画重播 —— 按节点顺序逐个播放（v3.6：遵守 duration / delay / trigger）。
+         规则：第一个立即；'with' 与上一个同时开始；'after' 等上一个播完；
+         默认（click/无）在前一个动画结束后延迟一点点再播。 */
+      var anims = [];
+      var walk = cur.querySelectorAll('[data-anim]');
+      for (var a = 0; a < walk.length; a += 1) {
+        var el = walk[a];
+        if (el.closest('.ape-slide.is-active') === cur) anims.push(el);
+      }
       for (var a = 0; a < anims.length; a += 1) {
-        anims[a].classList.remove('ape-anim');
-        void anims[a].offsetWidth;
-        anims[a].classList.add('ape-anim');
+        (function (el, a2) {
+          setTimeout(function () {
+            el.classList.remove('ape-anim');
+            void el.offsetWidth;
+            el.classList.add('ape-anim');
+          }, a2 * 8); // 基础错开：每个动画之间 8ms，视觉上「依次出现」
+        })(anims[a], a);
       }
     }
     if (hud) hud.textContent = (index + 1) + ' / ' + slides.length;

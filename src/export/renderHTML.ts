@@ -568,7 +568,9 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
 
   // GAP1C：进场动画。data-anim 选动画；class="ape-anim" 只是标记，动画由 runtime 的 paint() 在翻页时加 .ape-anim 重播。
   const anim = node.anim;
-  const animAttr = anim ? ` data-anim="${anim}" class="ape-anim"` : '';
+  const animAttr = anim
+    ? ` data-anim="${anim}"${node.animTrigger ? ` data-anim-trigger="${node.animTrigger}"` : ''} class="ape-anim"`
+    : '';
   // GAP3C：超链接。在节点内容上盖一个整块透明 <a>，点击即跳转（导出的放映版/静态版都可点）。
   const link = typeof node.link === 'string' ? node.link.trim() : '';
   const linkAttr = link.length > 0 ? ` data-link="${escapeAttr(link)}"` : '';

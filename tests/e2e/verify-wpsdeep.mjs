@@ -85,5 +85,27 @@ export async function runWpsDeep(c) {
     const layerDoc = await c.eval(`JSON.parse(localStorage.getItem('ape.doc.v1')).slides[0].nodes.find(n=>n.id==='S1')`);
     check('W-6 图层操作 → 隐藏 S1 落盘且画布不再渲染该节点',
       layerDoc.hidden === true && !(await c.eval(`!!document.querySelector('[data-node-id="S1"]')`)), { hidden: layerDoc.hidden });
+    // ── 动画窗格（页面态）────────────────────────────────────────────────
+    await c.loadDoc(docOf([
+      { ...textNode('A1', 120, 100, 600, 80, '动画A'), anim: 'fadeIn' },
+      { ...textNode('A2', 120, 200, 600, 80, '动画B'), anim: 'zoomIn' },
+      textNode('A3', 120, 300, 600, 80, '无动画'),
+    ]));
+    await sleep(300);
+    await c.eval(`(()=>{const d=document.querySelector('[data-anim-pane]');if(d)d.open=true})()`);
+    await sleep(200);
+    const paneRows = await c.eval(`document.querySelectorAll('[data-anim-pane-row]').length`);
+    check('W-7 动画窗格列出本页 2 个带动画的节点', paneRows === 2, { paneRows });
+    await c.eval(`document.querySelector('[data-anim-pane-del="A1"]').click()`);
+    await sleep(400);
+    const paneAfter = await c.eval(`({
+      rows: document.querySelectorAll('[data-anim-pane-row]').length,
+      a1: JSON.parse(localStorage.getItem('ape.doc.v1')).slides[0].nodes.find(n=>n.id==='A1').anim,
+    })`);
+    check('W-8 删 A1 动画 → 窗格剩 1 行且文档 anim 清空', paneAfter.rows === 1 && paneAfter.a1 === undefined, paneAfter);
+    await c.eval(`document.querySelector('[data-anim-pane-clear]').click()`);
+    await sleep(400);
+    const paneClear = await c.eval(`document.querySelectorAll('[data-anim-pane-row]').length`);
+    check('W-9 清除全部 → 窗格 0 行', paneClear === 0, { paneClear });
   });
 }
