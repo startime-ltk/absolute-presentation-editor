@@ -1279,3 +1279,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - TableSection 折叠「单元格底纹」：颜色输入 + 清除底纹，应用到当前范围（选中格或整表）
 - 修复真实 bug：updateTableCells 传 fill:undefined 无法清除 → 改用 '' 表示清除（delete next.fill）
 - e2e 406/406（WPSDEEP +W-17/18/19）
+
+**四十五节 · v3.6.7 PPTX 原生图表导入（自主迭代收尾 2026-12-21）**
+
+- import/pptx.ts 新增 parseChart：标准 PPTX 的 graphicFrame/c:chart 经 rId 找到 chart part，读 bar/line/pie/area/doughnut + barDir（col/barH）与首系列 cat/val 缓存，映射成 APE ChartNode；同时兼容内联 c:chart
+- 此前第三方 PPTX 原生图表一律跳过（unrecognized），现在能还原为可编辑图表
+- 验证：构造无元数据标准 chart PPTX 走导入 → column 图 + 甲乙丙 10/20/30 完整还原
+- e2e 406/406

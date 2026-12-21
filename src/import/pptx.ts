@@ -14,7 +14,7 @@
  *
  * 本文件只产出 Doc 数据，不碰 store、不碰 DOM 事件；XML 解析用浏览器内置 DOMParser。
  */
-import type { Doc, GroupNode, ImageNode, LineNode, Node, ShapeNode, Slide, TableCell, TableNode, TextNode } from '../model/types';
+import type { Doc, GroupNode, ImageNode, LineNode, Node, ChartNode, ShapeNode, Slide, TableCell, TableNode, TextNode } from '../model/types';
 import { createDoc, createTheme, DEFAULT_PAGE } from '../model/factory';
 import { unzip, entryByName, entryText } from '../utils/unzip';
 import type { UnzippedEntry } from '../utils/unzip';
@@ -360,6 +360,75 @@ const parseTable = (frame: Element, xf: Element, uid: () => string): TableNode =
   };
 };
 
+/**
+ * v3.6.7：标准 PPTX 原生图表（c:chart）→ ChartNode。
+ * 从 graphicFrame 的 a:graphicData/c:chart 取 r:id，经 rels 找到 ppt/charts/chartN.xml，
+ * 读图表类型（bar/line/pie/area/doughnut + barDir）与首系列的 cat/val 缓存，映射成 APE 数据。
+ * 无法解析（无缓存 / 多系列复杂结构）时返回 null，调用方按未识别计数，不静默造错数据。
+ */
+const parseChart = (frame: Element, xf: Element, ctx: ImportCtx, uid: () => string): ChartNode | null => {
+  const chartEl = desc(frame, 'chart');
+  if (!chartEl) return null;
+  const rid = attrNs(chartEl, NS.r, 'id') || attr(chartEl, 'r:id');
+  let root: Element;
+  if (rid) {
+    // 标准 PPTX：chart 通过 rId 引用 ppt/charts/chartN.xml 部件。
+    const rel = ctx.rels.get(rid);
+    if (!rel || rel.external) return null;
+    const partName = resolvePart(ctx.slidePart, rel.target);
+    const entry = entryByName(ctx.entries, partName);
+    if (!entry) return null;
+    let chartDoc: Document;
+    try {
+      chartDoc = parseXml(new TextDecoder().decode(entry.data), '图表部件');
+    } catch {
+      return null;
+    }
+    root = chartDoc.documentElement;
+  } else {
+    // APE 导出：chart 内联在 graphicData 里（无 rId），直接用该元素。
+    root = chartEl;
+  }
+  // 图表类型：按 OOXML 元素名判；barDir=bar 映射横向条形 barH，col 映射 column。
+  let chart: ChartNode['chart'] | null = null;
+  let plotEl: Element | null = null;
+  for (const kind of ['barChart', 'lineChart', 'pieChart', 'areaChart', 'doughnutChart'] as const) {
+    const hit = desc(root, kind);
+    if (hit) {
+      plotEl = hit;
+      if (kind === 'barChart') {
+        const barDir = desc(hit, 'barDir');
+        chart = barDir && attr(barDir, 'val') === 'bar' ? 'barH' : 'column';
+      } else if (kind === 'lineChart') chart = 'line';
+      else if (kind === 'pieChart') chart = 'pie';
+      else if (kind === 'areaChart') chart = 'area';
+      else chart = 'donut';
+      break;
+    }
+  }
+  if (!chart || !plotEl) return null;
+  const ser = firstKid(plotEl, 'ser');
+  if (!ser) return null;
+  // 分类缓存（c:cat）与数值缓存（c:val）：优先 strCache / numCache 的 c:pt/c:v。
+  const readCache = (parent: Element | null): string[] => {
+    if (!parent) return [];
+    const cache = desc(parent, 'strCache') ?? desc(parent, 'numCache');
+    if (!cache) return [];
+    return kids(cache, 'pt')
+      .sort((a, b) => (+attr(a, 'idx') || 0) - (+attr(b, 'idx') || 0))
+      .map((pt) => firstKid(pt, 'v')?.textContent ?? '');
+  };
+  const cat = readCache(firstKid(ser, 'cat'));
+  const val = readCache(firstKid(ser, 'val'));
+  if (cat.length === 0 || val.length === 0) return null;
+  const data = cat.map((label, i) => ({ label, value: Number(val[i]) || 0 }));
+  const { box, rot } = readXfrm(xf);
+  return {
+    id: uid(), type: 'chart', box, ...(rot ? { rotate: rot } : {}),
+    chart, data, color: '@accent', showValues: false, fontSize: 12,
+  };
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // spTree → 节点列表（含组合递归）
 // ─────────────────────────────────────────────────────────────────────────────
@@ -425,7 +494,11 @@ const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId:
       const tbl = desc(child, 'tbl');
       const gfXf = firstKid(child, 'xfrm');
       if (tbl && gfXf) out.push(parseTable(child, gfXf, uid));
-      else ctx.unknown.value += 1; // 图表 / SmartArt / OLE
+      else if (gfXf) {
+        const chart = parseChart(child, gfXf, ctx, uid);
+        if (chart) out.push(chart);
+        else ctx.unknown.value += 1; // SmartArt / OLE / 无缓存图表
+      } else ctx.unknown.value += 1;
     } else if (local === 'grpSp') {
       const grpSpPr = firstKid(child, 'grpSpPr');
       const grpXf = grpSpPr ? firstKid(grpSpPr, 'xfrm') : null;
