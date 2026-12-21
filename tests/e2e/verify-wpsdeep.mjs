@@ -193,5 +193,28 @@ export async function runWpsDeep(c) {
     const tbDoc2 = await c.eval(`JSON.parse(localStorage.getItem('ape.doc.v1')).slides[0].nodes[0]`);
     check('W-19 清除底纹 → 所有 cell.fill 为空',
       tbDoc2.cells.every((cell) => cell.fill === undefined), { fills: tbDoc2.cells.map((c) => c.fill) });
+
+    // ── 母版占位符样式 ───────────────────────────────────────────────────
+    await c.loadDoc(docOf([textNode('X', 120, 100, 600, 80, '占位')]));
+    await sleep(300);
+    await c.eval(`(()=>{const d=document.querySelector('[data-master-placeholders]');if(d)d.open=true})()`);
+    await sleep(150);
+    check('W-20 母版占位符面板出现（标题/副标题/正文）',
+      (await c.eval(`document.querySelectorAll('[data-master-ph]').length`)) === 3);
+    // 点标题「居中」对齐
+    await c.eval(`document.querySelector('[data-master-ph-align="title-center"]').click()`);
+    await sleep(400);
+    const masterDoc = await c.getDoc();
+    check('W-21 母版占位符标题对齐落盘',
+      masterDoc.master?.placeholders?.title?.align === 'center', { ph: masterDoc.master?.placeholders });
+    // 套用 cover 版式 → 标题节点应用居中（面板异步打开，分两步点）
+    await c.eval(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim().startsWith('版式'));b&&b.click();return true})()`);
+    await sleep(300);
+    const coverClicked = await c.eval(`(()=>{const l=document.querySelector('[data-layout="cover"]');if(l){l.click();return true}return false})()`);
+    await sleep(600);
+    const applied = await c.getDoc();
+    const titleNode = applied.slides[0].nodes.find((n) => n.placeholder === 'title');
+    check('W-22 套用版式 → 标题占位符应用母版居中样式',
+      coverClicked && !!titleNode && titleNode.style.align === 'center', { coverClicked, align: titleNode?.style.align, nodes: applied.slides[0].nodes.map((n) => n.placeholder) });
   });
 }

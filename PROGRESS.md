@@ -1294,3 +1294,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 验证：造 video/mp4 data URL 节点 → 导出 12154 字节 PPTX → 导入还原 MediaNode（src/box/kind 一致）
 - 外链/空 src 媒体保持文本摘要降级（不静默丢）
 - e2e 406/406
+
+**四十七节 · v3.7.1 母版占位符编辑（深水区 #2，2026-12-21）**
+
+- DocMaster 加 placeholders（title/subtitle/body → size/color/align/bold），serialize 归一白名单
+- Inspector 母版区块加「占位符样式」折叠面板（三角色 × 字号/颜色/对齐），走 setPlaceholderField → replaceDoc 一步撤销
+- applyLayout / applyTemplate 套版式时按角色应用母版占位符样式覆盖
+- 踩坑：面板放母版区块内会把主题预设按钮挤出 e2e 可视区 → 移到主题区块之后（主题按钮上方不受影响）
+- e2e 409/409（WPSDEEP +W-20/21/22 母版占位符断言）

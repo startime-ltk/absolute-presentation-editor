@@ -629,7 +629,22 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
       const nodes = built.nodes.map((n, i) => {
         if (n.type !== 'text') return n;
         const role = i === 0 ? 'title' : i === 1 ? 'subtitle' : 'body';
-        return { ...(n as import('../model/types').TextNode), placeholder: role };
+        const base = { ...(n as import('../model/types').TextNode), placeholder: role };
+        // v3.7.1：应用母版占位符样式覆盖。
+        const ov = get().doc.master?.placeholders?.[role];
+        if (ov) {
+          return {
+            ...base,
+            style: {
+              ...base.style,
+              ...(ov.size !== undefined ? { size: ov.size } : {}),
+              ...(ov.color !== undefined ? { color: ov.color } : {}),
+              ...(ov.align !== undefined ? { align: ov.align } : {}),
+              ...(ov.bold !== undefined ? { bold: ov.bold } : {}),
+            },
+          };
+        }
+        return base;
       });
       return applySlide((slide) => ({ ...setSlideNodes(slide, nodes), layout: id })) !== null;
     },

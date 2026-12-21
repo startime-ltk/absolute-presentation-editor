@@ -2146,3 +2146,8 @@ html[data-ui-theme='dark'] .canvas-minimap { background: var(--paper-2); }
 .thumbs-ctx-item:hover { background: var(--paper-2); color: var(--accent); }
 .thumbs-ctx-item--danger:hover { color: #a8322a; }
 html[data-ui-theme='dark'] .thumbs-ctx-menu { background: var(--paper-2); }
+
+/* v3.7.1：母版占位符样式编辑 */
+.master-ph-row { padding: 6px 0; border-top: 1px solid var(--line); }
+.master-ph-label { display: block; color: var(--ink-2); font-size: 11px; margin-bottom: 4px; }
+.master-ph-row .color-input { width: 100%; }

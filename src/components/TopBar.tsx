@@ -495,7 +495,22 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
     const marked = nodes.map((n, i) => {
       if (n.type !== 'text') return n;
       const role = i === 0 ? 'title' : i === 1 ? 'subtitle' : 'body';
-      return { ...(n as TextNode), placeholder: role };
+      const base = { ...(n as TextNode), placeholder: role };
+      // v3.7.1：应用母版占位符样式覆盖（字号/颜色/对齐/粗体）。
+      const ov = state.doc.master?.placeholders?.[role];
+      if (ov) {
+        return {
+          ...base,
+          style: {
+            ...base.style,
+            ...(ov.size !== undefined ? { size: ov.size } : {}),
+            ...(ov.color !== undefined ? { color: ov.color } : {}),
+            ...(ov.align !== undefined ? { align: ov.align } : {}),
+            ...(ov.bold !== undefined ? { bold: ov.bold } : {}),
+          },
+        };
+      }
+      return base;
     });
     const slides = state.doc.slides.map((s) =>
       s.id === slide.id ? { ...s, nodes: marked, layout } : s,

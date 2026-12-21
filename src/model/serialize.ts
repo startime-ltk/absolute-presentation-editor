@@ -554,6 +554,23 @@ const normalizeMaster = (raw: unknown): DocMaster | undefined => {
   const pageNumber = bool(src.pageNumber);
   if (pageNumber !== undefined) master.pageNumber = pageNumber;
   if (typeof src.watermark === 'string' && src.watermark.length > 0) master.watermark = src.watermark;
+  // v3.7.1：占位符样式覆盖（按角色，键白名单 title/subtitle/body）。
+  if (isObj(src.placeholders)) {
+    const ph: NonNullable<DocMaster['placeholders']> = {};
+    for (const role of ['title', 'subtitle', 'body'] as const) {
+      const v = asRecord((src.placeholders as Record<string, unknown>)[role]);
+      if (Object.keys(v).length === 0) continue;
+      const slot: NonNullable<DocMaster['placeholders']>[string] = {};
+      const size = finiteNum(v.size);
+      if (size !== undefined) slot.size = Math.max(1, Math.round(size));
+      if (typeof v.color === 'string' && v.color.trim().length > 0) slot.color = v.color.trim().slice(0, 40);
+      if (typeof v.align === 'string') slot.align = oneOf(v.align, ['left', 'center', 'right'] as const, 'left');
+      const bold = bool(v.bold);
+      if (bold !== undefined) slot.bold = bold;
+      ph[role] = slot;
+    }
+    if (Object.keys(ph).length > 0) master.placeholders = ph;
+  }
   return Object.keys(master).length > 0 ? master : undefined;
 };
 

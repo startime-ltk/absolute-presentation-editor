@@ -179,6 +179,13 @@ export interface DocMaster {
   footer?: string;      // 页脚文字（每页底部居中）
   pageNumber?: boolean; // 显示页码（右下 "n / N"）
   watermark?: string;   // 水印文字（居中斜向、半透明）
+  /** v3.7.1：占位符样式覆盖（按角色 title/subtitle/body），套用版式时应用。 */
+  placeholders?: Record<string, {
+    size?: number;
+    color?: string;
+    align?: 'left' | 'center' | 'right';
+    bold?: boolean;
+  }>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

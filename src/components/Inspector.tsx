@@ -24,7 +24,7 @@ import LineSection from './inspector/LineSection';
 import MediaSection from './inspector/MediaSection';
 import ShapeSection from './inspector/ShapeSection';
 import TableSection from './inspector/TableSection';
-import { NumField } from './inspector/NumField';
+import { NumField, resolvePanelColor } from './inspector/NumField';
 import TextSection from './inspector/TextSection';
 
 const TYPE_LABEL: Record<string, string> = {
@@ -135,6 +135,22 @@ export default function Inspector() {
     replaceDoc({
       ...state.doc,
       master: Object.keys(next).length > 0 ? next : undefined,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+    });
+    setCurrentSlide(current.id);
+  };
+
+  /** v3.7.1：更新某角色的母版占位符样式覆盖。 */
+  const setPlaceholderField = (role: string, patch: Partial<NonNullable<DocMaster['placeholders']>[string]>): void => {
+    const state = useDocStore.getState();
+    const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!current) return;
+    const ph = { ...(state.doc.master?.placeholders ?? {}) };
+    ph[role] = { ...(ph[role] ?? {}), ...patch };
+    const next: DocMaster = { ...(state.doc.master ?? {}), placeholders: ph };
+    replaceDoc({
+      ...state.doc,
+      master: next,
       meta: { ...state.doc.meta, modified: new Date().toISOString() },
     });
     setCurrentSlide(current.id);
@@ -273,6 +289,8 @@ export default function Inspector() {
               onChange={(e) => setMasterField({ watermark: e.target.value })}
             />
           </div>
+          {/* v3.7.1：母版占位符样式编辑面板移到主题区块之后（见下方 data-master-placeholders），
+              避免挤走主题预设按钮的 e2e 点击位置。 */}
         </div>
         <div className="insp-section">
           <div className="insp-title">主题色板</div>
@@ -301,6 +319,46 @@ export default function Inspector() {
               </button>
             ))}
           </div>
+          {/* v3.7.1：母版占位符样式（title/subtitle/body），套用版式时应用。
+              放在主题按钮之后，不影响上方主题预设的 e2e 点击位置。 */}
+          <details className="anim-ext-details" data-master-placeholders="true">
+            <summary className="insp-title">占位符样式（套用版式时生效）</summary>
+            {(['title', 'subtitle', 'body'] as const).map((role) => {
+              const slot = master?.placeholders?.[role] ?? {};
+              return (
+                <div key={role} className="master-ph-row" data-master-ph={role}>
+                  <span className="master-ph-label">{role === 'title' ? '标题' : role === 'subtitle' ? '副标题' : '正文'}</span>
+                  <div className="grid2">
+                    <NumField label="字号" value={slot.size ?? 0} min={0} onCommit={(v) => setPlaceholderField(role, { size: v > 0 ? v : undefined })} />
+                    <div className="field-row">
+                      <span className="field-label">颜色</span>
+                      <input
+                        type="color"
+                        className="color-input"
+                        data-master-ph-color={role}
+                        aria-label={`${role} 占位符颜色`}
+                        value={resolvePanelColor(slot.color ?? '@text', theme)}
+                        onChange={(e) => setPlaceholderField(role, { color: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="seg-row">
+                    {(['left', 'center', 'right'] as const).map((a) => (
+                      <button
+                        key={a}
+                        type="button"
+                        className={(slot.align ?? 'left') === a ? 'seg seg--on' : 'seg'}
+                        data-master-ph-align={`${role}-${a}`}
+                        onClick={() => setPlaceholderField(role, { align: a })}
+                      >
+                        {a === 'left' ? '左' : a === 'center' ? '中' : '右'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </details>
           {/* v3.6 动画窗格：本页所有带动画的节点列表（折叠；不影响上方主题按钮位置） */}
           <details className="insp-section anim-ext-details" data-anim-pane="true">
             <summary className="insp-title">本页动画 · {animatedNodes.length} 个</summary>
