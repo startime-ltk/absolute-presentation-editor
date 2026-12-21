@@ -14,7 +14,7 @@
  *
  * 本文件只产出 Doc 数据，不碰 store、不碰 DOM 事件；XML 解析用浏览器内置 DOMParser。
  */
-import type { Doc, GroupNode, ImageNode, LineNode, Node, ChartNode, ShapeNode, Slide, TableCell, TableNode, TextNode } from '../model/types';
+import type { Doc, GroupNode, ImageNode, LineNode, Node, ChartNode, MediaNode, ShapeNode, Slide, TableCell, TableNode, TextNode } from '../model/types';
 import { createDoc, createTheme, DEFAULT_PAGE } from '../model/factory';
 import { unzip, entryByName, entryText } from '../utils/unzip';
 import type { UnzippedEntry } from '../utils/unzip';
@@ -289,6 +289,37 @@ const parseShape = (sp: Element, xf: Element, xfrmEl: Element, uid: () => string
   return node;
 };
 
+/**
+ * v3.6.8：p:pic 内嵌媒体（a:videoFile / a:audioFile）→ MediaNode。
+ * 通过 r:link 的关系找到 ppt/media/ 下的媒体二进制，转 data URL 还原。
+ */
+const parseEmbeddedMedia = (pic: Element, xf: Element, ctx: ImportCtx, uid: () => string): MediaNode | null => {
+  const vf = desc(pic, 'videoFile');
+  const af = desc(pic, 'audioFile');
+  const kind: MediaNode['media'] = vf ? 'video' : af ? 'audio' : 'video';
+  const ref = vf ?? af;
+  if (!ref) return null;
+  const rid = attrNs(ref, NS.r, 'link') || attrNs(ref, NS.r, 'embed');
+  if (!rid) return null;
+  const rel = ctx.rels.get(rid);
+  if (!rel || rel.external) return null;
+  const partName = resolvePart(ctx.slidePart, rel.target);
+  const entry = entryByName(ctx.entries, partName);
+  if (!entry) return null;
+  const ext = partName.slice(partName.lastIndexOf('.') + 1).toLowerCase();
+  const MIME: Record<string, string> = {
+    mp4: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime',
+    mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', aac: 'audio/aac',
+  };
+  const mime = MIME[ext] ?? (kind === 'audio' ? 'audio/mpeg' : 'video/mp4');
+  const src = toDataUrl(mime, entry.data);
+  const { box, rot } = readXfrm(xf);
+  return {
+    id: uid(), type: 'media', box, ...(rot ? { rotate: rot } : {}),
+    media: kind, src, controls: true,
+  };
+};
+
 /** p:pic → ImageNode。 */
 const parsePic = (pic: Element, xf: Element, ctx: ImportCtx, uid: () => string): ImageNode => {
   const blip = desc(pic, 'blip');
@@ -485,7 +516,10 @@ const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId:
         ctx.unknown.value += 1;
       }
     } else if (local === 'pic') {
-      if (xf) out.push(parsePic(child, xf, ctx, uid));
+      // v3.6.8：内嵌媒体 p:pic（a:videoFile/a:audioFile）优先还原为 MediaNode。
+      const media = xf ? parseEmbeddedMedia(child, xf, ctx, uid) : null;
+      if (media) out.push(media);
+      else if (xf) out.push(parsePic(child, xf, ctx, uid));
       else ctx.unknown.value += 1;
     } else if (local === 'cxnSp') {
       if (xf) out.push(parseLine(child, xf, uid));

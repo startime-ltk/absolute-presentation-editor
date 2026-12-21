@@ -1,3 +1,9 @@
+## v3.7.0（2026-12-21）· PPTX 真嵌入视频/音频
+
+- 导出 PPTX 时把视频/音频二进制真嵌入 ppt/media/，生成 p:pic + a:videoFile/a:audioFile + p14:media + p:timing（PowerPoint/WPS 可点击播放）
+- 导入第三方 PPTX 的嵌入媒体还原为可编辑 MediaNode
+- 外链/空 src 媒体保持文本摘要降级
+- e2e 406/406
 ## v3.6.7（2026-12-21）· PPTX 原生图表导入
 
 - 第三方 PPTX 的原生图表（bar/line/pie/area/doughnut）导入为可编辑 ChartNode

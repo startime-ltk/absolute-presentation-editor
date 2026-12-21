@@ -1286,3 +1286,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 此前第三方 PPTX 原生图表一律跳过（unrecognized），现在能还原为可编辑图表
 - 验证：构造无元数据标准 chart PPTX 走导入 → column 图 + 甲乙丙 10/20/30 完整还原
 - e2e 406/406
+
+**四十六节 · v3.7.0 PPTX 真嵌入视频/音频（深水区 #1，2026-12-21）**
+
+- 导出：collectMedia 收集 media 节点 data URL → ppt/media/mediaN.ext 二进制；contentTypes 写 video/mp4 / audio/mpeg 等真实 MIME；mediaXml 生成 p:pic + a:videoFile/a:audioFile + p14:media 扩展 + poster 图 + p:timing（点击播放），三条 rId（media/标准/poster）分别挂 rels
+- 导入：parseEmbeddedMedia 识别 p:pic 的 a:videoFile/a:audioFile，经 r:link 找媒体 part → data URL 还原 MediaNode（kind/box/src 全保留）
+- 验证：造 video/mp4 data URL 节点 → 导出 12154 字节 PPTX → 导入还原 MediaNode（src/box/kind 一致）
+- 外链/空 src 媒体保持文本摘要降级（不静默丢）
+- e2e 406/406

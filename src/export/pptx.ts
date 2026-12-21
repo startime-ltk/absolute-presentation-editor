@@ -53,11 +53,23 @@ interface MediaInfo {
   ext: string;
   bytes: Uint8Array | null;
   url: string | null;
+  /** v3.6.8：image / video / audio（决定 content-type 与 XML 引用形态）。 */
+  kind: 'image' | 'video' | 'audio';
 }
 
 const MIME_EXT: Record<string, string> = {
   'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/gif': 'gif',
   'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/bmp': 'bmp',
+  // v3.6.8：视频 / 音频
+  'video/mp4': 'mp4', 'video/webm': 'webm', 'video/ogg': 'ogv', 'video/quicktime': 'mov',
+  'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav',
+  'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/aac': 'aac',
+};
+
+/** v3.6.8：扩展名 → OOXML 的 ContentType（图片沿用旧逻辑，音视频用真实 MIME）。 */
+const MEDIA_CONTENT_TYPE: Record<string, string> = {
+  mp4: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime',
+  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac',
 };
 
 const dataUrlParts = (src: string): { mime: string; bytes: Uint8Array } | null => {
@@ -81,11 +93,33 @@ const TRANSPARENT_PNG = new Uint8Array([
   0x44, 0xae, 0x42, 0x60, 0x82,
 ]);
 
-const collectMedia = (doc: Doc): { infos: MediaInfo[]; indexBySrc: Map<string, number> } => {
+const collectMedia = (doc: Doc): {
+  infos: MediaInfo[];
+  indexBySrc: Map<string, number>;
+  /** v3.6.8：video/audio 节点的内嵌媒体（与图片分开编号）。 */
+  embedded: MediaInfo[];
+  /** v3.6.8：媒体节点 id → 其内嵌媒体 part。 */
+  embeddedByNode: Map<string, MediaInfo>;
+} => {
   const infos: MediaInfo[] = [];
   const indexBySrc = new Map<string, number>();
+  const embedded: MediaInfo[] = [];
+  const embeddedByNode = new Map<string, MediaInfo>();
   for (const slide of doc.slides) {
     for (const node of slide.nodes) {
+      // v3.6.8：video/audio 节点走内嵌媒体收集（空 src 跳过）。
+      if (node.type === 'media') {
+        const mn = node as MediaNode;
+        if (typeof mn.src !== 'string' || mn.src.length === 0) continue;
+        const parsed = dataUrlParts(mn.src);
+        if (!parsed) continue; // 外链媒体无法内嵌（保持文本摘要降级）
+        const kind: MediaInfo['kind'] = mn.media === 'audio' ? 'audio' : 'video';
+        const ext = MIME_EXT[parsed.mime] ?? (kind === 'audio' ? 'mp3' : 'mp4');
+        const info: MediaInfo = { path: `ppt/media/media${embedded.length + 1}.${ext}`, ext, bytes: parsed.bytes, url: null, kind };
+        embedded.push(info);
+        embeddedByNode.set(mn.id, info);
+        continue;
+      }
       if (node.type !== 'image') continue;
       const src = (node as ImageNode).src;
       if (indexBySrc.has(src)) continue;
@@ -93,20 +127,20 @@ const collectMedia = (doc: Doc): { infos: MediaInfo[]; indexBySrc: Map<string, n
       if (parsed) {
         const ext = MIME_EXT[parsed.mime] ?? 'png';
         const idx = infos.length;
-        infos.push({ path: `ppt/media/image${idx + 1}.${ext}`, ext, bytes: parsed.bytes, url: null });
+        infos.push({ path: `ppt/media/image${idx + 1}.${ext}`, ext, bytes: parsed.bytes, url: null, kind: 'image' });
         indexBySrc.set(src, idx);
       } else if (/^https?:\/\//i.test(src)) {
         const idx = infos.length;
-        infos.push({ path: `ppt/media/image${idx + 1}.png`, ext: 'png', bytes: null, url: src });
+        infos.push({ path: `ppt/media/image${idx + 1}.png`, ext: 'png', bytes: null, url: src, kind: 'image' });
         indexBySrc.set(src, idx);
       } else {
         const idx = infos.length;
-        infos.push({ path: `ppt/media/image${idx + 1}.png`, ext: 'png', bytes: TRANSPARENT_PNG, url: null });
+        infos.push({ path: `ppt/media/image${idx + 1}.png`, ext: 'png', bytes: TRANSPARENT_PNG, url: null, kind: 'image' });
         indexBySrc.set(src, idx);
       }
     }
   }
-  return { infos, indexBySrc };
+  return { infos, indexBySrc, embedded, embeddedByNode };
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -278,20 +312,52 @@ const chartFallbackXml = (node: ChartNode, doc: Doc, sid: number): string => {
  * PPTX 没有跨编辑器的原生媒体嵌入等价物（PowerPoint 的 p:video 需要嵌入媒体 blob 与时间轴），
  * 如实降级成文本：类型 + 源（截断）。cNvPr@descr 仍带完整节点（nodeMeta），导回 APE 时媒体不丢。
  */
-const mediaXml = (node: MediaNode, doc: Doc, sid: number): string => {
-  const kind = node.media === 'audio' ? '音频' : '视频';
-  const src = typeof node.src === 'string' ? node.src : '';
-  const lines = [`媒体：${kind}`, src.length > 0 ? `${src.slice(0, 80)}${src.length > 80 ? '…' : ''}` : '（未选择媒体）'];
-  const fs = 12;
-  const rPr = `<a:rPr lang="zh-CN" sz="${fontSz(fs)}">` +
-    `<a:solidFill><a:srgbClr val="${colorHex(doc.theme.colors.text, doc)}"/></a:solidFill></a:rPr>`;
-  const body = lines
-    .map((line) => `<a:p><a:r>${rPr}<a:t xml:space="preserve">${esc(line)}</a:t></a:r></a:p>`)
-    .join('');
+const mediaXml = (node: MediaNode, doc: Doc, sid: number, ctx: SlideCtx): string => {
+  const embedded = ctx.embeddedByNode.get(node.id);
+  if (!embedded) {
+    // 无内嵌媒体（外链 / 空 src）：保持文本摘要降级，不静默丢。
+    const kind = node.media === 'audio' ? '音频' : '视频';
+    const src = typeof node.src === 'string' ? node.src : '';
+    const lines = [`媒体：${kind}`, src.length > 0 ? `${src.slice(0, 80)}${src.length > 80 ? '…' : ''}` : '（未选择媒体）'];
+    const fs = 12;
+    const rPr = `<a:rPr lang="zh-CN" sz="${fontSz(fs)}">` +
+      `<a:solidFill><a:srgbClr val="${colorHex(doc.theme.colors.text, doc)}"/></a:solidFill></a:rPr>`;
+    const body = lines
+      .map((line) => `<a:p><a:r>${rPr}<a:t xml:space="preserve">${esc(line)}</a:t></a:r></a:p>`)
+      .join('');
+    const xf = node.rotate ? rotXfrm(node.box, node.rotate) : xfrm(node.box);
+    return `<p:sp><p:nvSpPr>${cNvPr(node, sid)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+      `<p:spPr>${xf}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` +
+      `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
+  }
+  // v3.6.8：真嵌入 —— 三个 rId（media / 标准 video|audio / poster image），从 200 起避开图片与图表。
+  const ridBase = 200 + ctx.mediaRels.length;
+  const ridMedia = `rId${ridBase}`;
+  const ridStd = `rId${ridBase + 1}`;
+  const ridPoster = `rId${ridBase + 2}`;
+  const target = `../media/${embedded.path.slice('ppt/media/'.length)}`;
+  const isAudio = embedded.kind === 'audio';
+  ctx.mediaRels.push(
+    { id: ridMedia, type: REL_MEDIA, target },
+    { id: ridStd, type: isAudio ? REL_AUDIO : REL_VIDEO, target },
+  );
+  // poster：用透明 PNG 作封面（音频用小ICON亦可用同一张），作为 image part 写进 zip + rels。
+  const posterNo = ++ctx.posterCounter.value;
+  const posterName = `ppt/media/poster${posterNo}.png`;
+  ctx.mediaRels.push({ id: ridPoster, type: REL_IMAGE, target: `../media/${posterName.slice('ppt/media/'.length)}` });
+  ctx.mediaTargets.push({ spid: sid, kind: isAudio ? 'audio' : 'video' });
+  ctx.posterParts.push({ name: posterName, data: TRANSPARENT_PNG });
   const xf = node.rotate ? rotXfrm(node.box, node.rotate) : xfrm(node.box);
-  return `<p:sp><p:nvSpPr>${cNvPr(node, sid)}<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
-    `<p:spPr>${xf}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>` +
-    `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>${body}</p:txBody></p:sp>`;
+  const mediaTag = isAudio
+    ? `<a:audioFile r:link="${ridStd}" contentType="${embedded.ext === 'mp3' ? 'audio/mpeg' : `audio/${embedded.ext}`}"/>`
+    : `<a:videoFile r:link="${ridStd}" contentType="${embedded.ext === 'mp4' ? 'video/mp4' : `video/${embedded.ext}`}"/>`;
+  return `<p:pic>` +
+    `<p:nvPicPr>${cNvPr(node, sid)}<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr>` +
+    `<p:nvPr>${mediaTag}<p:extLst><p:ext uri="{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}">` +
+    `<p14:media xmlns:p14="${NS_P14}" r:embed="${ridMedia}"/></p:ext></p:extLst></p:nvPr></p:nvPicPr>` +
+    `<p:blipFill><a:blip r:embed="${ridPoster}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+    `<p:spPr>${xf}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
+    `</p:pic>`;
 };
 
 /**
@@ -428,6 +494,14 @@ interface SlideCtx {
   chartRels: Rel[];
   chartParts: ZipEntry[];
   chartCount: { value: number };
+  /** v3.6.8：内嵌媒体的 rels 与 timing 目标。 */
+  mediaRels: Rel[];
+  embeddedByNode: Map<string, MediaInfo>;
+  mediaTargets: Array<{ spid: number; kind: 'video' | 'audio' }>;
+  /** v3.6.8：poster 图片部件（mediaXml 生成时 push，循环统一写入 zip）。 */
+  posterParts: ZipEntry[];
+  /** v3.6.8：全局 poster 编号（跨页唯一，保证 mediaXml 与 zip 写入一致）。 */
+  posterCounter: { value: number };
 }
 
 /** 本页所有图片的 src（含组合内），按首次出现顺序去重。 */
@@ -461,7 +535,7 @@ const nodeXml = (node: Node, ctx: SlideCtx): string => {
     case 'line': return lineXml(node as LineNode, ctx.doc, sid);
     case 'table': return tableXml(node as TableNode, ctx.doc, sid);
     case 'chart': return chartXml(node as ChartNode, ctx.doc, sid, ctx);
-    case 'media': return mediaXml(node as MediaNode, ctx.doc, sid);
+    case 'media': return mediaXml(node as MediaNode, ctx.doc, sid, ctx);
     case 'group': {
       const g = node as Extract<Node, { type: 'group' }>;
       // off/ext = 父坐标；chOff/chExt = 子坐标系（APE 子节点用绝对画布坐标，二者同系）。
@@ -502,13 +576,16 @@ const relsXml = (rels: Rel[]): string =>
   rels.map((r) => `<Relationship Id="${r.id}" Type="${r.type}" Target="${esc(r.target)}"${r.external ? ' TargetMode="External"' : ''}/>`).join('') +
   '</Relationships>';
 
-const contentTypesXml = (slides: number, media: MediaInfo[], noteSlides: number[] = [], chartCount = 0): string => {
+const contentTypesXml = (slides: number, media: MediaInfo[], noteSlides: number[] = [], chartCount = 0, embedded: MediaInfo[] = []): string => {
   const defaults = new Map<string, string>([
     ['rels', 'application/vnd.openxmlformats-package.relationships+xml'],
     ['xml', 'application/xml'],
   ]);
-  for (const m of media) {
-    defaults.set(m.ext, m.ext === 'svg' ? 'image/svg+xml' : m.ext === 'jpg' ? 'image/jpeg' : `image/${m.ext}`);
+  for (const m of [...media, ...embedded]) {
+    const ct = m.kind === 'image'
+      ? (m.ext === 'svg' ? 'image/svg+xml' : m.ext === 'jpg' ? 'image/jpeg' : `image/${m.ext}`)
+      : (MEDIA_CONTENT_TYPE[m.ext] ?? (m.kind === 'video' ? 'video/mp4' : 'audio/mpeg'));
+    defaults.set(m.ext, ct);
   }
   const overrides: Array<[string, string]> = [
     ['/ppt/presentation.xml', 'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml'],
@@ -582,16 +659,35 @@ const REL_THEME = `${NS_R}/theme`;
 const REL_IMAGE = `${NS_R}/image`;
 const REL_NOTES_SLIDE = `${NS_R}/notesSlide`;
 const REL_NOTES_MASTER = `${NS_R}/notesMaster`;
+const REL_VIDEO = `${NS_R}/video`;
+const REL_AUDIO = `${NS_R}/audio`;
+const REL_MEDIA = 'http://schemas.microsoft.com/office/2007/relationships/media';
+const NS_P14 = 'http://schemas.microsoft.com/office/powerpoint/2010/main';
 const REL_CORE = 'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties';
 const REL_APP = `${NS_R}/extended-properties`;
+
+/** v3.6.8：媒体播放控制（p:timing），让 PowerPoint/WPS 显示播放控件并点击播放。 */
+const mediaTimingXml = (targets: Array<{ spid: number; kind: 'video' | 'audio' }>): string => {
+  if (targets.length === 0) return '';
+  const mediaNodes = targets.map((t, i) => {
+    const tag = t.kind === 'audio' ? 'audio' : 'video';
+    return `<p:${tag}${t.kind === 'audio' ? ' isNarration="0"' : ''}><p:cMediaNode vol="80000">` +
+      `<p:cTn id="${10 + i * 2}" fill="hold" display="0">` +
+      `<p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn>` +
+      `<p:tgtEl><p:spTgt spid="${t.spid}"/></p:tgtEl></p:cMediaNode></p:${tag}>`;
+  }).join('');
+  return `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">` +
+    `<p:childTnLst>${mediaNodes}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
+};
 
 const slideXml = (slide: Slide, doc: Doc, ctx: SlideCtx): string => {
   const bg = slide.bg
     ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${colorHex(slide.bg, doc)}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>`
     : '';
-  return xmlDecl + `<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}">` +
+  return xmlDecl + `<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" xmlns:p14="${NS_P14}">` +
     `<p:cSld name="${esc('APESLIDE:' + slide.id)}">${bg}${slideSpTree(slide, ctx)}</p:cSld>` +
-    '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
+    '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>' +
+    mediaTimingXml(ctx.mediaTargets) + '</p:sld>';
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -680,11 +776,12 @@ const countNativeCharts = (doc: Doc): number => {
 
 /** Doc → PPTX 字节。纯函数，不碰 DOM / store。 */
 export const exportDocToPptx = (doc: Doc): PptxExportResult => {
-  const { infos: media, indexBySrc } = collectMedia(doc);
+  const { infos: media, indexBySrc, embedded, embeddedByNode } = collectMedia(doc);
   const entries: ZipEntry[] = [];
   const enc = (name: string, text: string) => entries.push({ name, data: new TextEncoder().encode(text) });
   const unknown = { value: 0 };
   const chartCount = { value: 0 };
+  const posterCounter = { value: 0 };
   const allChartParts: ZipEntry[] = [];
 
   const presRels: Rel[] = [
@@ -701,7 +798,7 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
     presRels.push({ id: `rId${doc.slides.length + 3}`, type: REL_NOTES_MASTER, target: 'notesMasters/notesMaster1.xml' });
   }
 
-  enc('[Content_Types].xml', contentTypesXml(doc.slides.length, media, noteSlides, countNativeCharts(doc)));
+  enc('[Content_Types].xml', contentTypesXml(doc.slides.length, media, noteSlides, countNativeCharts(doc), embedded));
   enc('_rels/.rels', relsXml([
     { id: 'rId1', type: REL_OFFICE_DOC, target: 'ppt/presentation.xml' },
     { id: 'rId2', type: REL_CORE, target: 'docProps/core.xml' },
@@ -738,6 +835,7 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
     const ctx: SlideCtx = {
       doc, nodeById, mediaIndex, relBase: 1, nextId: { value: 2 }, unknown,
       chartRels: [], chartParts: [], chartCount,
+      mediaRels: [], embeddedByNode, mediaTargets: [], posterParts: [], posterCounter,
     };
     enc(`ppt/slides/slide${si + 1}.xml`, slideXml(slide, doc, ctx));
 
@@ -763,12 +861,17 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
       ]));
     }
     for (const part of ctx.chartParts) allChartParts.push(part);
-    enc(`ppt/slides/_rels/slide${si + 1}.xml.rels`, relsXml([...slideRels, ...ctx.chartRels]));
+    for (const part of ctx.posterParts) entries.push(part);
+    enc(`ppt/slides/_rels/slide${si + 1}.xml.rels`, relsXml([...slideRels, ...ctx.chartRels, ...ctx.mediaRels]));
   });
 
   for (const part of allChartParts) entries.push(part);
 
   for (const m of media) {
+    if (m.bytes !== null) entries.push({ name: m.path, data: m.bytes });
+  }
+  // v3.6.8：内嵌视频/音频二进制写入 ppt/media/。
+  for (const m of embedded) {
     if (m.bytes !== null) entries.push({ name: m.path, data: m.bytes });
   }
 
