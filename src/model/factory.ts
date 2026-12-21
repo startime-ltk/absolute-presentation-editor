@@ -320,7 +320,7 @@ export const createMediaNode = (
 // 全部用现有 node 类型拼装，走标准 addNode 路径（不碰 ops 的 assertNode 判定）。
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type SmartArtKind = 'process' | 'cycle' | 'hierarchy' | 'list';
+export type SmartArtKind = 'process' | 'cycle' | 'hierarchy' | 'list' | 'pyramid' | 'matrix';
 
 /** 模板清单（TopBar 面板按这个顺序出按钮）。 */
 export const SMART_ART_KINDS: ReadonlyArray<{ id: SmartArtKind; label: string; hint: string }> = [
@@ -328,6 +328,8 @@ export const SMART_ART_KINDS: ReadonlyArray<{ id: SmartArtKind; label: string; h
   { id: 'cycle', label: '循环', hint: '环形往复' },
   { id: 'hierarchy', label: '层级', hint: '树形上下级' },
   { id: 'list', label: '列表', hint: '并列条目' },
+  { id: 'pyramid', label: '金字塔', hint: '自下而上层级递进' },
+  { id: 'matrix', label: '矩阵', hint: '2×2 四象限' },
 ];
 
 /**
@@ -454,7 +456,7 @@ export const createSmartArt = (box: Box, kind: SmartArtKind, theme: Theme): Node
       addShape(childXs[i], childY, nodeW, bh, 'rect', muted);
       addText(childXs[i] + 4, childY + 4, nodeW - 8, bh - 8, labels[i], smallFont, paper);
     }
-  } else {
+  } else if (kind === 'list') {
     // list：4 行并列条目（序号圆 + 横条 + 文本）
     const rows = 4;
     const rowH = Math.max(32, Math.round((H - pad * 2 - gap * (rows - 1)) / rows));
@@ -469,6 +471,28 @@ export const createSmartArt = (box: Box, kind: SmartArtKind, theme: Theme): Node
         W - pad * 2 - circle - gap - 16, rowH - 4,
         `条目 ${i + 1}`, smallFont, paper, 'left',
       );
+    }
+  } else if (kind === 'pyramid') {
+    // v3.11.2：三层金字塔（上窄下宽）
+    const levels = 3;
+    const bh = Math.max(24, Math.round((H - pad * 2 - gap * (levels - 1)) / levels));
+    for (let i = 0; i < levels; i += 1) {
+      const w = Math.round(W * (0.42 + i * 0.24));
+      const bx = X + Math.round((W - w) / 2);
+      const by = Y + pad + i * (bh + gap);
+      addShape(bx, by, w, bh, 'rect', i === 0 ? accent : muted);
+      addText(bx + 4, by + 4, w - 8, bh - 8, `层级 ${i + 1}`, fontSize, paper);
+    }
+  } else if (kind === 'matrix') {
+    // v3.11.2：2×2 四象限
+    const cw = Math.round((W - pad * 2 - gap) / 2);
+    const ch = Math.round((H - pad * 2 - gap) / 2);
+    const labels = ['象限一', '象限二', '象限三', '象限四'];
+    for (let i = 0; i < 4; i += 1) {
+      const bx = X + pad + (i % 2) * (cw + gap);
+      const by = Y + pad + Math.floor(i / 2) * (ch + gap);
+      addShape(bx, by, cw, ch, 'rect', i === 0 ? accent : muted);
+      addText(bx + 4, by + 4, cw - 8, ch - 8, labels[i], fontSize, paper);
     }
   }
 

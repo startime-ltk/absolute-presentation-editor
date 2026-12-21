@@ -51,13 +51,13 @@ export async function runGap1C(c) {
     })`);
     check(
       'GAP1C-P1-1 点 data-insert-smartart → 面板出现且含 4 种模板',
-      panel.open && JSON.stringify(panel.kinds) === JSON.stringify(['process', 'cycle', 'hierarchy', 'list']),
+      panel.open && JSON.stringify(panel.kinds) === JSON.stringify(['process', 'cycle', 'hierarchy', 'list', 'pyramid', 'matrix']),
       panel,
     );
     await c.esc();
     await sleep(200);
 
-    const kinds = ['process', 'cycle', 'hierarchy', 'list'];
+    const kinds = ['process', 'cycle', 'hierarchy', 'list', 'pyramid', 'matrix'];
     for (let k = 0; k < kinds.length; k += 1) {
       const kind = kinds[k];
       await c.loadDoc(docOf([]));

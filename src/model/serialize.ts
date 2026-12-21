@@ -412,7 +412,7 @@ const normalizeNode = (raw: unknown): Node | null => {
           : [],
       };
       // v3.7.2：SmartArt 近似标记归一。
-      const sa = oneOfOptional(raw.smartArt, ['process', 'cycle', 'hierarchy', 'list'] as const);
+      const sa = oneOfOptional(raw.smartArt, ['process', 'cycle', 'hierarchy', 'list', 'pyramid', 'matrix'] as const);
       if (sa !== undefined) node.smartArt = sa;
       return node;
     }

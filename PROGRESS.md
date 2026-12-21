@@ -1371,3 +1371,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - createLayoutNodes 加两分支；LAYOUT_TEXT 加 col1/2/3、sectionNum、sectionTitle
 - GAP1E 的 LAYOUTS 常量更新到 6 项
 - e2e 421/421
+
+**五十八节 · v3.11.2 SmartArt 4→6（2026-12-21）**
+
+- SmartArtKind 加 pyramid（金字塔）/ matrix（2×2 四象限）
+- createSmartArt 加两个分支；SMART_ART_KINDS 面板加 2 项；GroupNode.smartArt 与 serialize 白名单同步
+- GAP1C 两处 kinds 数组更新到 6 项
+- e2e 425/425
