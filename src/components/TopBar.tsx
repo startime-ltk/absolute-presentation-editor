@@ -4,6 +4,7 @@ import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
 import { DEFAULT_TABLE_COL_W, DEFAULT_TABLE_ROW_H, LAYOUT_KINDS, THEME_PRESETS, createChartNode, createLayoutNodes, createMediaNode } from '../model/factory';
 import { SMART_ART_KINDS, createSmartArt } from '../model/factory';
+import { isTypingTarget } from '../utils/keyboard';
 import type { LayoutKind, SmartArtKind } from '../model/factory';
 import { centeredBox, fileToDataUrl } from '../utils/image';
 import {
@@ -289,6 +290,31 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
       window.alert('保存失败：\n\n' + errText(err));
     }
   };
+
+  /** v3.6.3：Ctrl+N/O/S/Shift+S 全局快捷键。桌面版由 electron 菜单 accelerator 处理（避免双触发），
+   浏览器 / e2e 环境没有原生菜单，这里兜底补齐。 */
+  useEffect(() => {
+    if (desktop) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (isTypingTarget(event.target as HTMLElement | null)) return;
+      const k = event.key.toLowerCase();
+      if (k === 'n') {
+        event.preventDefault();
+        forceSaveAs.current = true;
+        setCurrentPath(null);
+        resetDoc();
+      } else if (k === 'o') {
+        event.preventDefault();
+        void onOpenApe();
+      } else if (k === 's') {
+        event.preventDefault();
+        void onSaveApe(event.shiftKey);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   /** 当前页的节点（只在「插入」这一刻读一次，不为此多订阅一次 store）。 */
   const currentNodes = (): Node[] => {

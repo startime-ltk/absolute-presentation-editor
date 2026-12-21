@@ -1259,3 +1259,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - docStore.duplicateSlide：复制整页（页 id / 节点 id 全换、父子映射重建、插到该页之后、切到新页）
 - Thumbnails 右键菜单（data-thumbs-ctx-menu）：复制页 / 插入新页 / 删除页（>1 页时），点外/Esc 关闭
 - e2e 401/401（WPSDEEP +W-13/14 右键菜单断言）
+
+**四十二节 · v3.6.4 快捷键补全与桌面去重（自主迭代 2026-12-21）**
+
+- 审计发现：快捷键帮助声明的 Ctrl+N/O/S/Shift+S 在浏览器/e2e 环境没有 renderer 实现（桌面靠 electron 菜单 accelerator）
+- 修复：TopBar 加全局 keydown 兜底（Ctrl+N/O/S/Shift+S），isTypingTarget 排除输入态
+- 桌面去重：desktop 环境 return，不绑 renderer 快捷键（避免与 electron 菜单双触发重复保存/新建）
+- e2e 401/401
