@@ -17,7 +17,7 @@ import { suite, check } from './runner.mjs';
 import { sleep } from './cdp.mjs';
 import { docOf, textNode, near } from './fixtures.mjs';
 
-const LAYOUTS = ['cover', 'title-content', 'two-col', 'end'];
+const LAYOUTS = ['cover', 'title-content', 'two-col', 'end', 'three-col', 'section'];
 const T = {
   coverTitle: '在此输入标题',
   coverSubtitle: '副标题：一句话说明这份材料要讲什么',

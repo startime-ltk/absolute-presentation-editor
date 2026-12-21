@@ -486,14 +486,16 @@ export const createSmartArt = (box: Box, kind: SmartArtKind, theme: Theme): Node
 // 坐标一律按 page.w / page.h 的比例算 —— 换画布尺寸照样成立。
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type LayoutKind = 'cover' | 'title-content' | 'two-col' | 'end';
+export type LayoutKind = 'cover' | 'title-content' | 'two-col' | 'end' | 'three-col' | 'section';
 
-/** 4 套版式模板（TopBar「版式」面板按这个顺序出按钮）。 */
+/** 6 套版式模板（TopBar「版式」面板按这个顺序出按钮）。 */
 export const LAYOUT_KINDS: ReadonlyArray<{ id: LayoutKind; label: string; hint: string }> = [
   { id: 'cover', label: '封面', hint: '大标题 + 副标题 + 装饰线' },
   { id: 'title-content', label: '标题 + 内容', hint: '顶部标题 + 内容占位' },
   { id: 'two-col', label: '两栏', hint: '标题 + 左右两栏文本框' },
   { id: 'end', label: '结束页', hint: '居中「谢谢」大字' },
+  { id: 'three-col', label: '三栏', hint: '标题 + 三栏内容文本框' },
+  { id: 'section', label: '章节页', hint: '大号章节序号 + 章节标题' },
 ];
 
 /** 版式模板的占位文案（面板文案 / e2e 断言共用同一份）。 */
@@ -506,6 +508,11 @@ export const LAYOUT_TEXT = {
   rightCol: '右栏内容',
   thanks: '谢谢',
   thanksSub: '感谢观看',
+  col1: '栏目一内容',
+  col2: '栏目二内容',
+  col3: '栏目三内容',
+  sectionNum: '01',
+  sectionTitle: '章节标题',
 } as const;
 
 /** 版式盒：一律取整，避免模板坐标带小数。 */
@@ -592,6 +599,28 @@ export const createLayoutNodes = (layout: LayoutKind, page: { w: number; h: numb
     const right = layoutText(layoutBox(W * 0.52, top, W * 0.4, colH), LAYOUT_TEXT.rightCol, 18, '@text', 'left', 'top');
     const divider = layoutRule(W * 0.5 - 2, top, 4, colH);
     return [title, left, right, divider];
+  }
+
+  if (layout === 'three-col') {
+    // v3.11.1：标题 + 三栏内容文本框
+    const title = layoutText(
+      layoutBox(W * 0.08, H * 0.08, W * 0.84, 56),
+      LAYOUT_TEXT.title, 32, '@text', 'left', 'middle', true,
+    );
+    const top = title.box.y + title.box.h + 28;
+    const colH = H * 0.56;
+    const c1 = layoutText(layoutBox(W * 0.06, top, W * 0.27, colH), LAYOUT_TEXT.col1, 18, '@text', 'left', 'top');
+    const c2 = layoutText(layoutBox(W * 0.365, top, W * 0.27, colH), LAYOUT_TEXT.col2, 18, '@text', 'left', 'top');
+    const c3 = layoutText(layoutBox(W * 0.67, top, W * 0.27, colH), LAYOUT_TEXT.col3, 18, '@text', 'left', 'top');
+    return [title, c1, c2, c3];
+  }
+
+  if (layout === 'section') {
+    // v3.11.1：大号章节序号 + 章节标题 + 装饰线
+    const num = layoutText(layoutBox(W * 0.12, H * 0.30, W * 0.22, 120), LAYOUT_TEXT.sectionNum, 96, '@accent', 'left', 'middle', true);
+    const st = layoutText(layoutBox(W * 0.36, H * 0.36, W * 0.52, 90), LAYOUT_TEXT.sectionTitle, 44, '@text', 'left', 'middle', true);
+    const rule = layoutRule(W * 0.12, num.box.y + num.box.h + 16, Math.round(W * 0.6), 4);
+    return [num, st, rule];
   }
 
   // end：居中「谢谢」大字 + 小字 + 一条装饰线

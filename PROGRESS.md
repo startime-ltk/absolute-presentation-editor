@@ -1364,3 +1364,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 文档标签 × 关闭按钮（空壳 → 可用）：清空为新建空白
 - 主题预设 4 → 8：新增 靛蓝 indigo / 玫红 rose / 森绿 forest / 琥珀 amber（GAP2B-14 断言同步）
 - e2e 421/421（W-31..34）
+
+**五十七节 · v3.11.1 版式 4→6（2026-12-21）**
+
+- LAYOUT_KINDS 加 three-col（三栏）/ section（章节页）
+- createLayoutNodes 加两分支；LAYOUT_TEXT 加 col1/2/3、sectionNum、sectionTitle
+- GAP1E 的 LAYOUTS 常量更新到 6 项
+- e2e 421/421
