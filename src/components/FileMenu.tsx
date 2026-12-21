@@ -74,6 +74,7 @@ export default function FileMenu(props: FileMenuProps) {
         title="文件菜单"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label="文件菜单"
         data-file-menu-trigger="true"
         onClick={toggle}
       >

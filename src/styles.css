@@ -2155,3 +2155,7 @@ html[data-ui-theme='dark'] .thumbs-ctx-menu { background: var(--paper-2); }
 .panel-resizer--left { left: calc(var(--thumbs-w, 112px) - 2px); }
 .panel-resizer--rail { right: calc(var(--rail-w, 240px) - 2px); }
 .panel-resizer--ribbon { top: calc(var(--ribbon-h, 58px) + 58px - 2px); } /* 文档标签32 + 菜单标签26 + ribbon */
+
+/* v3.11.3 无障碍：全局键盘焦点环（没有自定义 focus-visible 的控件兜底）+ 尊重减少动效偏好 */
+:where(button, [role='button'], a, input, select, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }

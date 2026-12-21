@@ -1378,3 +1378,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - createSmartArt 加两个分支；SMART_ART_KINDS 面板加 2 项；GroupNode.smartArt 与 serialize 白名单同步
 - GAP1C 两处 kinds 数组更新到 6 项
 - e2e 425/425
+
+**五十九节 · v3.11.3 无障碍 + 大文档性能起步（2026-12-21）**
+
+- a11y：全局 :focus-visible 焦点环（:where(button,[role=button],a,input,select,textarea)）、prefers-reduced-motion、main/文件菜单/关闭按钮 aria-label
+- perf：Thumb 组件 React.memo（缩略图列表）
+- e2e 428/428（W-35/36/37）
+- 未发布（v3.11.3 打包留明天）

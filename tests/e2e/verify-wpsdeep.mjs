@@ -307,5 +307,17 @@ export async function runWpsDeep(c) {
     await sleep(400);
     const afterClose = (await c.getDoc()).slides[0].nodes.length;
     check('W-34 文档标签 × → 清空为新建空白（节点数 0）', beforeClose > 0 && afterClose === 0, { beforeClose, afterClose });
+
+    // ── 无障碍（v3.11.3）──────────────────────────────────────────────
+    const a11y = await c.eval(`({
+      main: document.querySelector('main')?.getAttribute('aria-label') ?? null,
+      fileBtn: document.querySelector('[data-file-menu-trigger="true"]')?.getAttribute('aria-label') ?? null,
+      closeBtn: document.querySelector('.ape-doctab-close')?.getAttribute('aria-label') ?? null,
+      labels: document.querySelectorAll('[aria-label]').length,
+    })`);
+    check('W-35 main/文件菜单/关闭按钮有 aria-label', !!a11y.main && a11y.fileBtn === '文件菜单' && a11y.closeBtn === '关闭文档', a11y);
+    check('W-36 全页 aria-label 数量 ≥ 10', a11y.labels >= 10, a11y);
+    const hasFocusCss = await c.eval(`(() => { for (const s of document.styleSheets) { try { for (const r of s.cssRules) { if (r.cssText && r.cssText.includes(':focus-visible') && r.cssText.includes('outline')) return true; } } catch {} } return false })()`);
+    check('W-37 存在全局 :focus-visible 焦点环样式', hasFocusCss);
   });
 }

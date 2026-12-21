@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { Node, Slide, Theme } from '../model/types';
 import { useDocStore } from '../store/docStore';
@@ -127,7 +127,7 @@ interface ThumbProps {
   onSelect: (id: string) => void;
 }
 
-function Thumb({
+const Thumb = memo(function Thumb({
   slide,
   index,
   pageW,
@@ -194,7 +194,7 @@ function Thumb({
       </div>
     </div>
   );
-}
+});
 
 /** 拖拽重排的临时状态：只活在 ref 里，松手才写 store（与画布拖拽同一套原则）。 */
 interface ThumbDrag {

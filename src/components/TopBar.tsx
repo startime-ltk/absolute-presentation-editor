@@ -894,6 +894,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
           <span
             className="ape-doctab-close"
             title="关闭文档（清空为新建空白，可 Ctrl+Z 撤销）"
+            aria-label="关闭文档"
             role="button"
             tabIndex={0}
             onClick={(e) => { e.stopPropagation(); forceSaveAs.current = true; setCurrentPath(null); resetDoc(); }}

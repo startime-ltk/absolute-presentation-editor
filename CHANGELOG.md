@@ -1,3 +1,8 @@
+## v3.11.3（2026-12-21）· 无障碍 + 大文档性能起步
+
+- 全局 focus-visible 焦点环 / prefers-reduced-motion / aria-label 补全
+- Thumb React.memo
+- e2e 428/428
 ## v3.11.2（2026-12-21）· SmartArt 4→6
 
 - 新增 金字塔 / 矩阵 两种关系图模板

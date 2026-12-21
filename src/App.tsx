@@ -167,14 +167,14 @@ export default function App() {
         ) : viewMode === 'reading' ? (
           <>
             <Thumbnails />
-            <main className="ape-canvas-area ape-canvas-area--reading">
+            <main className="ape-canvas-area ape-canvas-area--reading" aria-label="画布（阅读视图）">
               <Canvas />
             </main>
           </>
         ) : (
           <>
             <Thumbnails />
-            <main className="ape-canvas-area">
+            <main className="ape-canvas-area" aria-label="画布">
               <Canvas />
             </main>
             <aside className={showJson ? 'ape-rail ape-rail--split' : 'ape-rail'}>
