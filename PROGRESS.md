@@ -1323,3 +1323,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 品牌痕迹全清：CSS 类名 wps-* → ape-*（styles.css/TopBar/PanelResizers）；源码注释/文档/README 去 WPS 字样（保留 OOXML 技术术语与命名空间 URI）
 - 配色改冷灰+青：CSS 变量（:root 与暗色）、DEFAULT_THEME、default 主题预设、放映按钮 hover/active、canvas 暗色背景、find 按钮 hover；warm 预设 #d9622b 保留（e2e 硬编码）
 - e2e 412/412
+
+**五十一节 · v3.9.1 图标集重画：SVG 线性图标 + 空状态插画（2026-12-21）**
+
+- icons.tsx 全量重写：30 个图标从暖纸风 PNG 换成自绘 SVG（24×24 viewBox、1.6 stroke、currentColor）；零外部素材、零版权、暗色自动适配（移除反相滤镜）
+- 空状态插画 EmptyState 从 PNG 换为原创 SVG（冷灰纸卡 + 青色图表块 + 直尺铅笔）
+- 旧 PNG 图标文件保留未删（未引用，可后续清理）
+- e2e 412/412

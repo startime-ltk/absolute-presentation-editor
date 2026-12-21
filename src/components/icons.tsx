@@ -1,46 +1,12 @@
 /**
- * APE · 生图图标集（2026-12-19）。
+ * APE · 自绘线性图标集（v3.9）。
  *
- * 由 workbuddy 生图（hunyuan-image-alpha）生成的两套暖纸风线性图标集裁切而来：
- *   - sheet1（6×4，24 个）：text / image / shapes / line / table / chart / smartart / media /
- *     notes / undo / redo / format-painter / grid / ruler / find / doc / export / present /
- *     save / open / print / import / template / help
- *   - sheet4（3×2，6 个）：layout / json / pptx / plus / menu / sliders
- * 统一 64×64 透明 PNG，接口仍为 <IconX size={16} />（默认 18）。
- * 暗色主题下由 CSS 滤镜（html[data-ui-theme='dark'] .ape-icon-img）反相适配。
- * 不引第三方图标库（核心承诺：零新增运行时依赖）。
+ * 全部为本项目的原创 SVG 几何路径，统一 24×24 viewBox、1.6px 描边、currentColor。
+ * 不引用任何外部图标库或图片素材，零版权风险、零运行时依赖。
+ * 颜色继承文字角色（currentColor），暗色主题自动适配，无需 CSS 反相滤镜。
+ * 接口保持 <IconX size={16} />（默认 18），调用方零改动。
  */
-import type { CSSProperties } from 'react';
-import iconText from '../assets/icons/text.png';
-import iconImage from '../assets/icons/image.png';
-import iconShapes from '../assets/icons/shapes.png';
-import iconLine from '../assets/icons/line.png';
-import iconTable from '../assets/icons/table.png';
-import iconChart from '../assets/icons/chart.png';
-import iconSmartArt from '../assets/icons/smartart.png';
-import iconMedia from '../assets/icons/media.png';
-import iconNotes from '../assets/icons/notes.png';
-import iconUndo from '../assets/icons/undo.png';
-import iconRedo from '../assets/icons/redo.png';
-import iconFormatPainter from '../assets/icons/format-painter.png';
-import iconGrid from '../assets/icons/grid.png';
-import iconRuler from '../assets/icons/ruler.png';
-import iconFind from '../assets/icons/find.png';
-import iconDoc from '../assets/icons/doc.png';
-import iconExport from '../assets/icons/export.png';
-import iconPresent from '../assets/icons/present.png';
-import iconSave from '../assets/icons/save.png';
-import iconOpen from '../assets/icons/open.png';
-import iconPrint from '../assets/icons/print.png';
-import iconImport from '../assets/icons/import.png';
-import iconTemplate from '../assets/icons/template.png';
-import iconHelp from '../assets/icons/help.png';
-import iconLayout from '../assets/icons/layout.png';
-import iconJson from '../assets/icons/json.png';
-import iconPptx from '../assets/icons/pptx.png';
-import iconPlus from '../assets/icons/plus.png';
-import iconMenu from '../assets/icons/menu.png';
-import iconSliders from '../assets/icons/sliders.png';
+import type { CSSProperties, ReactNode } from 'react';
 
 export interface IconProps {
   size?: number;
@@ -48,172 +14,148 @@ export interface IconProps {
   style?: CSSProperties;
 }
 
-function Img({ src, size = 18, className, style }: IconProps & { src: string }) {
+function Svg({ children, size = 18, className, style }: IconProps & { children: ReactNode }) {
   return (
-    <img
-      src={src}
+    <svg
       width={size}
       height={size}
-      alt=""
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
-      draggable={false}
       className={className === undefined ? 'ape-icon-img' : `ape-icon-img ${className}`}
       style={style}
-    />
+      focusable="false"
+    >
+      {children}
+    </svg>
   );
 }
 
 /** 插入文本 */
-export function IconText(props: IconProps) {
-  return <Img src={iconText} {...props} />;
+export function IconText(p: IconProps) {
+  return <Svg {...p}><path d="M5 5h14M12 5v14M9 19h6" /></Svg>;
 }
-
 /** 插入图形（单形状） */
-export function IconShape(props: IconProps) {
-  return <Img src={iconShapes} {...props} />;
+export function IconShape(p: IconProps) {
+  return <Svg {...p}><rect x="4" y="4" width="16" height="16" rx="2" /></Svg>;
 }
-
 /** 插入线条 */
-export function IconLine(props: IconProps) {
-  return <Img src={iconLine} {...props} />;
+export function IconLine(p: IconProps) {
+  return <Svg {...p}><path d="M4 19L19 5" /><circle cx="4" cy="19" r="1.4" /><circle cx="19" cy="5" r="1.4" /></Svg>;
 }
-
 /** 插入图片 */
-export function IconImage(props: IconProps) {
-  return <Img src={iconImage} {...props} />;
+export function IconImage(p: IconProps) {
+  return <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9" r="1.5" /><path d="M21 16l-5-5-8 9" /></Svg>;
 }
-
 /** 插入表格 */
-export function IconTable(props: IconProps) {
-  return <Img src={iconTable} {...props} />;
+export function IconTable(p: IconProps) {
+  return <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="1.5" /><path d="M3 9h18M3 14h18M9 4v16M15 4v16" /></Svg>;
 }
-
 /** 形状库 */
-export function IconShapes(props: IconProps) {
-  return <Img src={iconShapes} {...props} />;
+export function IconShapes(p: IconProps) {
+  return <Svg {...p}><rect x="3" y="12" width="9" height="9" rx="1.5" /><circle cx="16.5" cy="16.5" r="4.5" /><path d="M7.5 3L12 10H3z" /></Svg>;
 }
-
 /** 图表 */
-export function IconChart(props: IconProps) {
-  return <Img src={iconChart} {...props} />;
+export function IconChart(p: IconProps) {
+  return <Svg {...p}><path d="M4 20V4M4 20h16" /><rect x="7" y="11" width="3" height="6" rx="0.5" /><rect x="12" y="7" width="3" height="10" rx="0.5" /><rect x="17" y="13" width="3" height="4" rx="0.5" /></Svg>;
 }
-
-/** 关系图（SmartArt 近似） */
-export function IconSmartArt(props: IconProps) {
-  return <Img src={iconSmartArt} {...props} />;
+/** 关系图 */
+export function IconSmartArt(p: IconProps) {
+  return <Svg {...p}><rect x="9" y="3" width="6" height="4" rx="1" /><rect x="2" y="17" width="6" height="4" rx="1" /><rect x="16" y="17" width="6" height="4" rx="1" /><path d="M12 7v5M5 17v-3a2 2 0 012-2h10a2 2 0 012 2v3" /></Svg>;
 }
-
-/** 媒体（音视频） */
-export function IconMedia(props: IconProps) {
-  return <Img src={iconMedia} {...props} />;
+/** 媒体 */
+export function IconMedia(p: IconProps) {
+  return <Svg {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></Svg>;
 }
-
 /** 版式 */
-export function IconLayout(props: IconProps) {
-  return <Img src={iconLayout} {...props} />;
+export function IconLayout(p: IconProps) {
+  return <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M9 9v11" /></Svg>;
 }
-
 /** 撤销 */
-export function IconUndo(props: IconProps) {
-  return <Img src={iconUndo} {...props} />;
+export function IconUndo(p: IconProps) {
+  return <Svg {...p}><path d="M4 11h10a5 5 0 010 10" /><path d="M8 7l-4 4 4 4" /></Svg>;
 }
-
 /** 重做 */
-export function IconRedo(props: IconProps) {
-  return <Img src={iconRedo} {...props} />;
+export function IconRedo(p: IconProps) {
+  return <Svg {...p}><path d="M20 11H10a5 5 0 000 10" /><path d="M16 7l4 4-4 4" /></Svg>;
 }
-
 /** 格式刷 */
-export function IconFormatPainter(props: IconProps) {
-  return <Img src={iconFormatPainter} {...props} />;
+export function IconFormatPainter(p: IconProps) {
+  return <Svg {...p}><path d="M6 4h9v5H6z" /><path d="M9 9v6a3 3 0 006 0" /><path d="M12 18v3" /></Svg>;
 }
-
 /** 网格 */
-export function IconGrid(props: IconProps) {
-  return <Img src={iconGrid} {...props} />;
+export function IconGrid(p: IconProps) {
+  return <Svg {...p}><rect x="3" y="3" width="18" height="18" rx="1.5" /><path d="M3 9h18M3 15h18M9 3v18M15 3v18" /></Svg>;
 }
-
 /** 标尺 */
-export function IconRuler(props: IconProps) {
-  return <Img src={iconRuler} {...props} />;
+export function IconRuler(p: IconProps) {
+  return <Svg {...p}><rect x="2" y="8" width="20" height="8" rx="1.5" /><path d="M7 8v3M12 8v4M17 8v3" /></Svg>;
 }
-
 /** 查找 */
-export function IconFind(props: IconProps) {
-  return <Img src={iconFind} {...props} />;
+export function IconFind(p: IconProps) {
+  return <Svg {...p}><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /></Svg>;
 }
-
 /** 备注 */
-export function IconNotes(props: IconProps) {
-  return <Img src={iconNotes} {...props} />;
+export function IconNotes(p: IconProps) {
+  return <Svg {...p}><path d="M5 4h14v16l-7-4-7 4z" /></Svg>;
 }
-
 /** 导出 */
-export function IconExport(props: IconProps) {
-  return <Img src={iconExport} {...props} />;
+export function IconExport(p: IconProps) {
+  return <Svg {...p}><path d="M12 15V3M8 7l4-4 4 4" /><path d="M4 14v5a2 2 0 002 2h12a2 2 0 002-2v-5" /></Svg>;
 }
-
 /** 放映 */
-export function IconPresent(props: IconProps) {
-  return <Img src={iconPresent} {...props} />;
+export function IconPresent(p: IconProps) {
+  return <Svg {...p}><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M10 9l5 2-5 2z" /><path d="M9 20h6" /></Svg>;
 }
-
 /** JSON 面板 */
-export function IconJson(props: IconProps) {
-  return <Img src={iconJson} {...props} />;
+export function IconJson(p: IconProps) {
+  return <Svg {...p}><path d="M9 4H7a2 2 0 00-2 2v4a2 2 0 01-2 2 2 2 0 012 2v4a2 2 0 002 2h2" /><path d="M15 4h2a2 2 0 012 2v4a2 2 0 002 2 2 2 0 00-2 2v4a2 2 0 01-2 2h-2" /></Svg>;
 }
-
 /** 保存 */
-export function IconSave(props: IconProps) {
-  return <Img src={iconSave} {...props} />;
+export function IconSave(p: IconProps) {
+  return <Svg {...p}><path d="M5 3h12l3 3v15H5z" /><path d="M8 3v6h8V3M8 21v-7h8v7" /></Svg>;
 }
-
 /** 打开 */
-export function IconOpen(props: IconProps) {
-  return <Img src={iconOpen} {...props} />;
+export function IconOpen(p: IconProps) {
+  return <Svg {...p}><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></Svg>;
 }
-
 /** 打印 */
-export function IconPrint(props: IconProps) {
-  return <Img src={iconPrint} {...props} />;
+export function IconPrint(p: IconProps) {
+  return <Svg {...p}><path d="M7 8V3h10v5" /><rect x="4" y="8" width="16" height="8" rx="1.5" /><path d="M7 14h10v7H7z" /></Svg>;
 }
-
 /** 导入 PPTX */
-export function IconImport(props: IconProps) {
-  return <Img src={iconImport} {...props} />;
+export function IconImport(p: IconProps) {
+  return <Svg {...p}><path d="M12 3v12M8 11l4 4 4-4" /><path d="M4 17v3a1 1 0 001 1h14a1 1 0 001-1v-3" /></Svg>;
 }
-
 /** 版式模板 */
-export function IconTemplate(props: IconProps) {
-  return <Img src={iconTemplate} {...props} />;
+export function IconTemplate(p: IconProps) {
+  return <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10" /></Svg>;
 }
-
 /** 导出 PPTX */
-export function IconPptx(props: IconProps) {
-  return <Img src={iconPptx} {...props} />;
+export function IconPptx(p: IconProps) {
+  return <Svg {...p}><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z" /><path d="M14 3v6h6M8 16h8M8 13h5" /></Svg>;
 }
-
 /** 文档 */
-export function IconDoc(props: IconProps) {
-  return <Img src={iconDoc} {...props} />;
+export function IconDoc(p: IconProps) {
+  return <Svg {...p}><path d="M6 3h9l4 4v14H6z" /><path d="M15 3v4h4M9 12h7M9 16h7" /></Svg>;
 }
-
-/** 新建（加号） */
-export function IconPlus(props: IconProps) {
-  return <Img src={iconPlus} {...props} />;
+/** 新建 */
+export function IconPlus(p: IconProps) {
+  return <Svg {...p}><path d="M12 5v14M5 12h14" /></Svg>;
 }
-
 /** 菜单 */
-export function IconMenu(props: IconProps) {
-  return <Img src={iconMenu} {...props} />;
+export function IconMenu(p: IconProps) {
+  return <Svg {...p}><path d="M4 7h16M4 12h16M4 17h16" /></Svg>;
 }
-
-/** 属性面板（滑杆） */
-export function IconSliders(props: IconProps) {
-  return <Img src={iconSliders} {...props} />;
+/** 属性面板 */
+export function IconSliders(p: IconProps) {
+  return <Svg {...p}><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="9" cy="6" r="2" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none" /><circle cx="8" cy="18" r="2" fill="currentColor" stroke="none" /></Svg>;
 }
-
 /** 帮助 */
-export function IconHelp(props: IconProps) {
-  return <Img src={iconHelp} {...props} />;
+export function IconHelp(p: IconProps) {
+  return <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 115 0c0 2-2.5 2-2.5 4" /><circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none" /></Svg>;
 }

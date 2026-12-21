@@ -1980,7 +1980,7 @@ html[data-ui-theme='dark'] .canvas-scroll { background: #11161a !important; }
 
 /* 2026-12-19 · 生图图标（img 版）：基线与暗色反相适配 */
 .ape-icon-img { display: inline-block; vertical-align: middle; flex: 0 0 auto; }
-html[data-ui-theme='dark'] .ape-icon-img { filter: invert(1) hue-rotate(180deg) brightness(1.15) saturate(0.85); }
+/* v3.9：图标改为 SVG + currentColor，暗色自动适配，不再需要反相滤镜 */
 
 /* DARK 补：v3.0 的批注面板（之前漏了暗色覆盖） */
 html[data-ui-theme='dark'] .comments-panel,
