@@ -502,6 +502,8 @@ interface SlideCtx {
   posterParts: ZipEntry[];
   /** v3.6.8：全局 poster 编号（跨页唯一，保证 mediaXml 与 zip 写入一致）。 */
   posterCounter: { value: number };
+  /** v3.10.2：对象进场动画的时间轴目标（nodeXml 依次 push；slideTimingXml 输出 p:timing）。 */
+  animTargets: Array<{ spid: number; anim: string; duration?: number; delay?: number }>;
 }
 
 /** 本页所有图片的 src（含组合内），按首次出现顺序去重。 */
@@ -525,6 +527,8 @@ const collectSlideImages = (slide: Slide, nodeById: Map<string, Node>): string[]
 
 const nodeXml = (node: Node, ctx: SlideCtx): string => {
   const sid = ctx.nextId.value++;
+  // v3.10.2：对象动画 → 时间轴目标（spid 与 cNvPr@id 同值）
+  if (node.anim) ctx.animTargets.push({ spid: sid, anim: node.anim, duration: node.animDuration, delay: node.animDelay });
   switch (node.type) {
     case 'text': return textXml(node as TextNode, ctx.doc, sid);
     case 'shape': return shapeXml(node as ShapeNode, ctx.doc, sid);
@@ -667,17 +671,53 @@ const REL_CORE = 'http://schemas.openxmlformats.org/package/2006/relationships/m
 const REL_APP = `${NS_R}/extended-properties`;
 
 /** v3.6.8：媒体播放控制（p:timing），让 主流演示程序 显示播放控件并点击播放。 */
-const mediaTimingXml = (targets: Array<{ spid: number; kind: 'video' | 'audio' }>): string => {
-  if (targets.length === 0) return '';
-  const mediaNodes = targets.map((t, i) => {
+/** v3.10.2：slide 级 p:timing —— 对象进场动画（mainSeq 序列）+ 媒体播放节点。 */
+const ANIM_PRESET: Record<string, number> = {
+  fadeIn: 10, slideUp: 2, zoomIn: 23, flyIn: 2, wipeIn: 22, bounceIn: 26, spinIn: 18, dropIn: 47,
+  pulse: 6, shake: 5, grow: 9, bounce: 26,
+  fadeOut: 10, flyOut: 2, shrinkOut: 23, wipeOut: 22,
+};
+const ANIM_CLASS: Record<string, 'entr' | 'emph' | 'exit'> = {
+  fadeIn: 'entr', slideUp: 'entr', zoomIn: 'entr', flyIn: 'entr', wipeIn: 'entr', bounceIn: 'entr', spinIn: 'entr', dropIn: 'entr',
+  pulse: 'emph', shake: 'emph', grow: 'emph', bounce: 'emph',
+  fadeOut: 'exit', flyOut: 'exit', shrinkOut: 'exit', wipeOut: 'exit',
+};
+
+const slideTimingXml = (ctx: SlideCtx): string => {
+  const anims = ctx.animTargets;
+  const media = ctx.mediaTargets;
+  if (anims.length === 0 && media.length === 0) return '';
+  const parts: string[] = [];
+  if (anims.length > 0) {
+    let id = 10;
+    const items = anims.map((t) => {
+      const preset = ANIM_PRESET[t.anim] ?? 10;
+      const cls = ANIM_CLASS[t.anim] ?? 'entr';
+      const dur = t.duration ?? 420;
+      const delay = t.delay ?? 0;
+      const a = id; id += 5;
+      const trans = cls === 'exit' ? 'out' : 'in';
+      return `<p:par><p:cTn id="${a}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>` +
+        `<p:par><p:cTn id="${a + 1}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>` +
+        `<p:par><p:cTn id="${a + 2}" presetID="${preset}" presetClass="${cls}" presetSubtype="0" fill="hold" nodeType="clickEffect">` +
+        `<p:stCondLst><p:cond delay="${delay}"/></p:stCondLst><p:childTnLst>` +
+        `<p:animEffect transition="${trans}" filter="fade"><p:cBhvr><p:cTn id="${a + 3}" dur="${dur}"/><p:tgtEl><p:spTgt spid="${t.spid}"/></p:tgtEl></p:cBhvr></p:animEffect>` +
+        `</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
+    }).join('');
+    parts.push(`<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${items}</p:childTnLst></p:cTn>` +
+      `<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>` +
+      `<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>`);
+  }
+  const mediaNodes = media.map((t, i) => {
     const tag = t.kind === 'audio' ? 'audio' : 'video';
     return `<p:${tag}${t.kind === 'audio' ? ' isNarration="0"' : ''}><p:cMediaNode vol="80000">` +
-      `<p:cTn id="${10 + i * 2}" fill="hold" display="0">` +
+      `<p:cTn id="${500 + i * 2}" fill="hold" display="0">` +
       `<p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn>` +
       `<p:tgtEl><p:spTgt spid="${t.spid}"/></p:tgtEl></p:cMediaNode></p:${tag}>`;
   }).join('');
+  if (mediaNodes) parts.push(mediaNodes);
   return `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">` +
-    `<p:childTnLst>${mediaNodes}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
+    `<p:childTnLst>${parts.join('')}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
 };
 
 const slideXml = (slide: Slide, doc: Doc, ctx: SlideCtx): string => {
@@ -687,7 +727,7 @@ const slideXml = (slide: Slide, doc: Doc, ctx: SlideCtx): string => {
   return xmlDecl + `<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" xmlns:p14="${NS_P14}">` +
     `<p:cSld name="${esc('APESLIDE:' + slide.id)}">${bg}${slideSpTree(slide, ctx)}</p:cSld>` +
     '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>' +
-    mediaTimingXml(ctx.mediaTargets) + '</p:sld>';
+    slideTimingXml(ctx) + '</p:sld>';
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -836,6 +876,7 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
       doc, nodeById, mediaIndex, relBase: 1, nextId: { value: 2 }, unknown,
       chartRels: [], chartParts: [], chartCount,
       mediaRels: [], embeddedByNode, mediaTargets: [], posterParts: [], posterCounter,
+      animTargets: [],
     };
     enc(`ppt/slides/slide${si + 1}.xml`, slideXml(slide, doc, ctx));
 

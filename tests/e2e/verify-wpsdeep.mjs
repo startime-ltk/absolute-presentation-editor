@@ -8,6 +8,9 @@
  */
 import { suite, check } from './runner.mjs';
 import { sleep } from './cdp.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { docOf, docOfSlides, textNode, shape, tableNode } from './fixtures.mjs';
 
 const centerOf = (c, id) => c.eval(`(() => {
@@ -263,5 +266,26 @@ export async function runWpsDeep(c) {
     const applied2 = await c.getDoc();
     const tn2 = applied2.slides[0].nodes.find((n) => n.placeholder === 'title');
     check('W-27 套用版式 → 标题占位符 box 用母版覆盖', !!tn2 && Math.round(tn2.box.x) === 111, { x: tn2?.box.x });
+
+    // ── PPTX 动画时间轴导出 ─────────────────────────────────────────────
+    await c.loadDoc(docOf([{ ...textNode('AT', 120, 100, 600, 80, '动画导出'), anim: 'fadeIn', animDuration: 500, animDelay: 200 }]));
+    await sleep(300);
+    await c.eval(`(() => { window.__wpsdeepPptx = null; if (!window.__wpsdeepPptxPatch) { window.__wpsdeepPptxPatch = true; const orig = URL.createObjectURL; URL.createObjectURL = function (b) { window.__wpsdeepPptx = b; return orig.call(URL, b); }; } return true; })()`);
+    await c.clickSel('[data-export-pptx="true"]');
+    let p64 = null;
+    for (let i = 0; i < 60 && !p64; i += 1) {
+      p64 = await c.eval(`(async () => { if (!window.__wpsdeepPptx) return null; const u = new Uint8Array(await window.__wpsdeepPptx.arrayBuffer()); let s = ''; for (let k = 0; k < u.length; k += 1) s += String.fromCharCode(u[k]); return btoa(s); })()`).catch(() => null);
+      if (!p64) await sleep(200);
+    }
+    if (p64) {
+      const txt = Buffer.from(p64, 'base64').toString('utf8');
+      check('W-28 导出的 PPTX 含 p:timing 与 animEffect', txt.includes('<p:timing>') && txt.includes('animEffect'), { hasTiming: txt.includes('<p:timing>') });
+      check('W-29 动画 timing 有 presetClass=entr 与 spTgt spid', /presetClass="entr"/.test(txt) && /p:spTgt spid="\d+"/.test(txt));
+      check('W-30 动画时长/延迟写入 p:cTn dur 与 p:cond delay', txt.includes('dur="500"') && txt.includes('delay="200"'));
+    } else {
+      check('W-28 导出的 PPTX 含 p:timing 与 animEffect', false);
+      check('W-29 动画 timing 有 presetClass=entr 与 spTgt spid', false);
+      check('W-30 动画时长/延迟写入 p:cTn dur 与 p:cond delay', false);
+    }
   });
 }

@@ -1351,3 +1351,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - DocMaster.placeholders[role].box 新增（{x,y,w,h}），serialize 归一
 - applyLayout 套版式时用 box 覆盖生成节点位置；Inspector 占位符面板每角色加 X/Y/W/H 四个 NumField（默认读当前页同角色占位符 box）
 - e2e 414/414（W-26/27）
+
+**五十五节 · v3.10.2 PPTX 动画时间轴导出（2026-12-21）**
+
+- SlideCtx.animTargets：nodeXml 遇到 node.anim 即记录 spid/anim/duration/delay
+- slideTimingXml：把对象动画写成 p:timing 的 mainSeq p:seq（clickEffect par，presetClass/presetID + animEffect transition in/out + dur/delay），与媒体 p:timing 合并（媒体 cTn id 500 起避免冲突）
+- e2e 417/417（W-28/29/30：p:timing/animEffect/presetClass/spid/dur/delay）

@@ -1,3 +1,8 @@
+## v3.10.2（2026-12-21）· PPTX 动画时间轴导出
+
+- 对象进场动画写入 p:timing（mainSeq seq / presetClass / animEffect / dur / delay）
+- 与媒体 p:timing 合并
+- e2e 417/417
 ## v3.10.1（2026-12-21）· 母版占位符位置/尺寸
 
 - 母版占位符可设置 X/Y/W/H 并套版式时生效
