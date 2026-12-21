@@ -325,6 +325,9 @@ export default function Inspector() {
             <summary className="insp-title">占位符样式（套用版式时生效）</summary>
             {(['title', 'subtitle', 'body'] as const).map((role) => {
               const slot = master?.placeholders?.[role] ?? {};
+              // v3.10.1：默认读当前页同角色占位符的 box，编辑即存为母版覆盖
+              const curBox = nodes.find((n) => (n as { placeholder?: string }).placeholder === role)?.box;
+              const bx = slot.box ?? curBox;
               return (
                 <div key={role} className="master-ph-row" data-master-ph={role}>
                   <span className="master-ph-label">{role === 'title' ? '标题' : role === 'subtitle' ? '副标题' : '正文'}</span>
@@ -354,6 +357,12 @@ export default function Inspector() {
                         {a === 'left' ? '左' : a === 'center' ? '中' : '右'}
                       </button>
                     ))}
+                  </div>
+                  <div className="grid2">
+                    <NumField label="X" value={bx?.x ?? 0} min={0} onCommit={(v) => setPlaceholderField(role, { box: { ...(bx ?? { x: 0, y: 0, w: 1, h: 1 }), x: v } })} />
+                    <NumField label="Y" value={bx?.y ?? 0} min={0} onCommit={(v) => setPlaceholderField(role, { box: { ...(bx ?? { x: 0, y: 0, w: 1, h: 1 }), y: v } })} />
+                    <NumField label="宽" value={bx?.w ?? 0} min={1} onCommit={(v) => setPlaceholderField(role, { box: { ...(bx ?? { x: 0, y: 0, w: 1, h: 1 }), w: v } })} />
+                    <NumField label="高" value={bx?.h ?? 0} min={1} onCommit={(v) => setPlaceholderField(role, { box: { ...(bx ?? { x: 0, y: 0, w: 1, h: 1 }), h: v } })} />
                   </div>
                 </div>
               );

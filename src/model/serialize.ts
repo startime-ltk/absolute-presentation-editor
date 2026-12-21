@@ -570,6 +570,15 @@ const normalizeMaster = (raw: unknown): DocMaster | undefined => {
       if (typeof v.align === 'string') slot.align = oneOf(v.align, ['left', 'center', 'right'] as const, 'left');
       const bold = bool(v.bold);
       if (bold !== undefined) slot.bold = bold;
+      // v3.10.1：占位符框位置/大小覆盖
+      const b = asRecord(v.box);
+      const bx = finiteNum(b.x);
+      const by = finiteNum(b.y);
+      const bw = finiteNum(b.w);
+      const bh = finiteNum(b.h);
+      if (bx !== undefined && by !== undefined && bw !== undefined && bh !== undefined && bw > 0 && bh > 0) {
+        slot.box = { x: Math.round(bx), y: Math.round(by), w: Math.max(1, Math.round(bw)), h: Math.max(1, Math.round(bh)) };
+      }
       ph[role] = slot;
     }
     if (Object.keys(ph).length > 0) master.placeholders = ph;

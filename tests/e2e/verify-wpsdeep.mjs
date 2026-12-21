@@ -246,5 +246,22 @@ export async function runWpsDeep(c) {
     const edited = saAfter.slides[0].nodes.find((n) => n.id === firstInput);
     check('W-25 编辑 SmartArt 数据 → 子节点文本落盘',
       !!edited && edited.runs?.some((r) => r.t === '新步骤'), { text: edited?.runs?.map((r) => r.t) });
+
+    // ── 母版占位符位置（box 覆盖）────────────────────────────────────────
+    await c.loadDoc(docOf([textNode('MB', 120, 100, 600, 80, '占位')]));
+    await sleep(300);
+    await c.eval(`(()=>{const d=document.querySelector('[data-master-placeholders]');if(d)d.open=true})()`);
+    await sleep(150);
+    const xInput = await c.eval(`(()=>{const el=document.querySelectorAll('[data-master-ph="title"] .num-input')[1]; if(el){el.focus();return true}return false})()`);
+    if (xInput) { await c.key('a', 'KeyA', 65, 2); await c.type('111'); await c.key('Tab', 'Tab', 9); await sleep(400); }
+    const mdoc = await c.getDoc();
+    check('W-26 母版占位符 X 覆盖落盘', mdoc.master?.placeholders?.title?.box?.x === 111, { box: mdoc.master?.placeholders?.title?.box });
+    await c.eval(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim().startsWith('版式'));b&&b.click();return true})()`);
+    await sleep(300);
+    await c.eval(`(()=>{const l=document.querySelector('[data-layout="cover"]');if(l)l.click();return true})()`);
+    await sleep(600);
+    const applied2 = await c.getDoc();
+    const tn2 = applied2.slides[0].nodes.find((n) => n.placeholder === 'title');
+    check('W-27 套用版式 → 标题占位符 box 用母版覆盖', !!tn2 && Math.round(tn2.box.x) === 111, { x: tn2?.box.x });
   });
 }

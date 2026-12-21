@@ -470,11 +470,13 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
       if (n.type !== 'text') return n;
       const role = i === 0 ? 'title' : i === 1 ? 'subtitle' : 'body';
       const base = { ...(n as TextNode), placeholder: role };
-      // v3.7.1：应用母版占位符样式覆盖（字号/颜色/对齐/粗体）。
+      // v3.7.1：应用母版占位符样式覆盖（字号/颜色/对齐/粗体）。v3.10.1：box 覆盖（位置/大小）。
       const ov = state.doc.master?.placeholders?.[role];
-      if (ov) {
+      if (!ov) return base;
+      const withBox = ov.box ? { ...base, box: { ...ov.box } } : base;
+      if (ov.size !== undefined || ov.color !== undefined || ov.align !== undefined || ov.bold !== undefined) {
         return {
-          ...base,
+          ...withBox,
           style: {
             ...base.style,
             ...(ov.size !== undefined ? { size: ov.size } : {}),
@@ -484,7 +486,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
           },
         };
       }
-      return base;
+      return withBox;
     });
     const slides = state.doc.slides.map((s) =>
       s.id === slide.id ? { ...s, nodes: marked, layout } : s,

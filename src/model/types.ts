@@ -187,6 +187,8 @@ export interface DocMaster {
     color?: string;
     align?: 'left' | 'center' | 'right';
     bold?: boolean;
+    /** v3.10.1：占位符框位置/大小覆盖（套用版式时替换生成节点的 box）。 */
+    box?: { x: number; y: number; w: number; h: number };
   }>;
 }
 

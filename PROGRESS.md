@@ -1345,3 +1345,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 菜单标签 8→4：开始 / 插入 / 视图 / 放映
 - 文档同步：README 已知限制更新（图表导入/媒体真嵌入已支持）、BACKLOG 加第八节回归
 - e2e 412/412
+
+**五十四节 · v3.10.1 母版占位符位置/尺寸编辑（2026-12-21）**
+
+- DocMaster.placeholders[role].box 新增（{x,y,w,h}），serialize 归一
+- applyLayout 套版式时用 box 覆盖生成节点位置；Inspector 占位符面板每角色加 X/Y/W/H 四个 NumField（默认读当前页同角色占位符 box）
+- e2e 414/414（W-26/27）
