@@ -925,6 +925,8 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
 
   return (
     <header className="ape-topbar ape-topbar">
+      {/* v3.9.2：双层工具区 —— 第一层：文档标签 + 菜单标签同行 */}
+      <div className="ape-topstrip">
       {/* APE 工具条第一层：文档标签栏（文件名 + 新建 +） */}
       <div className="ape-tabbar">
         <button type="button" className="ape-tabbar-menu" title="文件菜单">
@@ -964,7 +966,8 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
           </button>
         ))}
       </div>
-      {/* APE 工具条第三层：Ribbon 功能区（原有按钮结构完全保留，data-* 与序号不变；「开始」显示全部） */}
+      </div>
+      {/* APE 工具条第二层：Ribbon 功能区（原有按钮结构完全保留，data-* 与序号不变；「开始」显示全部） */}
       <div className="ape-ribbon" data-active-tab={activeTab}>
       {desktop ? (
         <div className="tb-group" data-desktop-only="true" data-ribbon-group="文件">

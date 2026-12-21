@@ -71,15 +71,17 @@ body {
 }
 
 /* 第一层：文档标签栏 */
+/* v3.9.2：双层工具区第一层 —— 文档标签 + 菜单标签同行 */
+.ape-topstrip { flex: 0 0 34px; height: 34px; display: flex; align-items: stretch; gap: 4px; padding: 0 8px; background: #e8e8e8; border-bottom: 1px solid #dcdcdc; }
 .ape-tabbar {
-  flex: 0 0 32px;
-  height: 32px;
+  flex: 0 0 auto;
+  height: 100%;
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 8px;
-  background: #e8e8e8;
-  border-bottom: 1px solid #dcdcdc;
+  padding: 0;
+  background: transparent;
+  border-bottom: none;
 }
 .ape-tabbar-menu,
 .ape-tabbar-add {
@@ -115,16 +117,17 @@ body {
 /* APE 风：文件名已在文档标签栏展示，隐藏右上角重复的标题 */
 .ape-topbar .tb-title { display: none; }
 
-/* 第二层：菜单标签行 */
+/* 第二层：菜单标签行（v3.9.2 并入 topstrip 第一层同行） */
 .ape-menubar {
-  flex: 0 0 28px;
-  height: 28px;
+  flex: 1 1 auto;
+  height: 100%;
   display: flex;
   align-items: stretch;
   gap: 0;
-  padding: 0 8px;
-  background: #fff;
-  border-bottom: 1px solid #e5e5e5;
+  padding: 0 0 0 8px;
+  background: transparent;
+  border-bottom: none;
+  justify-content: flex-end;
 }
 .ape-menutab {
   flex: 0 0 auto;
@@ -1901,7 +1904,7 @@ html[data-ui-theme='dark'] {
   color-scheme: dark;
 }
 html[data-ui-theme='dark'] body { background: var(--paper); color: var(--ink); }
-html[data-ui-theme='dark'] .ape-tabbar { background: #191f23; border-bottom-color: #303a41; }
+html[data-ui-theme='dark'] .ape-topstrip { background: #191f23; border-bottom-color: #303a41; }
 html[data-ui-theme='dark'] .ape-doctab--on,
 html[data-ui-theme='dark'] .ape-menubar,
 html[data-ui-theme='dark'] .ape-ribbon,
@@ -1931,6 +1934,9 @@ html[data-ui-theme='dark'] .spellcheck-item,
 html[data-ui-theme='dark'] .shortcut-dialog,
 html[data-ui-theme='dark'] .thumb-frame { background: var(--paper-2); }
 html[data-ui-theme='dark'] .canvas-scroll { background: #11161a !important; }
+/* v3.9.2：合并后 tabbar/menubar 透明，由 topstrip 提供底色（在 big list 之后覆盖） */
+html[data-ui-theme='dark'] .ape-tabbar,
+html[data-ui-theme='dark'] .ape-menubar { background: transparent; }
 
 /* ── GAP3D：幻灯片批注 / 评论面板 ─────────────────────────────────────────── */
 .comments-panel {

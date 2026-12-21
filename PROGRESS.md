@@ -1330,3 +1330,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 空状态插画 EmptyState 从 PNG 换为原创 SVG（冷灰纸卡 + 青色图表块 + 直尺铅笔）
 - 旧 PNG 图标文件保留未删（未引用，可后续清理）
 - e2e 412/412
+
+**五十二节 · v3.9.2 双层工具区 + 清理旧 PNG（2026-12-21）**
+
+- 顶栏从三层（文档标签栏 / 菜单标签行 / Ribbon）改为双层：文档标签与菜单标签同行（.ape-topstrip 34px），下接 Ribbon
+- 菜单标签靠右排布（justify-content:flex-end）；暗色 topstrip 底色 #191f23
+- 删除已无引用的旧 PNG 图标 31 个 + empty-state.png（icons.tsx 已全 SVG）
+- e2e 412/412
