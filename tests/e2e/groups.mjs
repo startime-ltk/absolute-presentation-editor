@@ -26,6 +26,7 @@ import { runNesting } from './verify-nesting.mjs';
 import { runViewTools } from './verify-viewtools.mjs';
 import { runZoomFit } from './verify-zoomfit.mjs';
 import { runMinimap } from './verify-minimap.mjs';
+import { runDeep } from './verify-deep.mjs';
 import { runChart } from './verify-chart.mjs';
 import { openTarget, sleep } from './cdp.mjs';
 import {
@@ -523,6 +524,9 @@ export async function runGroups(c) {
 
   // ── MINIMAP：鹰眼导航图（v3.4.2）────────────────────────────────────────────
   await runMinimap(c);
+
+  // ── DEEP：功能深度扩展（v3.5）───────────────────────────────────────────────
+  await runDeep(c);
 
   check('全程零未捕获异常 / 零 console.error', realProblems(problems).length === 0, { problems: realProblems(problems).slice(0, 6) });
   void tableOf;

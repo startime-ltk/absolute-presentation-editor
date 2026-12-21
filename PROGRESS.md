@@ -1220,3 +1220,13 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 图表：ChartNode.chart 3→7 种（+column/barH/area/donut）；chartLayout 复用 bar/line/pie 分支 + area 填充、donut 中心遮盖；ChartSection 折叠区 4 个 data-chart-type-ext
 - 关键教训：新增按钮默认不能挤占 Inspector 垂直空间——首版折叠动画块把表格合并按钮挤到可视区外，G3 三条断言挂；改用 details 折叠后恢复
 - 验收：tsc 0 / build:desktop 0 / e2e 375/375；实测新按钮落盘正确
+
+**三十七节 · v3.5.0 收尾：e2e 覆盖 / 清理 / unslop 审计（2026-12-21）**
+
+- e2e：新增 verify-deep.mjs 13 条断言锁定 v3.5 的 40 个扩展按钮（动画13/形状15/切换8/图表4），接入 groups.mjs；总数 375→388/388
+- 清理项目根 6 个 temp-*.mjs 一次性脚本
+- 真机走查：CUA 启动 C:\APE\APE.exe 进程启动即退出（沙箱无法运行 Electron），未完成；需用户本人桌面确认
+- unslop 审计：按 signs.md 九组审计，结论 polish mode（轻 slop），仅 2 处小修：
+  1) 版式模板 title「一键套到当前页」→「套用到当前页」（去轻微套话）
+  2) 页面态「更多切换效果」折叠标题上方补 8px（只作用于页面态，不影响对象态表格按钮）
+- 验收：tsc 0 / build 0 / e2e 388/388

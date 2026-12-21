@@ -2091,6 +2091,8 @@ html[data-ui-theme='dark'] .canvas-minimap { background: var(--paper-2); }
 .anim-ext-details > summary { cursor: pointer; list-style: none; }
 .anim-ext-details > summary::-webkit-details-marker { display: none; }
 .anim-ext-details[open] { padding-top: 8px; padding-bottom: 8px; }
+/* 页面态「更多切换效果」标题与上方按钮组拉开 8px（只作用于页面态，不动对象态表格按钮位置） */
+[data-transition-ext-section] > summary { margin-top: 8px; }
 .anim-ext-group { margin-bottom: 6px; }
 .anim-ext-cat { color: var(--ink-3); font-size: 10px; margin-bottom: 3px; letter-spacing: 0.4px; }
 

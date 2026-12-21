@@ -1192,7 +1192,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
             }
             setLayoutPanel(true);
           }}
-          title="插入 · 版式模板：一键套到当前页（替换本页 nodes，可 Ctrl+Z 撤销）"
+          title="插入 · 版式模板：套用到当前页（替换本页 nodes，可 Ctrl+Z 撤销）"
           aria-haspopup="menu"
           aria-expanded={layoutPanel}
         >
