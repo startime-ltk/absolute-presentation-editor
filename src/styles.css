@@ -99,6 +99,7 @@ body {
 }
 .ape-tabbar-menu:hover,
 .ape-tabbar-add:hover { background: #dcdcdc; color: var(--bar-ink); }
+.ape-tabbar-menu--on { background: #dcdcdc; color: var(--bar-ink); }
 .ape-doctab {
   flex: 0 1 auto;
   max-width: 280px;
@@ -113,7 +114,8 @@ body {
 }
 .ape-doctab--on { background: #fff; border: 1px solid #dcdcdc; border-bottom-color: #fff; }
 .ape-doctab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
-.ape-doctab-close { margin-left: auto; color: var(--bar-ink-2); font-size: 14px; cursor: default; }
+.ape-doctab-close { margin-left: auto; color: var(--bar-ink-2); font-size: 14px; cursor: pointer; }
+.ape-doctab-close:hover { color: var(--accent); }
 /* APE 风：文件名已在文档标签栏展示，隐藏右上角重复的标题 */
 .ape-topbar .tb-title { display: none; }
 

@@ -170,8 +170,8 @@ export async function runGap2B(c) {
     await sleep(250);
 
     const presets = await c.eval(`Array.from(document.querySelectorAll('[data-theme-preset]')).map((el) => el.getAttribute('data-theme-preset'))`);
-    check('GAP2B-14 主题色板旁出现 4 套预设（default/warm/teal/mono）',
-      JSON.stringify(presets) === JSON.stringify(['default', 'warm', 'teal', 'mono']), { presets });
+    check('GAP2B-14 主题色板旁出现 8 套预设（default/warm/teal/mono/indigo/rose/forest/amber）',
+      JSON.stringify(presets) === JSON.stringify(['default', 'warm', 'teal', 'mono', 'indigo', 'rose', 'forest', 'amber']), { presets });
 
     const shapeColor = () => c.eval(`(() => {
       const el = document.querySelector('[data-node-id="SH"] [data-shape]');

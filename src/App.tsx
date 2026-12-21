@@ -160,7 +160,7 @@ export default function App() {
 
   return (
     <div className="ape-app">
-      <TopBar onPresent={openPresent} onPresentFromCurrent={presentFromCurrent} />
+      <TopBar onPresent={openPresent} onPresentFromCurrent={presentFromCurrent} onShortcutHelp={openShortcutHelp} />
       <div className="ape-body">
         {viewMode === 'sorter' ? (
           <SlideSorter onBack={() => setViewMode('normal')} />

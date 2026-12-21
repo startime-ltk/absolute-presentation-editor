@@ -287,5 +287,25 @@ export async function runWpsDeep(c) {
       check('W-29 动画 timing 有 presetClass=entr 与 spTgt spid', false);
       check('W-30 动画时长/延迟写入 p:cTn dur 与 p:cond delay', false);
     }
+
+    // ── 文件菜单（原来是无 onClick 的空壳）─────────────────────────────
+    await c.loadDoc(docOf([textNode('FM', 120, 100, 600, 80, '文件菜单')]));
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-file-menu-trigger="true"]').click()`);
+    await sleep(200);
+    const fmCount = await c.eval(`document.querySelectorAll('[data-file-menu-item]').length`);
+    check('W-31 文件菜单按钮 → 下拉出现 ≥10 项', fmCount >= 10, { fmCount });
+    const fmKeys = await c.eval(`Array.from(document.querySelectorAll('[data-file-menu-item]')).map(e=>e.getAttribute('data-file-menu-item')).join(',')`);
+    check('W-32 文件菜单含 新建/打开/保存/另存为/导入/导出/打印', /new/.test(fmKeys) && /open/.test(fmKeys) && /save/.test(fmKeys) && /export-pptx/.test(fmKeys) && /print/.test(fmKeys), { fmKeys });
+    await c.eval(`document.querySelector('[data-file-menu-item="save"]').click()`);
+    await sleep(200);
+    check('W-33 点菜单项后菜单关闭', !(await c.eval(`!!document.querySelector('[data-file-menu]')`)));
+
+    // ── 文档标签 × 关闭（原来无 handler）──────────────────────────────
+    const beforeClose = (await c.getDoc()).slides[0].nodes.length;
+    await c.eval(`document.querySelector('.ape-doctab-close').click()`);
+    await sleep(400);
+    const afterClose = (await c.getDoc()).slides[0].nodes.length;
+    check('W-34 文档标签 × → 清空为新建空白（节点数 0）', beforeClose > 0 && afterClose === 0, { beforeClose, afterClose });
   });
 }

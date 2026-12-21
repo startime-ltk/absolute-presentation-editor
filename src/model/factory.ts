@@ -121,6 +121,34 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
       { latin: 'Georgia', cjk: 'Noto Sans SC' },
     ),
   },
+  {
+    id: 'indigo',
+    label: '靛蓝',
+    theme: presetTheme({
+      bg: '#f8f9ff', text: '#1a1b3a', accent: '#4338ca', muted: '#6a6f8a',
+    }),
+  },
+  {
+    id: 'rose',
+    label: '玫红',
+    theme: presetTheme({
+      bg: '#fff8fa', text: '#2a1a20', accent: '#b83262', muted: '#8a6a76',
+    }),
+  },
+  {
+    id: 'forest',
+    label: '森绿',
+    theme: presetTheme({
+      bg: '#f6fbf5', text: '#16241a', accent: '#2f7d32', muted: '#5f7a61',
+    }),
+  },
+  {
+    id: 'amber',
+    label: '琥珀',
+    theme: presetTheme({
+      bg: '#fffdf5', text: '#241d0f', accent: '#a16207', muted: '#7d7152',
+    }),
+  },
 ];
 
 /** 复制一份默认文本样式。 */

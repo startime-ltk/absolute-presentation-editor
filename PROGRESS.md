@@ -1357,3 +1357,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - SlideCtx.animTargets：nodeXml 遇到 node.anim 即记录 spid/anim/duration/delay
 - slideTimingXml：把对象动画写成 p:timing 的 mainSeq p:seq（clickEffect par，presetClass/presetID + animEffect transition in/out + dur/delay），与媒体 p:timing 合并（媒体 cTn id 500 起避免冲突）
 - e2e 417/417（W-28/29/30：p:timing/animEffect/presetClass/spid/dur/delay）
+
+**五十六节 · v3.11.0 内容完善第一批（2026-12-21）**
+
+- 文件菜单（空壳 → 真菜单）：FileMenu 组件，10 项（新建/打开/保存/另存为/导入 PPTX/导出 PPTX/导出 HTML/导出静态版/打印/快捷键一览），fixed 定位、外点/Esc 关闭
+- 文档标签 × 关闭按钮（空壳 → 可用）：清空为新建空白
+- 主题预设 4 → 8：新增 靛蓝 indigo / 玫红 rose / 森绿 forest / 琥珀 amber（GAP2B-14 断言同步）
+- e2e 421/421（W-31..34）

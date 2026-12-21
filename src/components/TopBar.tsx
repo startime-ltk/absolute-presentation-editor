@@ -21,6 +21,7 @@ import { exportDocToPptx, pptxFileName } from '../export/pptx';
 import { importPptx } from '../import/pptx';
 import { SHAPE_LIBRARY, SHAPE_LIBRARY_EXT } from './NodeView';
 import FindReplaceDialog from './FindReplaceDialog';
+import FileMenu from './FileMenu';
 import NotesPanel from './NotesPanel';
 import { isDesktop } from '../storage/adapter';
 import { setCurrentPath } from '../storage/desktop';
@@ -100,9 +101,11 @@ export interface TopBarProps {
   onPresent: () => void;
   /** 从当前页开始放映（当页播放）。 */
   onPresentFromCurrent: () => void;
+  /** v3.10.3：文件菜单里的「快捷键一览」入口（App 持有对话框状态）。 */
+  onShortcutHelp?: () => void;
 }
 
-export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps) {
+export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp }: TopBarProps) {
   const page = useDocStore((s) => s.doc.page);
   const title = useDocStore((s) => s.doc.meta.title);
   const setTitle = useDocStore((s) => s.setTitle);
@@ -873,13 +876,29 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
       <div className="ape-topstrip">
       {/* APE 工具条第一层：文档标签栏（文件名 + 新建 +） */}
       <div className="ape-tabbar">
-        <button type="button" className="ape-tabbar-menu" title="文件菜单">
-          <IconMenu size={16} />
-        </button>
+        <FileMenu
+          onNew={() => { forceSaveAs.current = true; setCurrentPath(null); resetDoc(); }}
+          onOpen={() => void onOpenApe()}
+          onSave={() => void onSaveApe(false)}
+          onSaveAs={() => void onSaveApe(true)}
+          onImportPptx={() => pptxFileRef.current?.click()}
+          onExportPptx={() => onExportPptx()}
+          onExportHtml={() => void onExport()}
+          onExportStatic={() => void onExportStatic()}
+          onPrint={() => setPrintPanel(true)}
+          onShortcutHelp={onShortcutHelp}
+        />
         <div className="ape-doctab ape-doctab--on">
           <IconDoc size={15} />
           <span className="ape-doctab-name" title={`${title}（点击可改名）`} onClick={beginTitleEdit}>{title}</span>
-          <span className="ape-doctab-close" title="关闭文档">×</span>
+          <span
+            className="ape-doctab-close"
+            title="关闭文档（清空为新建空白，可 Ctrl+Z 撤销）"
+            role="button"
+            tabIndex={0}
+            onClick={(e) => { e.stopPropagation(); forceSaveAs.current = true; setCurrentPath(null); resetDoc(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); forceSaveAs.current = true; setCurrentPath(null); resetDoc(); } }}
+          >×</span>
         </div>
         <button
           type="button"
