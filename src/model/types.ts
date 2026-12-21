@@ -23,7 +23,14 @@ export interface BaseNode {
   parentId?: ID | null;  // 组合用扁平结构
   locked?: boolean;
   opacity?: number;
-  anim?: 'fadeIn' | 'slideUp' | 'zoomIn';   // GAP1C：进入动画（可选，默认无）
+  /**
+   * 进场 / 强调 / 退出动画（可选，默认无）。
+   * 原有 3 种（fadeIn/slideUp/zoomIn）保持兼容；v3.5 按 WPS 深度扩展为三类共 16 种。
+   */
+  anim?: 'fadeIn' | 'slideUp' | 'zoomIn'
+    | 'flyIn' | 'wipeIn' | 'bounceIn' | 'spinIn' | 'dropIn'
+    | 'pulse' | 'shake' | 'grow' | 'bounce'
+    | 'fadeOut' | 'flyOut' | 'shrinkOut' | 'wipeOut';
   link?: string;                            // GAP3C：超链接（http/https 或 #slide-N；可选，默认无）
 }
 
@@ -50,7 +57,11 @@ export interface ImageNode extends BaseNode {
 
 export interface ShapeNode extends BaseNode {
   type: 'shape';
-  shape: 'rect' | 'ellipse' | 'triangle' | 'diamond' | 'hexagon' | 'star5' | 'arrowRight' | 'arrowLeft' | 'arrowUp' | 'arrowDown' | 'chevron' | 'callout' | 'cross' | 'trapezoid' | 'parallelogram' | 'cylinder' | 'cloud';
+  shape: 'rect' | 'ellipse' | 'triangle' | 'diamond' | 'hexagon' | 'star5' | 'arrowRight' | 'arrowLeft' | 'arrowUp' | 'arrowDown' | 'chevron' | 'callout' | 'cross' | 'trapezoid' | 'parallelogram' | 'cylinder' | 'cloud'
+    // v3.5：按 WPS 深度扩展（原 17 种保持兼容）
+    | 'pentagon' | 'heptagon' | 'octagon' | 'star4' | 'star6' | 'star8'
+    | 'arrowLeftRight' | 'arrowUpDown' | 'chevronRight' | 'chevronLeft'
+    | 'roundRect' | 'roundTriangle' | 'donut' | 'lightning' | 'heart';
   fill: string;
   stroke?: string;
   strokeWidth?: number;
@@ -93,7 +104,7 @@ export interface TableNode extends BaseNode {
 
 export interface ChartNode extends BaseNode {
   type: 'chart';
-  chart: 'bar' | 'line' | 'pie';       // 柱状 / 折线 / 饼
+  chart: 'bar' | 'line' | 'pie' | 'column' | 'barH' | 'area' | 'donut';   // 柱状/折线/饼 + v3.5 扩展
   data: Array<{ label: string; value: number }>;
   color?: string;                       // 主色，可主题引用（默认 '@accent'）
   showValues?: boolean;                 // 柱顶显示数值
@@ -117,7 +128,8 @@ export interface Slide {
   nodes: Node[];   // 扁平列表，子节点用 parentId 指向父节点
   bg?: string | null;
   notes?: string;  // GAP3：演讲者备注（可选，旧文档没有该字段照常打开）
-  transition?: 'fade' | 'slide';   // GAP1C：页切换效果（可选，默认 none）
+  transition?: 'fade' | 'slide'
+    | 'wipe' | 'zoom' | 'flip' | 'cube' | 'rotate' | 'blur' | 'split' | 'dissolve';   // v3.5 扩展
   section?: string;                // GAP2C：幻灯片段名（可选；相邻同 section 即一节）
   rehearsalMs?: number;            // GAP3B：排练计时（该页排练耗时，毫秒；可选，只有正数才落盘）
   comments?: SlideComment[];       // GAP3D：批注 / 评论（可选；旧文档没有该字段照常打开）

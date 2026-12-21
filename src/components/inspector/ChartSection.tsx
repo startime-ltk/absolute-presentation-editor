@@ -66,6 +66,25 @@ export default function ChartSection({ node, theme, onPatch }: ChartSectionProps
           ))}
         </div>
       </div>
+      {/* v3.5：扩展图表类型（折叠，新 data 名，不影响原 3 按钮断言） */}
+      <details className="anim-ext-details" data-chart-ext-section="true">
+        <summary className="field-label" style={{ cursor: 'pointer' }}>更多类型</summary>
+        <div className="seg-row" style={{ marginTop: 6 }}>
+          {([
+            ['column', '柱状'], ['barH', '横向条形'], ['area', '面积'], ['donut', '环形'],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={node.chart === key ? 'seg seg--on' : 'seg'}
+              data-chart-type-ext={key}
+              onClick={() => onPatch({ chart: key })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </details>
       <div className="field-row" style={{ alignItems: 'flex-start' }}>
         <span className="field-label" style={{ paddingTop: 4 }}>数据</span>
         <textarea

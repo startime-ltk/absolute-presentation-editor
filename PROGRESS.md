@@ -1211,3 +1211,12 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - CanvasMinimap.tsx：仅在 zoom > 1.05 显示；读 canvas-scroll 的 scrollLeft/Top 换算文档坐标视口框；点击/拖动缩略图跳转视口
 - 复用 ThumbNode 渲染（与缩略图逐像素一致）；零侵入（DOM 查询取滚动容器，不引入新 ref）
 - 验收：tsc 0 / build:desktop 0 / e2e 375/375（新增 MINIMAP 5 条）
+
+**三十六节 · v3.5：按 WPS 功能深度扩展动画/形状/切换/图表（2026-12-21）**
+
+- 动画：anim 联合类型 3→16 种（+进入5/强调4/退出4）；NODE_ANIM_CSS 加 13 组 keyframes（编辑器与导出共用）；Inspector 原 4 按钮不动，新「更多动画」折叠区 13 个 data-anim-ext
+- 形状：ShapeNode.shape 17→32 种（+15）；SHAPE_LIBRARY_EXT + clip-path 单一真源；PPTX 映射补全（新形状映射到 OOXML prst，反向映射只取原 17 种避免覆盖）；形状面板「更多形状」折叠区 15 个 data-shape-ext
+- 切换：Slide.transition 2→10 种（+8）；SLIDE_TRANSITION_CSS 加 8 组 keyframes；Inspector「更多切换」折叠区 8 个 data-transition-ext
+- 图表：ChartNode.chart 3→7 种（+column/barH/area/donut）；chartLayout 复用 bar/line/pie 分支 + area 填充、donut 中心遮盖；ChartSection 折叠区 4 个 data-chart-type-ext
+- 关键教训：新增按钮默认不能挤占 Inspector 垂直空间——首版折叠动画块把表格合并按钮挤到可视区外，G3 三条断言挂；改用 details 折叠后恢复
+- 验收：tsc 0 / build:desktop 0 / e2e 375/375；实测新按钮落盘正确

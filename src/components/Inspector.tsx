@@ -77,13 +77,13 @@ export default function Inspector() {
     { id: 'zoomIn', label: '缩放' },
   ];
 
-  const currentTransition: 'none' | 'fade' | 'slide' = slide?.transition ?? 'none';
+  const currentTransition = slide?.transition ?? 'none';
 
   /**
    * GAP1C：当前页切换效果。Slide.transition 没有 store action → replaceDoc 整文档替换（一步撤销）。
    * 必须定义在 if (!single) early return 之前：页面态按钮的 onClick 闭包会引用它（否则 TDZ ReferenceError）。
    */
-  const setSlideTransition = (value: 'none' | 'fade' | 'slide'): void => {
+  const setSlideTransition = (value: 'none' | 'fade' | 'slide' | 'wipe' | 'zoom' | 'flip' | 'cube' | 'rotate' | 'blur' | 'split' | 'dissolve'): void => {
     const state = useDocStore.getState();
     const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
     if (!current) return;
@@ -186,6 +186,27 @@ export default function Inspector() {
             ))}
           </div>
         </div>
+        {/* v3.5：扩展切换效果（折叠，新 data 名，不影响原 3 按钮断言） */}
+        <details className="insp-section anim-ext-details" data-transition-ext-section="true">
+          <summary className="insp-title">更多切换效果</summary>
+          <div className="seg-row">
+            {([
+              ['wipe', '擦除'], ['zoom', '缩放'], ['flip', '翻转'], ['cube', '立方'],
+              ['rotate', '旋转'], ['blur', '模糊'], ['split', '分割'], ['dissolve', '溶解'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={currentTransition === id ? 'seg seg--on' : 'seg'}
+                data-transition-ext={id}
+                onClick={() => setSlideTransition(id)}
+                title={`当前页切换效果：${label}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </details>
         {/* GAP2C-P2：当前页节名（相邻同 section 算一节；空 = 无节）。改值走 replaceDoc，一步撤销。 */}
         <div className="insp-section">
           <div className="insp-title">节</div>
@@ -360,6 +381,35 @@ export default function Inspector() {
           ))}
         </div>
       </div>
+
+      {/* v3.5：按 WPS 深度扩展的动画（进入 / 强调 / 退出），原 4 按钮不动。
+          用 details 折叠：默认收起，不占垂直空间（否则会把下方表格按钮挤到可视区外，G3 用例点不到）。 */}
+      <details className="insp-section anim-ext-details" data-anim-ext-section="true">
+        <summary className="insp-title">更多动画（进入 / 强调 / 退出）</summary>
+        {([
+          { cat: '进入', items: [['flyIn', '飞入'], ['wipeIn', '擦除'], ['bounceIn', '弹跳'], ['spinIn', '旋转'], ['dropIn', '落下']] },
+          { cat: '强调', items: [['pulse', '脉冲'], ['shake', '摇摆'], ['grow', '放大'], ['bounce', '跳动']] },
+          { cat: '退出', items: [['fadeOut', '淡出'], ['flyOut', '飞出'], ['shrinkOut', '缩小'], ['wipeOut', '擦除']] },
+        ] as const).map((group) => (
+          <div key={group.cat} className="anim-ext-group">
+            <div className="anim-ext-cat">{group.cat}</div>
+            <div className="seg-row">
+              {group.items.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={single.anim === id ? 'seg seg--on' : 'seg'}
+                  data-anim-ext={id}
+                  onClick={() => patch({ anim: id })}
+                  title={`${group.cat}动画：${label}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </details>
 
       {/* GAP3C：超链接 —— 文本 / 形状 / 图片等节点可挂链接（BaseNode.link，走 updateNode 一步撤销）。 */}
       <div className="insp-section">

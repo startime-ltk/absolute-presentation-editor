@@ -1,5 +1,5 @@
 import type { ChartNode, Doc, ImageNode, LineNode, MediaNode, Node, ShapeNode, Slide, TableNode, TextNode } from '../model/types';
-import { resolveColor } from '../components/NodeView';
+import { resolveColor, SHAPE_NAMES } from '../components/NodeView';
 import { tableCellGrid } from '../model/ops';
 import { buildZip } from './zip';
 import type { ZipEntry } from './zip';
@@ -177,11 +177,31 @@ export const APE_SHAPE_TO_OOXML: Readonly<Record<ShapeNode['shape'], string>> = 
   parallelogram: 'parallelogram',
   cylinder: 'cylinder',
   cloud: 'cloud',
+  // v3.5：扩展形状映射到最接近的 OOXML prstGeom
+  pentagon: 'homePlate',
+  heptagon: 'heptagon',
+  octagon: 'octagon',
+  star4: 'star4',
+  star6: 'star6',
+  star8: 'star8',
+  arrowLeftRight: 'leftRightArrow',
+  arrowUpDown: 'upDownArrow',
+  chevronRight: 'chevron',
+  chevronLeft: 'chevron',
+  roundRect: 'roundRect',
+  roundTriangle: 'triangle',
+  donut: 'donut',
+  lightning: 'lightningBolt',
+  heart: 'heart',
 };
 
-/** OOXML prst → APE shape（无元数据的标准 PPTX 走这条还原）。 */
+/** OOXML prst → APE shape（无元数据的标准 PPTX 走这条还原）。
+ *  只用原 17 种的反向映射：新扩展形状里有多个映射到同一 prst（如 chevronRight/chevronLeft → chevron），
+ *  若参与反向会覆盖原 chevron 的导入结果。 */
 export const OOXML_TO_APE_SHAPE: Readonly<Record<string, ShapeNode['shape']>> = Object.fromEntries(
-  Object.entries(APE_SHAPE_TO_OOXML).map(([ape, prst]) => [prst, ape as ShapeNode['shape']]),
+  Object.entries(APE_SHAPE_TO_OOXML)
+    .filter(([ape]) => SHAPE_NAMES.includes(ape as ShapeNode['shape']))
+    .map(([ape, prst]) => [prst, ape as ShapeNode['shape']]),
 );
 
 /** 形状 → p:sp + prstGeom（rect / ellipse / triangle / 形状库全部 17 种）。 */

@@ -19,7 +19,7 @@ import { printDocHTML } from '../export/print';
 import { exportDocToPptx, pptxFileName } from '../export/pptx';
 import { importPptx } from '../import/pptx';
 import TopBarTemplates from './TopBarTemplates';
-import { SHAPE_LIBRARY } from './NodeView';
+import { SHAPE_LIBRARY, SHAPE_LIBRARY_EXT } from './NodeView';
 import FindReplaceDialog from './FindReplaceDialog';
 import NotesPanel from './NotesPanel';
 import { isDesktop } from '../storage/adapter';
@@ -1033,6 +1033,26 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
                 </button>
               ))}
             </div>
+            {/* v3.5：按 WPS 深度扩展的 15 种（折叠，新 data 名不影响原 17 种断言） */}
+            <details className="shape-panel-ext">
+              <summary className="shape-panel-title">更多形状 · {SHAPE_LIBRARY_EXT.length} 种</summary>
+              <div className="shape-panel-grid">
+                {SHAPE_LIBRARY_EXT.map((spec) => (
+                  <button
+                    key={spec.name}
+                    type="button"
+                    className="shape-menu-item"
+                    role="menuitem"
+                    data-shape-ext={spec.name}
+                    title={spec.label}
+                    onClick={() => insertShapeKind(spec.name)}
+                  >
+                    <span className="shape-menu-swatch" style={{ clipPath: spec.clipPath }} />
+                    <span className="shape-menu-label">{spec.label}</span>
+                  </button>
+                ))}
+              </div>
+            </details>
           </div>
         ) : null}
         {/* GAP1B：图表按钮放在插入组最后，既有按钮（0 文本 / 1 图形 / 2 线条 / 3 图片 / 4 表格 / 5 形状）序号不变。 */}

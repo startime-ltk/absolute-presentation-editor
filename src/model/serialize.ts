@@ -122,12 +122,20 @@ const SHAPES = [
   'parallelogram',
   'cylinder',
   'cloud',
+  'pentagon', 'heptagon', 'octagon', 'star4', 'star6', 'star8',
+  'arrowLeftRight', 'arrowUpDown', 'chevronRight', 'chevronLeft',
+  'roundRect', 'roundTriangle', 'donut', 'lightning', 'heart',
 ] as const;
 const FITS = ['cover', 'contain'] as const;
-const CHART_TYPES = ['bar', 'line', 'pie'] as const;
+const CHART_TYPES = ['bar', 'line', 'pie', 'column', 'barH', 'area', 'donut'] as const;
 const MEDIA_KINDS = ['video', 'audio'] as const;
-const ANIMS = ['fadeIn', 'slideUp', 'zoomIn'] as const;
-const TRANSITIONS = ['fade', 'slide'] as const;
+const ANIMS = [
+  'fadeIn', 'slideUp', 'zoomIn',
+  'flyIn', 'wipeIn', 'bounceIn', 'spinIn', 'dropIn',
+  'pulse', 'shake', 'grow', 'bounce',
+  'fadeOut', 'flyOut', 'shrinkOut', 'wipeOut',
+] as const;
+const TRANSITIONS = ['fade', 'slide', 'wipe', 'zoom', 'flip', 'cube', 'rotate', 'blur', 'split', 'dissolve'] as const;
 
 const clamp01 = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 
@@ -220,7 +228,10 @@ interface BaseFields {
   parentId?: ID | null;
   locked?: boolean;
   opacity?: number;
-  anim?: 'fadeIn' | 'slideUp' | 'zoomIn';
+  anim?: 'fadeIn' | 'slideUp' | 'zoomIn'
+    | 'flyIn' | 'wipeIn' | 'bounceIn' | 'spinIn' | 'dropIn'
+    | 'pulse' | 'shake' | 'grow' | 'bounce'
+    | 'fadeOut' | 'flyOut' | 'shrinkOut' | 'wipeOut';
   link?: string;
 }
 

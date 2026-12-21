@@ -298,6 +298,49 @@ export const SLIDE_TRANSITION_CSS = `
 }
 .ape-slide[data-transition="fade"].ape-transit { animation: ape-trans-fade 360ms ease both; }
 .ape-slide[data-transition="slide"].ape-transit { animation: ape-trans-slide 360ms ease both; }
+
+/* v3.5：按 WPS 深度扩展的 8 种切换（原 fade/slide 保持兼容） */
+@keyframes ape-trans-wipe {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes ape-trans-zoom {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes ape-trans-flip {
+  from { opacity: 0; transform: perspective(800px) rotateY(90deg); }
+  to { opacity: 1; transform: perspective(800px) rotateY(0); }
+}
+@keyframes ape-trans-cube {
+  from { opacity: 0; transform: perspective(800px) translateX(60px) rotateY(-25deg); }
+  to { opacity: 1; transform: perspective(800px) translateX(0) rotateY(0); }
+}
+@keyframes ape-trans-rotate {
+  from { opacity: 0; transform: rotate(-8deg) scale(0.92); }
+  to { opacity: 1; transform: rotate(0) scale(1); }
+}
+@keyframes ape-trans-blur {
+  from { opacity: 0; filter: blur(12px); }
+  to { opacity: 1; filter: blur(0); }
+}
+@keyframes ape-trans-split {
+  from { clip-path: inset(0 50% 0 50%); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes ape-trans-dissolve {
+  0% { opacity: 0; }
+  50% { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+.ape-slide[data-transition="wipe"].ape-transit { animation: ape-trans-wipe 480ms ease both; }
+.ape-slide[data-transition="zoom"].ape-transit { animation: ape-trans-zoom 420ms ease both; }
+.ape-slide[data-transition="flip"].ape-transit { animation: ape-trans-flip 560ms ease both; }
+.ape-slide[data-transition="cube"].ape-transit { animation: ape-trans-cube 560ms ease both; }
+.ape-slide[data-transition="rotate"].ape-transit { animation: ape-trans-rotate 500ms ease both; }
+.ape-slide[data-transition="blur"].ape-transit { animation: ape-trans-blur 440ms ease both; }
+.ape-slide[data-transition="split"].ape-transit { animation: ape-trans-split 520ms ease both; }
+.ape-slide[data-transition="dissolve"].ape-transit { animation: ape-trans-dissolve 520ms ease both; }
 `;
 
 /**

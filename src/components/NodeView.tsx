@@ -68,9 +68,32 @@ export const SHAPE_LIBRARY: ReadonlyArray<ShapeSpec> = [
 /** 面板 / 测试共用的顺序：与 SHAPE_LIBRARY 一致。 */
 export const SHAPE_NAMES: ReadonlyArray<ShapeNode['shape']> = SHAPE_LIBRARY.map((s) => s.name);
 
+/**
+ * v3.5：按 WPS 深度扩展的 15 种形状。
+ * 与原 SHAPE_LIBRARY 分开：verify-shapes 依赖原 17 种的顺序与数量，不能改动。
+ * UI 用 data-shape-ext 标记，clip-path 仍走同一个 shapeClipPath 单一真源。
+ */
+export const SHAPE_LIBRARY_EXT: ReadonlyArray<ShapeSpec> = [
+  { name: 'pentagon', label: '五边形', clipPath: 'polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%)' },
+  { name: 'heptagon', label: '七边形', clipPath: 'polygon(50% 0, 90% 20%, 100% 65%, 75% 100%, 25% 100%, 0 65%, 10% 20%)' },
+  { name: 'octagon', label: '八边形', clipPath: 'polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%)' },
+  { name: 'star4', label: '四角星', clipPath: 'polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%)' },
+  { name: 'star6', label: '六角星', clipPath: 'polygon(50% 0, 61% 25%, 88% 25%, 72% 43%, 82% 68%, 55% 54%, 50% 100%, 45% 54%, 18% 68%, 28% 43%, 12% 25%, 39% 25%)' },
+  { name: 'star8', label: '八角星', clipPath: 'polygon(50% 0, 58% 35%, 85% 15%, 65% 42%, 100% 50%, 65% 58%, 85% 85%, 58% 65%, 50% 100%, 42% 65%, 15% 85%, 35% 58%, 0 50%, 35% 42%, 15% 15%, 42% 35%)' },
+  { name: 'arrowLeftRight', label: '双向箭头', clipPath: 'polygon(0 35%, 25% 35%, 25% 15%, 55% 0, 85% 15%, 85% 35%, 100% 35%, 100% 65%, 85% 65%, 85% 85%, 55% 100%, 25% 85%, 25% 65%, 0 65%)' },
+  { name: 'arrowUpDown', label: '上下箭头', clipPath: 'polygon(35% 0, 50% 15%, 65% 0, 65% 25%, 85% 25%, 85% 40%, 65% 40%, 65% 60%, 85% 60%, 85% 75%, 65% 75%, 65% 100%, 50% 85%, 35% 100%, 35% 75%, 15% 75%, 15% 60%, 35% 60%, 35% 40%, 15% 40%, 15% 25%, 35% 25%)' },
+  { name: 'chevronRight', label: '右 V 形', clipPath: 'polygon(0 0, 40% 0, 100% 50%, 40% 100%, 0 100%, 60% 50%)' },
+  { name: 'chevronLeft', label: '左 V 形', clipPath: 'polygon(100% 0, 60% 0, 0 50%, 60% 100%, 100% 100%, 40% 50%)' },
+  { name: 'roundRect', label: '圆角矩形', clipPath: 'inset(0 round 16px)' },
+  { name: 'roundTriangle', label: '圆角三角', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' },
+  { name: 'donut', label: '圆环', clipPath: 'polygon(50% 0, 61% 12%, 76% 8%, 85% 22%, 100% 30%, 96% 46%, 100% 62%, 85% 72%, 76% 88%, 61% 84%, 50% 100%, 39% 84%, 24% 88%, 15% 72%, 0 62%, 4% 46%, 0 30%, 15% 22%, 24% 8%, 39% 12%)' },
+  { name: 'lightning', label: '闪电', clipPath: 'polygon(55% 0, 20% 55%, 45% 55%, 35% 100%, 80% 40%, 55% 40%)' },
+  { name: 'heart', label: '心形', clipPath: 'polygon(50% 88%, 15% 58%, 5% 40%, 12% 22%, 28% 18%, 40% 25%, 50% 36%, 60% 25%, 72% 18%, 88% 22%, 95% 40%, 85% 58%)' },
+];
+
 /** 单一真源：给 NodeView 渲染与 UI 下拉面板共用同一份 clip-path 定义。 */
 export const shapeClipPath = (shape: ShapeNode['shape']): string | undefined => {
-  const spec = SHAPE_LIBRARY.find((s) => s.name === shape);
+  const spec = SHAPE_LIBRARY.find((s) => s.name === shape) ?? SHAPE_LIBRARY_EXT.find((s) => s.name === shape);
   return spec && spec.clipPath;
 };
 
@@ -103,6 +126,76 @@ export const NODE_ANIM_CSS = `
 .ape-anim[data-anim="fadeIn"] { animation: ape-anim-fadeIn 420ms ease both; }
 .ape-anim[data-anim="slideUp"] { animation: ape-anim-slideUp 420ms ease both; }
 .ape-anim[data-anim="zoomIn"] { animation: ape-anim-zoomIn 420ms ease both; }
+
+/* v3.5：按 WPS 深度扩展 —— 进入 / 强调 / 退出三类 */
+@keyframes ape-anim-flyIn {
+  from { opacity: 0; transform: translateX(-48px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes ape-anim-wipeIn {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes ape-anim-bounceIn {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes ape-anim-spinIn {
+  from { opacity: 0; transform: rotate(-90deg) scale(0.8); }
+  to { opacity: 1; transform: rotate(0) scale(1); }
+}
+@keyframes ape-anim-dropIn {
+  from { opacity: 0; transform: translateY(-56px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ape-anim-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+@keyframes ape-anim-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+@keyframes ape-anim-grow {
+  from { transform: scale(1); }
+  to { transform: scale(1.25); }
+}
+@keyframes ape-anim-bounce {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-18px); }
+  60% { transform: translateY(-6px); }
+}
+@keyframes ape-anim-fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes ape-anim-flyOut {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(48px); }
+}
+@keyframes ape-anim-shrinkOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.6); }
+}
+@keyframes ape-anim-wipeOut {
+  from { clip-path: inset(0 0 0 0); }
+  to { clip-path: inset(0 0 0 100%); }
+}
+.ape-anim[data-anim="flyIn"] { animation: ape-anim-flyIn 480ms ease both; }
+.ape-anim[data-anim="wipeIn"] { animation: ape-anim-wipeIn 520ms ease both; }
+.ape-anim[data-anim="bounceIn"] { animation: ape-anim-bounceIn 620ms ease both; }
+.ape-anim[data-anim="spinIn"] { animation: ape-anim-spinIn 560ms ease both; }
+.ape-anim[data-anim="dropIn"] { animation: ape-anim-dropIn 480ms ease both; }
+.ape-anim[data-anim="pulse"] { animation: ape-anim-pulse 700ms ease-in-out 2; }
+.ape-anim[data-anim="shake"] { animation: ape-anim-shake 600ms ease-in-out; }
+.ape-anim[data-anim="grow"] { animation: ape-anim-grow 500ms ease both; }
+.ape-anim[data-anim="bounce"] { animation: ape-anim-bounce 700ms ease-in-out 2; }
+.ape-anim[data-anim="fadeOut"] { animation: ape-anim-fadeOut 420ms ease both; }
+.ape-anim[data-anim="flyOut"] { animation: ape-anim-flyOut 480ms ease both; }
+.ape-anim[data-anim="shrinkOut"] { animation: ape-anim-shrinkOut 480ms ease both; }
+.ape-anim[data-anim="wipeOut"] { animation: ape-anim-wipeOut 520ms ease both; }
 `;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -301,7 +394,7 @@ export const chartLayout = (node: ChartNode, theme: Theme): ChartLayout => {
     });
   };
 
-  if (node.chart === 'bar') {
+  if (node.chart === 'bar' || node.chart === 'column') {
     parts.push({ key: 'baseline', role: 'baseline', style: baselineStyle });
     const slot = plotW / data.length;
     const barW = Math.max(1, slot * 0.6);
@@ -337,7 +430,65 @@ export const chartLayout = (node: ChartNode, theme: Theme): ChartLayout => {
     return { parts };
   }
 
-  if (node.chart === 'line') {
+  if (node.chart === 'barH') {
+    // v3.5：横向条形 —— 数值沿 X 轴，标签在左侧。
+    parts.push({ key: 'baseline', role: 'baseline', style: baseline(plotX, plotY + plotH, plotW, muted) });
+    const rowH = plotH / Math.max(1, data.length);
+    const barH = Math.max(1, rowH * 0.6);
+    for (let i = 0; i < data.length; i += 1) {
+      const v = values[i];
+      const w = (v / scaleMax) * plotW;
+      const top = plotY + rowH * i + (rowH - barH) / 2;
+      parts.push({
+        key: `barh-${i}`,
+        role: 'bar',
+        style: {
+          position: 'absolute', left: plotX, top, width: w, height: barH,
+          boxSizing: 'border-box', background: accent,
+        },
+      });
+      const label = typeof data[i].label === 'string' ? data[i].label : '';
+      parts.push({
+        key: `ylabel-${i}`,
+        role: 'y-label',
+        style: {
+          position: 'absolute', left: plotX + w + 6, top,
+          height: barH, fontSize: fs, lineHeight: `${barH}px`, color: textColor,
+          whiteSpace: 'nowrap', overflow: 'hidden', boxSizing: 'border-box',
+        },
+        text: label,
+      });
+    }
+    return { parts };
+  }
+
+  if (node.chart === 'line' || node.chart === 'area') {
+    if (node.chart === 'area') {
+      // v3.5：面积图 —— 每条折线段下补一层淡色填充（用细长盒 + rotate 近似）。
+      const slot = plotW / data.length;
+      const px: number[] = [];
+      const py: number[] = [];
+      for (let i = 0; i < data.length; i += 1) {
+        px.push(plotX + slot * (i + 0.5));
+        py.push(baseY - (values[i] / scaleMax) * plotH);
+      }
+      for (let i = 0; i + 1 < px.length; i += 1) {
+        const dx = px[i + 1] - px[i];
+        const dy = py[i + 1] - py[i];
+        const len = Math.sqrt(dx * dx + dy * dy);
+        const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+        parts.push({
+          key: `area-${i}`,
+          role: 'area',
+          style: {
+            position: 'absolute', left: px[i], top: py[i],
+            width: Math.max(len, 0.01), height: baseY - Math.min(py[i], py[i + 1]),
+            background: accent, opacity: 0.14, transformOrigin: '0 0',
+            transform: `rotate(${angle}deg)`, pointerEvents: 'none',
+          },
+        });
+      }
+    }
     parts.push({ key: 'baseline', role: 'baseline', style: baseline(plotX, baseY, plotW, muted) });
     const slot = plotW / data.length;
     const px: number[] = [];
@@ -429,6 +580,19 @@ export const chartLayout = (node: ChartNode, theme: Theme): ChartLayout => {
       boxSizing: 'border-box',
     },
   });
+  if (node.chart === 'donut') {
+    // v3.5：环形图 —— 中心挖空（用页面背景色圆形盖住中心）。
+    const hole = pieSize * 0.55;
+    parts.push({
+      key: 'donut-hole',
+      role: 'donut-hole',
+      style: {
+        position: 'absolute', left: pieLeft + (pieSize - hole) / 2, top: pieTop + (pieSize - hole) / 2,
+        width: hole, height: hole, borderRadius: '50%',
+        background: resolveColor(theme.colors.bg, theme), boxSizing: 'border-box',
+      },
+    });
+  }
   const lx = pieLeft + pieSize + 12;
   const lw = Math.max(1, plotX + plotW - lx);
   const rowH = fs * 1.7;
