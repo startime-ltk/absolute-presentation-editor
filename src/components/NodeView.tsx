@@ -1043,6 +1043,7 @@ function TableContent({
               lineHeight: 1.3,
               color: theme.colors.text,
               fontWeight: cell && cell.bold ? 700 : 400,
+              background: cell && cell.fill ? resolveColor(cell.fill, theme) : undefined,
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
               borderRight: borderWidth > 0 && slot.c + slot.colspan < node.cols ? line : 'none',

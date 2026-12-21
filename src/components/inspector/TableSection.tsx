@@ -43,6 +43,11 @@ export default function TableSection({ node, theme, onPatch, onCells, onRow, onC
     return -1;
   })();
   const [scope, setScope] = useState<'all' | 'cell'>('all');
+  /** v3.6.5：底纹颜色草稿（默认取当前格 fill 或主题背景色）。 */
+  const [selectedFill, setSelectedFill] = useState<string>(() => {
+    const activeCell = cellIndex >= 0 ? node.cells[cellIndex] : undefined;
+    return activeCell?.fill ?? theme.colors.bg;
+  });
 
   /** 这张表里有多少个「合并出来的主格」（rowspan / colspan > 1）。 */
   const spanCount = node.cells.reduce(
@@ -186,6 +191,31 @@ export default function TableSection({ node, theme, onPatch, onCells, onRow, onC
           </span>
         </div>
       </div>
+      {/* v3.6.5：单元格底纹（应用到当前范围：选中格或整表），折叠不挤面板 */}
+      <details className="anim-ext-details" data-table-fill="true">
+        <summary className="insp-title">单元格底纹</summary>
+        <div className="field-row">
+          <span className="field-label">底纹色</span>
+          <div className="color-field">
+            <input
+              type="color"
+              className="color-input"
+              aria-label="单元格底纹颜色"
+              data-table-fill-input="true"
+              value={resolvePanelColor(selectedFill, theme)}
+              onChange={(e) => { setSelectedFill(e.target.value); onCells(target, { fill: e.target.value }); }}
+            />
+            <button
+              type="button"
+              className="seg"
+              data-table-fill-clear="true"
+              onClick={() => onCells(target, { fill: '' })}
+            >
+              清除底纹
+            </button>
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

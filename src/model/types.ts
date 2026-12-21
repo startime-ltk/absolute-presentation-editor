@@ -108,6 +108,7 @@ export interface TableCell {
   align?: 'left' | 'center' | 'right';
   valign?: 'top' | 'middle' | 'bottom';
   bold?: boolean;
+  fill?: string;        // v3.6.5：单元格底纹（hex 或主题引用 @accent 等）
 }
 
 export interface TableNode extends BaseNode {

@@ -1272,3 +1272,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - ImageSection 加「图片调整」折叠控件：透明度（opacity 0-100% → BaseNode.opacity）、圆角（ImageNode.radius）
 - e2e 403/403（WPSDEEP +W-15/16 图片调整断言）
 - 踩坑：NumField 用 React state + blur commit，e2e 需用真实键盘交互（focus → Ctrl+A → type → Tab），原生 dispatch input/blur 不触发 React onChange/onBlur
+
+**四十四节 · v3.6.6 单元格底纹（自主迭代 2026-12-21）**
+
+- TableCell 加 fill 字段（hex / 主题引用），serialize/ops/TableCellPatch/NodeView 渲染/TableSection 控件全链路
+- TableSection 折叠「单元格底纹」：颜色输入 + 清除底纹，应用到当前范围（选中格或整表）
+- 修复真实 bug：updateTableCells 传 fill:undefined 无法清除 → 改用 '' 表示清除（delete next.fill）
+- e2e 406/406（WPSDEEP +W-17/18/19）

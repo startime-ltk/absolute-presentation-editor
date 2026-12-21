@@ -185,6 +185,7 @@ const normalizeCell = (raw: unknown): TableCell => {
   if (typeof src.valign === 'string') cell.valign = oneOf(src.valign, VALIGNS, 'top');
   const bold = bool(src.bold);
   if (bold !== undefined) cell.bold = bold;
+  if (typeof src.fill === 'string' && src.fill.trim().length > 0) cell.fill = src.fill.trim().slice(0, 40);
   return cell;
 };
 

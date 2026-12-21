@@ -8,7 +8,7 @@
  */
 import { suite, check } from './runner.mjs';
 import { sleep } from './cdp.mjs';
-import { docOf, docOfSlides, textNode, shape } from './fixtures.mjs';
+import { docOf, docOfSlides, textNode, shape, tableNode } from './fixtures.mjs';
 
 const centerOf = (c, id) => c.eval(`(() => {
   const el = document.querySelector('[data-node-id="${id}"]');
@@ -170,5 +170,28 @@ export async function runWpsDeep(c) {
     await sleep(400);
     const imgDoc = await c.eval(`JSON.parse(localStorage.getItem('ape.doc.v1')).slides[0].nodes[0]`);
     check('W-16 图片透明度 50% → opacity 落盘', Math.abs((imgDoc.opacity ?? 1) - 0.5) < 0.01, { opacity: imgDoc.opacity });
+
+    // ── 单元格底纹 ───────────────────────────────────────────────────────
+    await c.loadDoc(docOf([tableNode('TB', 120, 100, 400, 160)]));
+    await sleep(300);
+    const tbPos = await centerOf(c, 'TB');
+    await c.clickAt(tbPos.x, tbPos.y);
+    await sleep(250);
+    await c.eval(`(()=>{const d=document.querySelector('[data-table-fill]');if(d)d.open=true})()`);
+    await sleep(150);
+    check('W-17 选中表格 → 单元格底纹控件出现',
+      await c.eval(`!!document.querySelector('[data-table-fill-input]')`));
+    // 用原生 setter + input 事件设置颜色输入（React onChange 响应 input 事件）
+    await c.eval(`(()=>{const el=document.querySelector('[data-table-fill-input]');const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;setter.call(el,'#ff0000');el.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+    await sleep(400);
+    const tbDoc = await c.eval(`JSON.parse(localStorage.getItem('ape.doc.v1')).slides[0].nodes[0]`);
+    check('W-18 全表底纹 #ff0000 → 所有 cell.fill 落盘',
+      tbDoc.cells.every((cell) => cell.fill === '#ff0000'), { fills: tbDoc.cells.map((c) => c.fill) });
+    // 清除底纹
+    await c.eval(`document.querySelector('[data-table-fill-clear]').click()`);
+    await sleep(400);
+    const tbDoc2 = await c.eval(`JSON.parse(localStorage.getItem('ape.doc.v1')).slides[0].nodes[0]`);
+    check('W-19 清除底纹 → 所有 cell.fill 为空',
+      tbDoc2.cells.every((cell) => cell.fill === undefined), { fills: tbDoc2.cells.map((c) => c.fill) });
   });
 }
