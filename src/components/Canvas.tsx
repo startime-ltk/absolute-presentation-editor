@@ -46,6 +46,8 @@ export default function Canvas() {
   const selectedIds = useUiStore((state) => state.selectedIds);
   const editingId = useUiStore((state) => state.editingId);
   const zoom = useUiStore((state) => state.zoom);
+  const autoFit = useUiStore((state) => state.autoFit);
+  const setZoom = useUiStore((state) => state.setZoom);
   const select = useUiStore((state) => state.select);
   const startEdit = useUiStore((state) => state.startEdit);
   const stopEdit = useUiStore((state) => state.stopEdit);
@@ -166,6 +168,31 @@ export default function Canvas() {
     if (!alive || !selectedIds.includes(selection.nodeId)) setCellSelection(null);
   }, [nodes, selectedIds]);
 
+  /**
+   * v3.8 自动适应：监听画布区尺寸，把当前页等比缩放完整放进可视区并居中。
+   * 只在 autoFit 开启时生效；手动缩放（slider / +/-）会关掉 autoFit。
+   * ResizeObserver 观察的 host 尺寸不受内容影响（overflow hidden + flex），不会自激循环。
+   */
+  useEffect(() => {
+    if (!autoFit) return;
+    const host = document.querySelector<HTMLElement>('.canvas-scroll');
+    if (!host) return;
+    const fit = () => {
+      const ruler = showRuler ? RULER_SIZE : 0;
+      const availW = host.clientWidth - ruler - 64;
+      const availH = host.clientHeight - ruler - 64;
+      if (availW <= 0 || availH <= 0) return;
+      const raw = Math.min(availW / doc.page.w, availH / doc.page.h);
+      const clamped = Math.max(0.1, Math.min(4, raw));
+      const snapped = Math.round(clamped * 20) / 20; // 对齐 5% 刻度
+      setZoom(snapped);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [autoFit, doc.page.w, doc.page.h, showRuler, setZoom]);
+
   const handleDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     if (target && target.closest('[data-text-editor="true"]')) return;
@@ -202,9 +229,12 @@ export default function Canvas() {
     flex: '1 1 auto',
     minWidth: 0,
     minHeight: 0,
-    overflow: 'auto',
+    // v3.8：autoFit 时页面等比完整露出、无滚动条；手动缩放时恢复可滚动。
+    overflow: autoFit ? 'hidden' : 'auto',
     background: '#e9e7e2',
-    display: 'block',
+    display: autoFit ? 'flex' : 'block',
+    alignItems: autoFit ? 'center' : undefined,
+    justifyContent: autoFit ? 'center' : undefined,
     // 标尺挂在页面外侧（负偏移）；开标尺时留出 22px 内边距，否则左侧刻度会被滚动容器裁掉。
     // 关标尺时不加 padding —— DOM 与坐标都和 GAP2 之前逐像素一致。
     paddingLeft: showRuler ? RULER_SIZE : 0,
@@ -221,7 +251,10 @@ export default function Canvas() {
     width: page.w * z,
     height: page.h * z,
     boxSizing: 'border-box',
-    margin: '32px auto',
+    // v3.8：autoFit 时父容器 flex 居中，去掉 margin 避免额外 32px 破坏垂直居中；
+    // 手动缩放时保留原 margin:32px auto（ZF-2/3 断言依赖）。
+    margin: autoFit ? 0 : '32px auto',
+    flex: autoFit ? '0 0 auto' : undefined,
     background: pageBackground,
     boxShadow: '0 8px 32px rgba(0, 0, 0, 0.16)',
     userSelect: 'none',

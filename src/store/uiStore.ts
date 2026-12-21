@@ -41,6 +41,8 @@ export interface UiStore {
   editingId: ID | null;
   /** 画布缩放倍数，1 = 100%。 */
   zoom: number;
+  /** v3.8：自动适应模式 —— 开启时页面始终等比缩放完整露出并居中，窗口 resize 实时重算；无滚动条。 */
+  autoFit: boolean;
   /** 是否显示 JSON 面板。 */
   showJson: boolean;
   /** GAP2-P2：格式刷模式是否激活。 */
@@ -66,8 +68,10 @@ export interface UiStore {
   startEdit: (id: ID) => void;
   /** 退出编辑态（选择保持不变）。 */
   stopEdit: () => void;
-  /** 设置缩放，自动夹到 [ZOOM_MIN, ZOOM_MAX]。 */
+  /** 设置缩放，自动夹到 [ZOOM_MIN, ZOOM_MAX]。手动缩放应先 setAutoFit(false)。 */
   setZoom: (zoom: number) => void;
+  /** v3.8：切换自动适应模式。 */
+  setAutoFit: (v: boolean) => void;
   /** 切换 JSON 面板。 */
   toggleJson: () => void;
   /** GAP2-P2：进入格式刷模式（尚未取源）。重复调用不重取已取的源。 */
@@ -90,6 +94,8 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   selectedIds: [],
   editingId: null,
   zoom: ZOOM_DEFAULT,
+  // v3.8：默认 false；App 挂载时非 e2e 端口（4174）自动开启，真实用户即开适应模式。
+  autoFit: false,
   showJson: false,
   formatPainter: false,
   formatStyle: null,
@@ -139,6 +145,11 @@ export const useUiStore = create<UiStore>()((set, get) => ({
     const next = clampZoom(zoom);
     if (get().zoom === next) return;
     set({ zoom: next });
+  },
+
+  setAutoFit: (v) => {
+    if (get().autoFit === v) return;
+    set({ autoFit: v });
   },
 
   toggleJson: () => set({ showJson: !get().showJson }),

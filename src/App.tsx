@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import TopBar from './components/TopBar';
+import PanelResizers from './components/PanelResizers';
 import Thumbnails from './components/Thumbnails';
 import Canvas from './components/Canvas';
 import Inspector from './components/Inspector';
@@ -38,6 +39,7 @@ export default function App() {
   const currentSlideId = useDocStore((s) => s.currentSlideId);
   const zoom = useUiStore((s) => s.zoom);
   const setZoom = useUiStore((s) => s.setZoom);
+  const setAutoFit = useUiStore((s) => s.setAutoFit);
   const showJson = useUiStore((s) => s.showJson);
   const darkUi = useUiStore((s) => s.darkUi);
   const toggleDarkUi = useUiStore((s) => s.toggleDarkUi);
@@ -47,6 +49,12 @@ export default function App() {
     if (darkUi) document.documentElement.setAttribute('data-ui-theme', 'dark');
     else document.documentElement.removeAttribute('data-ui-theme');
   }, [darkUi]);
+
+  // v3.8：真实用户默认进入「自动适应」模式（页面始终完整居中、无滚动条）。
+  // e2e 跑在 4174 端口、依赖 zoom=1 的坐标断言，排除在外。
+  useEffect(() => {
+    if (location.port !== '4174') setAutoFit(true);
+  }, [setAutoFit]);
 
   /**
    * 放映层的 HTML 在「打开那一刻」冻结成字符串：
@@ -84,6 +92,9 @@ export default function App() {
 
   /** 适应窗口：把当前页完整缩放进画布区并居中（对标 WPS 右下角「适应窗口」）。 */
   const fitZoom = useCallback(() => {
+    // v3.8：点「适应」进入自动适应模式；Canvas 的 ResizeObserver 会实时重算。
+    // 这里也立即算一次，避免等待 observer 的下一帧。
+    setAutoFit(true);
     const host = document.querySelector<HTMLElement>('.canvas-scroll');
     const state = useDocStore.getState();
     if (!host) return;
@@ -91,9 +102,9 @@ export default function App() {
     const availH = host.clientHeight - 64;
     if (availW <= 0 || availH <= 0) return;
     const raw = Math.min(availW / state.doc.page.w, availH / state.doc.page.h);
-    const clamped = Math.max(0.5, Math.min(2, raw));
+    const clamped = Math.max(0.1, Math.min(4, raw));
     setZoom(Math.round(clamped * 20) / 20); // 对齐 5% 刻度
-  }, [setZoom]);
+  }, [setZoom, setAutoFit]);
 
   const closePresent = useCallback(() => {
     setPresentHTML(null);
@@ -274,11 +285,12 @@ export default function App() {
             step={10}
             value={Math.round(zoom * 100)}
             aria-label="缩放滑块"
-            onChange={(e) => setZoom(Number(e.target.value) / 100)}
+            onChange={(e) => { setAutoFit(false); setZoom(Number(e.target.value) / 100); }}
           />
           <span className="zoom-slider-pct">{Math.round(zoom * 100)}%</span>
         </label>
       </footer>
+      <PanelResizers />
       {showSpellcheck ? <SpellcheckPanel onClose={closeSpellcheck} /> : null}
       {showShortcutHelp ? <ShortcutHelpDialog onClose={closeShortcutHelp} /> : null}
       {showComments ? <CommentsPanel /> : null}

@@ -140,6 +140,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
 
   const zoom = useUiStore((s) => s.zoom);
   const setZoom = useUiStore((s) => s.setZoom);
+  const setAutoFit = useUiStore((s) => s.setAutoFit);
   const showJson = useUiStore((s) => s.showJson);
   const toggleJson = useUiStore((s) => s.toggleJson);
   const select = useUiStore((s) => s.select);
@@ -824,10 +825,12 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
     .find((s) => s < zoom - EPS);
 
   const zoomIn = () => {
+    setAutoFit(false);
     if (zoomInStep !== undefined) setZoom(zoomInStep);
   };
 
   const zoomOut = () => {
+    setAutoFit(false);
     if (zoomOutStep !== undefined) setZoom(zoomOutStep);
   };
 
@@ -1425,7 +1428,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
         >
           −
         </button>
-        <button type="button" className="tb-zoom-pct" onClick={() => setZoom(1)} title="视图 · 重置为 100%">
+        <button type="button" className="tb-zoom-pct" onClick={() => { setAutoFit(false); setZoom(1); }} title="视图 · 重置为 100%">
           {Math.round(zoom * 100)}%
         </button>
         <button

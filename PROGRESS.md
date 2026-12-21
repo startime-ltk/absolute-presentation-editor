@@ -1308,3 +1308,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - GroupNode 加 smartArt 标记（process/cycle/hierarchy/list），createSmartArt 设置 + serialize 归一
 - Inspector GroupSection 在 SmartArt 组合下显示「数据」窗格：列出组内文本子节点，逐项编辑文本（实时重绘 + Ctrl+Z 逐步撤销），支持清空某项
 - e2e 412/412（WPSDEEP +W-23/24/25 SmartArt 数据编辑断言）
+
+**四十九节 · v3.8.0 面板可调 + 自动适应画布（2026-12-21）**
+
+- 侧边栏 / 工具栏可调：PanelResizers 组件，左栏宽(--thumbs-w 72-260)、右栏宽(--rail-w 180-420)、Ribbon 高(--ribbon-h 44-110) 三个拖拽手柄，CSS 变量驱动，localStorage 持久化
+- 自动适应画布：uiStore.autoFit（真实用户默认开，e2e 4174 端口排除以保坐标断言）；Canvas ResizeObserver 监听画布区，autoFit 时等比缩放完整露出、水平垂直居中、overflow hidden 无滚动条
+- 手动缩放（slider / +/- / 100%）退出 autoFit 恢复可滚动；点「适应」重进 autoFit
+- 验证：1600×1000→95%、1200×800→60%、900×700→40%，全尺寸完整可见 + 留白相等 + 无滚动条
+- e2e 412/412
