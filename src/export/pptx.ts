@@ -162,7 +162,7 @@ const alignCode = (a: 'left' | 'center' | 'right' | undefined): string =>
 const anchorCode = (v: 'top' | 'middle' | 'bottom' | undefined): string =>
   v === 'middle' ? 'ctr' : v === 'bottom' ? 'b' : 't';
 
-/** 文本 → p:sp + txBody（真文本，PowerPoint 里可选中/搜索/编辑）。 */
+/** 文本 → p:sp + txBody（真文本，演示程序里可选中/搜索/编辑）。 */
 const textXml = (node: TextNode, doc: Doc, sid: number): string => {
   const bodyPr = `<a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchorCode(node.style.valign)}"/>`;
   const pPr =
@@ -308,7 +308,7 @@ const chartFallbackXml = (node: ChartNode, doc: Doc, sid: number): string => {
 };
 
 /**
- * WPS3/#7：媒体节点（video / audio）→ 可编辑文本摘要 + cNvPr@descr 完整元数据。
+ * APE3/#7：媒体节点（video / audio）→ 可编辑文本摘要 + cNvPr@descr 完整元数据。
  * PPTX 没有跨编辑器的原生媒体嵌入等价物（PowerPoint 的 p:video 需要嵌入媒体 blob 与时间轴），
  * 如实降级成文本：类型 + 源（截断）。cNvPr@descr 仍带完整节点（nodeMeta），导回 APE 时媒体不丢。
  */
@@ -666,7 +666,7 @@ const NS_P14 = 'http://schemas.microsoft.com/office/powerpoint/2010/main';
 const REL_CORE = 'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties';
 const REL_APP = `${NS_R}/extended-properties`;
 
-/** v3.6.8：媒体播放控制（p:timing），让 PowerPoint/WPS 显示播放控件并点击播放。 */
+/** v3.6.8：媒体播放控制（p:timing），让 主流演示程序 显示播放控件并点击播放。 */
 const mediaTimingXml = (targets: Array<{ spid: number; kind: 'video' | 'audio' }>): string => {
   if (targets.length === 0) return '';
   const mediaNodes = targets.map((t, i) => {
@@ -691,7 +691,7 @@ const slideXml = (slide: Slide, doc: Doc, ctx: SlideCtx): string => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// GAP3：备注（PowerPoint 原生 notesSlide）
+// GAP3：备注（原生 notesSlide）
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** 一页的 notesSlide：body 占位符里放备注文本，多行拆成多个 <a:p>。 */
@@ -715,7 +715,7 @@ const notesSlideXml = (slide: Slide): string => {
   );
 };
 
-/** 最小 notesMaster：空 spTree + clrMap + notesStyle，够 PowerPoint 认。 */
+/** 最小 notesMaster：空 spTree + clrMap + notesStyle，能被演示程序识别。 */
 const notesMasterXml = (): string =>
   xmlDecl +
   `<p:notesMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}">` +

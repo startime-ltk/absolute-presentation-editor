@@ -5,7 +5,7 @@
  * 1) 对象 p:cNvPr@descr 带 `APEX1:<base64(JSON(node))>`（本导出器产出的包）：
  *    直接解析还原，几何 / 文本 / 主题引用 / parentId / 合并 span 精确一致 —— 这是
  *    round-trip 硬验收的根基。
- * 2) 标准 PPTX（PowerPoint / WPS / LibreOffice 产出，无元数据）：按 OOXML 结构映射：
+ * 2) 标准 PPTX（PowerPoint / APE / LibreOffice 产出，无元数据）：按 OOXML 结构映射：
  *    p:sp(txBox)→text / p:sp(prstGeom)→shape / p:pic→image / p:cxnSp→line /
  *    p:grpSp→group / a:tbl→table。尽力而为，字体一致性不保证（见 HANDOFF）。
  *

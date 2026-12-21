@@ -50,7 +50,7 @@ export default function PanelResizers() {
   const place = useCallback(() => {
     const t = document.querySelector('.ape-thumbs')?.getBoundingClientRect();
     const r = document.querySelector('.ape-rail')?.getBoundingClientRect();
-    const b = document.querySelector('.wps-ribbon')?.getBoundingClientRect();
+    const b = document.querySelector('.ape-ribbon')?.getBoundingClientRect();
     if (!t || !r || !b) return;
     setPos({
       lThumb: t.right, tThumb: t.top, hThumb: t.height,
@@ -62,7 +62,7 @@ export default function PanelResizers() {
   useEffect(() => {
     place();
     const ro = new ResizeObserver(place);
-    for (const sel of ['.ape-thumbs', '.ape-rail', '.wps-ribbon']) {
+    for (const sel of ['.ape-thumbs', '.ape-rail', '.ape-ribbon']) {
       const el = document.querySelector(sel);
       if (el) ro.observe(el);
     }

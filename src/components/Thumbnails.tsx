@@ -232,7 +232,7 @@ export default function Thumbnails() {
   /** 正在被拖的那一页（只为渲染半透明样式与指示线，所以放 state）。 */
   const [dragId, setDragId] = useState<string | null>(null);
   const [line, setLine] = useState<DropLine | null>(null);
-  /** WPS 风格左栏：缩略图 / 大纲 两个标签页（默认缩略图，e2e 结构不变）。 */
+  /** APE 风格左栏：缩略图 / 大纲 两个标签页（默认缩略图，e2e 结构不变）。 */
   const [view, setView] = useState<'thumbs' | 'outline'>('thumbs');
   /** v3.6.2 缩略图右键菜单：{ slideId, x, y } | null。 */
   const [ctxMenu, setCtxMenu] = useState<{ slideId: string; x: number; y: number } | null>(null);

@@ -4,7 +4,7 @@
  * 为什么是 store（method 0）而不是 deflate：
  *   本文件在**浏览器**里运行（顶栏点导出时），浏览器没有 Node 的 zlib.deflateRawSync。
  *   要保持「零新增运行时依赖 + 同步纯函数」，最稳的合法 ZIP 就是 store：
- *   PowerPoint / WPS / LibreOffice 对 method 0 的支持是 ZIP 规范的一部分，100% 可打开。
+ *   APE / LibreOffice / 主流演示程序 对 method 0 的支持是 ZIP 规范的一部分，100% 可打开。
  *   读取方向（src/utils/unzip.ts）同时支持 method 0 与 method 8（deflate-raw），
  *   所以导出的包能被自己导回，标准工具生成的压缩 PPTX 也能导回。
  *

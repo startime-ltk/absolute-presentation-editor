@@ -8,7 +8,7 @@
  * 与画布的分工：
  * - 点自己（正在编辑的节点）不重新 select，由 Canvas 提前 return；
  * - 键盘事件一律 stopPropagation，否则方向键会被画布当成节点位移；
- * - Esc / 失焦退出编辑态，失焦是 PowerPoint 的习惯行为。
+ * - Esc / 失焦退出编辑态，失焦是主流演示程序的习惯行为。
  */
 
 import { useEffect, useRef } from 'react';

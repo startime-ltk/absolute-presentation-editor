@@ -75,7 +75,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'normal' | 'sorter' | 'reading'>('normal');
   const closeSpellcheck = useCallback(() => setShowSpellcheck(false), []);
   const closeShortcutHelp = useCallback(() => setShowShortcutHelp(false), []);
-  /** WPS3-P1：右侧竖排栏「帮助」与状态栏「快捷键」共用同一个开关。 */
+  /** APE3-P1：右侧竖排栏「帮助」与状态栏「快捷键」共用同一个开关。 */
   const openShortcutHelp = useCallback(() => setShowShortcutHelp(true), []);
 
   const openPresent = useCallback((startIndex = 0) => {
@@ -90,7 +90,7 @@ export default function App() {
     openPresent(idx >= 0 ? idx : 0);
   }, [openPresent]);
 
-  /** 适应窗口：把当前页完整缩放进画布区并居中（对标 WPS 右下角「适应窗口」）。 */
+  /** 适应窗口：把当前页完整缩放进画布区并居中（对标 APE 右下角「适应窗口」）。 */
   const fitZoom = useCallback(() => {
     // v3.8：点「适应」进入自动适应模式；Canvas 的 ResizeObserver 会实时重算。
     // 这里也立即算一次，避免等待 observer 的下一帧。

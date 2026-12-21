@@ -299,7 +299,7 @@ export const SLIDE_TRANSITION_CSS = `
 .ape-slide[data-transition="fade"].ape-transit { animation: ape-trans-fade 360ms ease both; }
 .ape-slide[data-transition="slide"].ape-transit { animation: ape-trans-slide 360ms ease both; }
 
-/* v3.5：按 WPS 深度扩展的 8 种切换（原 fade/slide 保持兼容） */
+/* v3.5：按演示需求扩展的 8 种切换（原 fade/slide 保持兼容） */
 @keyframes ape-trans-wipe {
   from { clip-path: inset(0 100% 0 0); }
   to { clip-path: inset(0 0 0 0); }

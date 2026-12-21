@@ -58,14 +58,14 @@ const TABLE_H = TABLE_ROWS * DEFAULT_TABLE_ROW_H;
 /** 导出体积提示的展示时长（毫秒）。 */
 const NOTICE_MS = 8000;
 
-/** WPS3-P3：「切换」专区的三个切换效果选项（与 Inspector 同值，轻量复制，不碰 Inspector）。 */
+/** 功能区：「切换」专区的三个切换效果选项（与 Inspector 同值，轻量复制，不碰 Inspector）。 */
 const RIBBON_TRANSITIONS: ReadonlyArray<{ id: 'none' | 'fade' | 'slide'; label: string }> = [
   { id: 'none', label: '无' },
   { id: 'fade', label: '淡入' },
   { id: 'slide', label: '滑入' },
 ];
 
-/** WPS3-P3：「动画」专区的四个进场动画选项（与 Inspector 同值，作用于选中节点）。 */
+/** 功能区：「动画」专区的四个进场动画选项（与 Inspector 同值，作用于选中节点）。 */
 const RIBBON_ANIMS: ReadonlyArray<{ id: 'none' | 'fadeIn' | 'slideUp' | 'zoomIn'; label: string }> = [
   { id: 'none', label: '无' },
   { id: 'fadeIn', label: '淡入' },
@@ -156,7 +156,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
   const toggleRuler = useUiStore((s) => s.toggleRuler);
   const showFind = useUiStore((s) => s.showFind);
   const toggleFind = useUiStore((s) => s.toggleFind);
-  /** WPS3-P3：设计 / 切换 / 动画 专属功能区的状态读取（新 data 名，不碰旧 data-*）。 */
+  /** 功能区：设计 / 切换 / 动画 专属功能区的状态读取（新 data 名，不碰旧 data-*）。 */
   const selectedIds = useUiStore((s) => s.selectedIds);
   const themeAccent = useDocStore((s) => s.doc.theme.colors.accent);
   const currentTransition = useDocStore(
@@ -218,7 +218,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
   /** 新建之后必须先另存为一次：主进程仍记着旧路径，不能让空白文档覆盖它。 */
   const forceSaveAs = useRef(false);
 
-  /** WPS 365 风：菜单标签行的当前激活项。'开始' 显示全部组；其它标签只显示对应组（用 CSS data-active-tab 控制显隐）。 */
+  /** APE 工具条：菜单标签行的当前激活项。'开始' 显示全部组；其它标签只显示对应组（用 CSS data-active-tab 控制显隐）。 */
   const [activeTab, setActiveTab] = useState('开始');
 
   /** 顶栏标题原地编辑（P3）：编辑态 + 草稿 + 输入框引用。 */
@@ -330,7 +330,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
     );
     if (id) {
       select(id);
-      // 插入后直接进入编辑态：PowerPoint 的习惯，省掉「还要再双击一次」的困惑。
+      // 插入后直接进入编辑态：主流演示程序的习惯，省掉「还要再双击一次」的困惑。
       startEdit(id);
     }
   };
@@ -835,7 +835,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
   };
 
   /**
-   * WPS3-P3：「切换」专区 —— 轻量复制 Inspector 的 setSlideTransition 逻辑（不碰 Inspector）。
+   * 功能区：「切换」专区 —— 轻量复制 Inspector 的 setSlideTransition 逻辑（不碰 Inspector）。
    * Slide.transition 没有 store action → replaceDoc 整文档替换（一步撤销），再恢复当前页。
    */
   const setRibbonTransition = (value: 'none' | 'fade' | 'slide'): void => {
@@ -855,7 +855,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
     showNotice(`已设当前页切换效果：${RIBBON_TRANSITIONS.find((t) => t.id === value)?.label ?? value}`);
   };
 
-  /** WPS3-P3：「动画」专区 —— 作用于当前单选节点（走 updateNode，一步撤销）。未选中给轻提示。 */
+  /** 功能区：「动画」专区 —— 作用于当前单选节点（走 updateNode，一步撤销）。未选中给轻提示。 */
   const setRibbonAnim = (value: 'none' | 'fadeIn' | 'slideUp' | 'zoomIn'): void => {
     if (selectedIds.length !== 1) {
       showNotice(selectedIds.length === 0 ? '先在画布上选中一个对象，再设置进场动画' : '一次只能给一个对象设置进场动画');
@@ -903,7 +903,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
     updateNode(selectedIds[0], { style: { ...node.style, [key]: !node.style[key] } });
   };
 
-  /** 重置本页：清空节点、保留背景与节（WPS「重置」对应恢复干净版式）。 */
+  /** 重置本页：清空节点、保留背景与节（「重置」对应恢复干净版式）。 */
   const resetCurrentSlide = (): void => {
     const state = useDocStore.getState();
     const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
@@ -924,20 +924,20 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
   };
 
   return (
-    <header className="ape-topbar wps-topbar">
-      {/* WPS 365 风第一层：文档标签栏（文件名 + 新建 +） */}
-      <div className="wps-tabbar">
-        <button type="button" className="wps-tabbar-menu" title="文件菜单">
+    <header className="ape-topbar ape-topbar">
+      {/* APE 工具条第一层：文档标签栏（文件名 + 新建 +） */}
+      <div className="ape-tabbar">
+        <button type="button" className="ape-tabbar-menu" title="文件菜单">
           <IconMenu size={16} />
         </button>
-        <div className="wps-doctab wps-doctab--on">
+        <div className="ape-doctab ape-doctab--on">
           <IconDoc size={15} />
-          <span className="wps-doctab-name" title={`${title}（点击可改名）`} onClick={beginTitleEdit}>{title}</span>
-          <span className="wps-doctab-close" title="关闭文档">×</span>
+          <span className="ape-doctab-name" title={`${title}（点击可改名）`} onClick={beginTitleEdit}>{title}</span>
+          <span className="ape-doctab-close" title="关闭文档">×</span>
         </div>
         <button
           type="button"
-          className="wps-tabbar-add"
+          className="ape-tabbar-add"
           title="新建文档 (Ctrl+N)"
           onClick={() => {
             forceSaveAs.current = true;
@@ -948,15 +948,15 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
           <IconPlus size={15} />
         </button>
       </div>
-      {/* WPS 365 风第二层：菜单标签行（点击切换功能区显示；「开始」= 全部） */}
-      <div className="wps-menubar" role="tablist" aria-label="功能区菜单">
+      {/* APE 工具条第二层：菜单标签行（点击切换功能区显示；「开始」= 全部） */}
+      <div className="ape-menubar" role="tablist" aria-label="功能区菜单">
         {['开始', '插入', '设计', '切换', '动画', '放映', '审阅', '视图'].map((m) => (
           <button
             key={m}
             type="button"
             role="tab"
             aria-selected={m === activeTab}
-            className={m === activeTab ? 'wps-menutab wps-menutab--on' : 'wps-menutab'}
+            className={m === activeTab ? 'ape-menutab ape-menutab--on' : 'ape-menutab'}
             title={`功能区 · ${m}`}
             onClick={() => setActiveTab(m)}
           >
@@ -964,8 +964,8 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
           </button>
         ))}
       </div>
-      {/* WPS 365 风第三层：Ribbon 功能区（原有按钮结构完全保留，data-* 与序号不变；「开始」显示全部） */}
-      <div className="wps-ribbon" data-active-tab={activeTab}>
+      {/* APE 工具条第三层：Ribbon 功能区（原有按钮结构完全保留，data-* 与序号不变；「开始」显示全部） */}
+      <div className="ape-ribbon" data-active-tab={activeTab}>
       {desktop ? (
         <div className="tb-group" data-desktop-only="true" data-ribbon-group="文件">
           <button type="button" className="tb-btn" data-ape-open="true" onClick={() => void onOpenApe()} title="文件 · 打开 .ape 项目 (Ctrl+O)">
@@ -1084,7 +1084,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
                 </button>
               ))}
             </div>
-            {/* v3.5：按 WPS 深度扩展的 15 种（折叠，新 data 名不影响原 17 种断言） */}
+            {/* v3.5：按演示需求扩展的 15 种（折叠，新 data 名不影响原 17 种断言） */}
             <details className="shape-panel-ext">
               <summary className="shape-panel-title">更多形状 · {SHAPE_LIBRARY_EXT.length} 种</summary>
               <div className="shape-panel-grid">
@@ -1483,7 +1483,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
           data-export-pptx="true"
           onClick={onExportPptx}
           disabled={pptxBusy || exporting || exportingStatic}
-          title="导出 · 可编辑的 PPTX（PowerPoint / WPS 原生对象，非截图）"
+          title="导出 · 可编辑的 PPTX（主流演示程序原生对象，非截图）"
         >
           <IconPptx size={16} /> {pptxBusy ? '处理中…' : '导出 PPTX'}
         </button>
@@ -1609,7 +1609,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
         </button>
       </div>
 
-      {/* WPS3-P3：「设计」专属功能区 —— 四套主题预设。新 data 名 data-design-theme（不碰 data-theme-preset）。 */}
+      {/* 功能区：「设计」专属功能区 —— 四套主题预设。新 data 名 data-design-theme（不碰 data-theme-preset）。 */}
       <div className="tb-group" data-ribbon-group="设计">
         {THEME_PRESETS.map((preset) => (
           <button
@@ -1629,7 +1629,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
         ))}
       </div>
 
-      {/* WPS3-P3：「切换」专属功能区 —— 三个切换效果（轻量复制的 setSlideTransition，不碰 Inspector）。 */}
+      {/* 功能区：「切换」专属功能区 —— 三个切换效果（轻量复制的 setSlideTransition，不碰 Inspector）。 */}
       <div className="tb-group" data-ribbon-group="切换">
         {RIBBON_TRANSITIONS.map((opt) => (
           <button
@@ -1645,7 +1645,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent }: TopBarProps)
         ))}
       </div>
 
-      {/* WPS3-P3：「动画」专属功能区 —— 四个进场动画（作用于当前单选节点）。 */}
+      {/* 功能区：「动画」专属功能区 —— 四个进场动画（作用于当前单选节点）。 */}
       <div className="tb-group" data-ribbon-group="动画">
         {RIBBON_ANIMS.map((opt) => (
           <button

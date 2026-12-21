@@ -563,7 +563,7 @@ export default function Inspector() {
         </div>
       </details>
 
-      {/* v3.5：按 WPS 深度扩展的动画（进入 / 强调 / 退出），原 4 按钮不动。
+      {/* v3.5：按演示需求扩展的动画（进入 / 强调 / 退出），原 4 按钮不动。
           用 details 折叠：默认收起，不占垂直空间（否则会把下方表格按钮挤到可视区外，G3 用例点不到）。 */}
       <details className="insp-section anim-ext-details" data-anim-ext-section="true">
         <summary className="insp-title">更多动画（进入 / 强调 / 退出）</summary>

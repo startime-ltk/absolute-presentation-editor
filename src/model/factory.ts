@@ -36,9 +36,9 @@ export const DEFAULT_PAGE: Readonly<{ w: number; h: number }> = { w: 1280, h: 72
 export const DEFAULT_THEME: Theme = {
   colors: {
     bg: '#ffffff',
-    text: '#191816',
-    accent: '#a8442a',
-    muted: '#6f6c66',
+    text: '#161b20',
+    accent: '#0e7490',
+    muted: '#5f6b73',
   },
   fonts: {
     latin: 'Inter',
@@ -94,9 +94,9 @@ const presetTheme = (
 export const THEME_PRESETS: readonly ThemePreset[] = [
   {
     id: 'default',
-    label: '蓝紫',
+    label: '青蓝',
     theme: presetTheme({
-      bg: '#ffffff', text: '#1d1b2e', accent: '#5b4bd6', muted: '#74708a',
+      bg: '#ffffff', text: '#161b20', accent: '#0e7490', muted: '#5f6b73',
     }),
   },
   {

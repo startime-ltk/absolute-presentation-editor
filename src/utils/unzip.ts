@@ -2,7 +2,7 @@
  * ZIP 读取（S16 · 零运行时依赖，导入 PPTX 用）。
  *
  * 浏览器内置 DecompressionStream('deflate-raw') 解 method 8；method 0（store）直接切片。
- * 因此既能读 APE 自己导出的包（store），也能读 PowerPoint / WPS / LibreOffice
+ * 因此既能读 APE 自己导出的包（store），也能读 PowerPoint / APE / LibreOffice
  * 生成的标准压缩 PPTX（deflate-raw）。
  *
  * 只解析中央目录（EOCD → 每条 central header → 对应 local header 的数据区），

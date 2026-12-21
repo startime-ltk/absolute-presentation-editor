@@ -1316,3 +1316,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 手动缩放（slider / +/- / 100%）退出 autoFit 恢复可滚动；点「适应」重进 autoFit
 - 验证：1600×1000→95%、1200×800→60%、900×700→40%，全尺寸完整可见 + 留白相等 + 无滚动条
 - e2e 412/412
+
+**五十节 · v3.9.0 品牌去痕迹 + 冷灰青配色（2026-12-21）**
+
+- 版权审计：图标自生成（hunyuan-image-alpha）、字体 Noto Sans SC + OFL，素材版权干净；风险集中在 WPS 品牌字样与视觉范式
+- 品牌痕迹全清：CSS 类名 wps-* → ape-*（styles.css/TopBar/PanelResizers）；源码注释/文档/README 去 WPS 字样（保留 OOXML 技术术语与命名空间 URI）
+- 配色改冷灰+青：CSS 变量（:root 与暗色）、DEFAULT_THEME、default 主题预设、放映按钮 hover/active、canvas 暗色背景、find 按钮 hover；warm 预设 #d9622b 保留（e2e 硬编码）
+- e2e 412/412

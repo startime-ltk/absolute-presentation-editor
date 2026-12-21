@@ -69,7 +69,7 @@ export const SHAPE_LIBRARY: ReadonlyArray<ShapeSpec> = [
 export const SHAPE_NAMES: ReadonlyArray<ShapeNode['shape']> = SHAPE_LIBRARY.map((s) => s.name);
 
 /**
- * v3.5：按 WPS 深度扩展的 15 种形状。
+ * v3.5：按演示需求扩展的 15 种形状。
  * 与原 SHAPE_LIBRARY 分开：verify-shapes 依赖原 17 种的顺序与数量，不能改动。
  * UI 用 data-shape-ext 标记，clip-path 仍走同一个 shapeClipPath 单一真源。
  */
@@ -127,7 +127,7 @@ export const NODE_ANIM_CSS = `
 .ape-anim[data-anim="slideUp"] { animation: ape-anim-slideUp 420ms ease both; }
 .ape-anim[data-anim="zoomIn"] { animation: ape-anim-zoomIn 420ms ease both; }
 
-/* v3.5：按 WPS 深度扩展 —— 进入 / 强调 / 退出三类 */
+/* v3.5：按演示需求扩展 —— 进入 / 强调 / 退出三类 */
 @keyframes ape-anim-flyIn {
   from { opacity: 0; transform: translateX(-48px); }
   to { opacity: 1; transform: translateX(0); }
@@ -252,7 +252,7 @@ export const textBoxStyle = (node: TextNode, theme: Theme = DEFAULT_THEME): CSSP
     textDecoration: decorations.length > 0 ? decorations.join(' ') : undefined,
     fontFamily: style.fontFamily,
     padding: 0,
-    // 段落缩进 / 段前段后（WPS 深度）
+    // 段落缩进 / 段前段后（APE 深度）
     textIndent: style.indent ? Math.min(style.size * 2, style.indent) : style.bullet ? style.size : undefined,
     paddingLeft: style.indent ? style.indent : style.bullet || style.numbered ? style.size * 1.6 : undefined,
     marginTop: style.spaceBefore,

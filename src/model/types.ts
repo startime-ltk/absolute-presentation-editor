@@ -27,7 +27,7 @@ export interface BaseNode {
   opacity?: number;
   /**
    * 进场 / 强调 / 退出动画（可选，默认无）。
-   * 原有 3 种（fadeIn/slideUp/zoomIn）保持兼容；v3.5 按 WPS 深度扩展为三类共 16 种。
+   * 原有 3 种（fadeIn/slideUp/zoomIn）保持兼容；v3.5 按演示需求扩展为三类共 16 种。
    */
   anim?: 'fadeIn' | 'slideUp' | 'zoomIn'
     | 'flyIn' | 'wipeIn' | 'bounceIn' | 'spinIn' | 'dropIn'
@@ -78,7 +78,7 @@ export interface ImageNode extends BaseNode {
 export interface ShapeNode extends BaseNode {
   type: 'shape';
   shape: 'rect' | 'ellipse' | 'triangle' | 'diamond' | 'hexagon' | 'star5' | 'arrowRight' | 'arrowLeft' | 'arrowUp' | 'arrowDown' | 'chevron' | 'callout' | 'cross' | 'trapezoid' | 'parallelogram' | 'cylinder' | 'cloud'
-    // v3.5：按 WPS 深度扩展（原 17 种保持兼容）
+    // v3.5：按演示需求扩展（原 17 种保持兼容）
     | 'pentagon' | 'heptagon' | 'octagon' | 'star4' | 'star6' | 'star8'
     | 'arrowLeftRight' | 'arrowUpDown' | 'chevronRight' | 'chevronLeft'
     | 'roundRect' | 'roundTriangle' | 'donut' | 'lightning' | 'heart';

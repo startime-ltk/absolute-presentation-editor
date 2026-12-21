@@ -11,7 +11,7 @@ import zlib from 'node:zlib';
 
 export const NOW = '2026-12-17T00:00:00.000Z';
 export const THEME = {
-  colors: { bg: '#ffffff', text: '#191816', accent: '#a8442a', muted: '#6f6c66' },
+  colors: { bg: '#ffffff', text: '#161b20', accent: '#0e7490', muted: '#5f6b73' },
   fonts: { latin: 'Inter', cjk: 'Noto Sans SC' },
   scale: [48, 32, 24, 18, 14],
 };

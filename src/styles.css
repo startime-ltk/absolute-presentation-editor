@@ -5,22 +5,23 @@
    ========================================================================== */
 
 :root {
-  --ink: #191816;
-  --ink-2: #6f6c66;
-  --ink-3: #9a958c;
-  --paper: #f7f6f3;
-  --paper-2: #f1efe9;
-  --stage: #e9e6df;
-  --line: #d8d4cb;
-  --line-2: #c9c4ba;
-  --accent: #a8442a;
-  --accent-soft: #f7ece7;
-  /* WPS 365 风：浅色 Ribbon，赤陶红强调。原深色工具条变量保留同名以便所有引用平滑切换。 */
-  --bar: #f3f3f3;
+  /* v3.9：冷灰 + 青（工程制图台）——中性面保持安静，青色只在强调处出现 */
+  --ink: #161b20;
+  --ink-2: #5f6b73;
+  --ink-3: #8b959c;
+  --paper: #f5f7f8;
+  --paper-2: #eef1f3;
+  --stage: #e6eaed;
+  --line: #d3dade;
+  --line-2: #c2cbd1;
+  --accent: #0e7490;
+  --accent-soft: #e6f4f7;
+  /* APE 工具条：浅色冷灰工具面，青色强调 */
+  --bar: #f0f3f5;
   --bar-2: #ffffff;
-  --bar-3: #d9d9d9;
-  --bar-ink: #262626;
-  --bar-ink-2: #6b6b6b;
+  --bar-3: #d3dade;
+  --bar-ink: #1e262c;
+  --bar-ink-2: #5f6b73;
   --r: 4px;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -58,7 +59,7 @@ body {
 /* ── 顶部工具条 ───────────────────────────────────────────────────────────── */
 
 /* S12-B3：窄窗口下顶栏不挤压 —— 按钮一律不收缩，放不下就横向滚动（不做折叠菜单） */
-/* WPS 365 风：顶栏 = 文档标签栏 + 菜单标签行 + Ribbon 功能区（三层纵向） */
+/* APE 工具条：顶栏 = 文档标签栏 + 菜单标签行 + Ribbon 功能区（三层纵向） */
 .ape-topbar {
   flex: 0 0 auto;
   display: flex;
@@ -70,7 +71,7 @@ body {
 }
 
 /* 第一层：文档标签栏 */
-.wps-tabbar {
+.ape-tabbar {
   flex: 0 0 32px;
   height: 32px;
   display: flex;
@@ -80,8 +81,8 @@ body {
   background: #e8e8e8;
   border-bottom: 1px solid #dcdcdc;
 }
-.wps-tabbar-menu,
-.wps-tabbar-add {
+.ape-tabbar-menu,
+.ape-tabbar-add {
   flex: 0 0 auto;
   width: 26px;
   height: 24px;
@@ -94,9 +95,9 @@ body {
   color: var(--bar-ink-2);
   cursor: pointer;
 }
-.wps-tabbar-menu:hover,
-.wps-tabbar-add:hover { background: #dcdcdc; color: var(--bar-ink); }
-.wps-doctab {
+.ape-tabbar-menu:hover,
+.ape-tabbar-add:hover { background: #dcdcdc; color: var(--bar-ink); }
+.ape-doctab {
   flex: 0 1 auto;
   max-width: 280px;
   height: 26px;
@@ -108,14 +109,14 @@ body {
   font-size: 12px;
   color: var(--bar-ink);
 }
-.wps-doctab--on { background: #fff; border: 1px solid #dcdcdc; border-bottom-color: #fff; }
-.wps-doctab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
-.wps-doctab-close { margin-left: auto; color: var(--bar-ink-2); font-size: 14px; cursor: default; }
-/* WPS 风：文件名已在文档标签栏展示，隐藏右上角重复的标题 */
-.wps-topbar .tb-title { display: none; }
+.ape-doctab--on { background: #fff; border: 1px solid #dcdcdc; border-bottom-color: #fff; }
+.ape-doctab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.ape-doctab-close { margin-left: auto; color: var(--bar-ink-2); font-size: 14px; cursor: default; }
+/* APE 风：文件名已在文档标签栏展示，隐藏右上角重复的标题 */
+.ape-topbar .tb-title { display: none; }
 
 /* 第二层：菜单标签行 */
-.wps-menubar {
+.ape-menubar {
   flex: 0 0 28px;
   height: 28px;
   display: flex;
@@ -125,7 +126,7 @@ body {
   background: #fff;
   border-bottom: 1px solid #e5e5e5;
 }
-.wps-menutab {
+.ape-menutab {
   flex: 0 0 auto;
   min-width: 52px;
   padding: 0 12px;
@@ -136,11 +137,11 @@ body {
   font-size: 12px;
   cursor: pointer;
 }
-.wps-menutab:hover { background: #f5f5f5; }
-.wps-menutab--on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }
+.ape-menutab:hover { background: #f5f5f5; }
+.ape-menutab--on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }
 
 /* 第三层：Ribbon 功能区（原有按钮结构原样保留，flex 行） */
-.wps-ribbon {
+.ape-ribbon {
   flex: 0 0 auto;
   height: var(--ribbon-h, 58px);
   display: flex;
@@ -150,9 +151,9 @@ body {
   background: #fff;
   overflow: hidden;
 }
-/* WPS 风：每个功能组底部的小灰字组名 */
-.wps-ribbon > [data-ribbon-group] { position: relative; }
-.wps-ribbon > [data-ribbon-group]::after {
+/* APE 风：每个功能组底部的小灰字组名 */
+.ape-ribbon > [data-ribbon-group] { position: relative; }
+.ape-ribbon > [data-ribbon-group]::after {
   content: attr(data-ribbon-group);
   position: absolute;
   left: 0;
@@ -166,36 +167,36 @@ body {
   pointer-events: none;
 }
 
-/* WPS 365 风：菜单标签切换功能区。
+/* APE 工具条：菜单标签切换功能区。
    默认「开始」（data-active-tab="开始"）显示全部组；
    切到其它标签时，只显示映射到该标签的组，其余组隐藏（data-* 仍在 DOM，e2e 零回归）。 */
-.wps-ribbon[data-active-tab='插入'] > [data-ribbon-group]:not([data-ribbon-group='插入']) { display: none; }
-/* WPS3-P3：设计 / 切换 / 动画 改为各自专属组（设计→设计、切换→切换、动画→动画） */
-.wps-ribbon[data-active-tab='设计'] > [data-ribbon-group]:not([data-ribbon-group='设计']) { display: none; }
-.wps-ribbon[data-active-tab='切换'] > [data-ribbon-group]:not([data-ribbon-group='切换']) { display: none; }
-.wps-ribbon[data-active-tab='动画'] > [data-ribbon-group]:not([data-ribbon-group='动画']) { display: none; }
-.wps-ribbon[data-active-tab='放映'] > [data-ribbon-group]:not([data-ribbon-group='导出']) { display: none; }
-.wps-ribbon[data-active-tab='审阅'] > [data-ribbon-group]:not([data-ribbon-group='编辑']) { display: none; }
-.wps-ribbon[data-active-tab='视图'] > [data-ribbon-group]:not([data-ribbon-group='缩放']):not([data-ribbon-group='视图']) { display: none; }
+.ape-ribbon[data-active-tab='插入'] > [data-ribbon-group]:not([data-ribbon-group='插入']) { display: none; }
+/* 功能区：设计 / 切换 / 动画 改为各自专属组（设计→设计、切换→切换、动画→动画） */
+.ape-ribbon[data-active-tab='设计'] > [data-ribbon-group]:not([data-ribbon-group='设计']) { display: none; }
+.ape-ribbon[data-active-tab='切换'] > [data-ribbon-group]:not([data-ribbon-group='切换']) { display: none; }
+.ape-ribbon[data-active-tab='动画'] > [data-ribbon-group]:not([data-ribbon-group='动画']) { display: none; }
+.ape-ribbon[data-active-tab='放映'] > [data-ribbon-group]:not([data-ribbon-group='导出']) { display: none; }
+.ape-ribbon[data-active-tab='审阅'] > [data-ribbon-group]:not([data-ribbon-group='编辑']) { display: none; }
+.ape-ribbon[data-active-tab='视图'] > [data-ribbon-group]:not([data-ribbon-group='缩放']):not([data-ribbon-group='视图']) { display: none; }
 /* 非「开始」标签：把不属于任何组的散件（分隔线 / 模板 / JSON）也藏掉 */
-.wps-ribbon:not([data-active-tab='开始']) > .tb-sep,
-.wps-ribbon:not([data-active-tab='开始']) > .tb-menu-wrap,
-.wps-ribbon:not([data-active-tab='开始']) > .tb-btn { display: none; }
+.ape-ribbon:not([data-active-tab='开始']) > .tb-sep,
+.ape-ribbon:not([data-active-tab='开始']) > .tb-menu-wrap,
+.ape-ribbon:not([data-active-tab='开始']) > .tb-btn { display: none; }
 
-/* WPS3-P3：设计 / 切换 / 动画 三个专属组：默认隐藏（「开始」也不显示），只在对应标签时显示 */
-.wps-ribbon > [data-ribbon-group='设计'],
-.wps-ribbon > [data-ribbon-group='切换'],
-.wps-ribbon > [data-ribbon-group='动画'] { display: none; }
-.wps-ribbon[data-active-tab='设计'] > [data-ribbon-group='设计'] { display: flex; }
-.wps-ribbon[data-active-tab='切换'] > [data-ribbon-group='切换'] { display: flex; }
-.wps-ribbon[data-active-tab='动画'] > [data-ribbon-group='动画'] { display: flex; }
+/* 功能区：设计 / 切换 / 动画 三个专属组：默认隐藏（「开始」也不显示），只在对应标签时显示 */
+.ape-ribbon > [data-ribbon-group='设计'],
+.ape-ribbon > [data-ribbon-group='切换'],
+.ape-ribbon > [data-ribbon-group='动画'] { display: none; }
+.ape-ribbon[data-active-tab='设计'] > [data-ribbon-group='设计'] { display: flex; }
+.ape-ribbon[data-active-tab='切换'] > [data-ribbon-group='切换'] { display: flex; }
+.ape-ribbon[data-active-tab='动画'] > [data-ribbon-group='动画'] { display: flex; }
 
 .tb-group { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
 
 .tb-btn {
   flex: 0 0 auto;
   height: 40px;
-  /* WPS 风：图标在上、文字在下（竖排），更省宽度 */
+  /* APE 风：图标在上、文字在下（竖排），更省宽度 */
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -206,7 +207,7 @@ body {
      GAP1C：再加「关系图 ▾」后 8px 仍会把放映挤出（右缘 1472 > 1440），再收到 5px 收回 138px。
      GAP1D：再加「媒体」后 scrollWidth 1466 > 1440（放映 right 1380 仍在视口内），再收到 4px 消掉残余溢出。
      GAP1E：再加「版式 ▾」后 scrollWidth 1469 > 1440（放映 right 1384 仍在视口内），再收到 3px → scrollWidth 回 1440（内容右缘 1430）。
-     WPS-UI：图标竖排后按钮高度 40、字号 10px、padding 0 4px。 */
+     APE-UI：图标竖排后按钮高度 40、字号 10px、padding 0 4px。 */
   padding: 0 4px;
   border: 1px solid transparent;
   border-radius: var(--r);
@@ -222,11 +223,11 @@ body {
 .tb-btn:active:not(:disabled) { background: #dedede; }
 .tb-btn:disabled { opacity: 0.38; cursor: default; }
 .tb-btn--on, .tb-btn--on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
-/* polish：放映是顶栏唯一主操作——唯一赤陶强调按钮；hover 用更深的纯色，不用渐变。
+/* polish：放映是顶栏唯一主操作——唯一青色强调按钮；hover 用更深的纯色，不用渐变。
    padding 保持 3px（GAP1C/D/E 视口坑：加大就会把放映挤出 1440）。 */
 .tb-btn[data-ape-present] { background: var(--accent); border-color: var(--accent); color: #fff; }
-.tb-btn[data-ape-present]:hover:not(:disabled) { background: #93391f; border-color: #93391f; color: #fff; }
-.tb-btn[data-ape-present]:active:not(:disabled) { background: #7d301a; border-color: #7d301a; color: #fff; }
+.tb-btn[data-ape-present]:hover:not(:disabled) { background: #0b5f75; border-color: #0b5f75; color: #fff; }
+.tb-btn[data-ape-present]:active:not(:disabled) { background: #094a5c; border-color: #094a5c; color: #fff; }
 .tb-sep { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 4px; background: var(--bar-3); }
 
 .tb-zoom {
@@ -314,7 +315,7 @@ body {
   border-right: 1px solid var(--line);
 }
 
-/* WPS 风格左栏标签页：缩略图 / 大纲 */
+/* APE 风格左栏标签页：缩略图 / 大纲 */
 .thumbs-tabs {
   flex: 0 0 auto;
   display: flex;
@@ -437,7 +438,7 @@ body {
 
 /* polish：220 → 240，输入框不再贴边；改宽前已 grep 全部 e2e：无右栏宽度 / 坐标断言，
    所有坐标读数都来自运行时的 getBoundingClientRect（layerInfo / docToScreen），随布局自适应。 */
-/* WPS3-P1：.ape-rail 左边加 40px 竖排功能栏（.rail-funcs），Inspector 主体缩到余下 200px（240 = 40 + 200）。 */
+/* APE3-P1：.ape-rail 左边加 40px 竖排功能栏（.rail-funcs），Inspector 主体缩到余下 200px（240 = 40 + 200）。 */
 .ape-rail { flex: 0 0 var(--rail-w, 240px); width: var(--rail-w, 240px); display: flex; flex-direction: row; min-height: 0; background: var(--paper); border-left: 1px solid var(--line); }
 .ape-rail-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .rail-funcs { flex: 0 0 40px; width: 40px; min-height: 0; display: flex; flex-direction: column; align-items: stretch; background: var(--paper-2); border-right: 1px solid var(--line); overflow-y: auto; }
@@ -1314,7 +1315,7 @@ body {
 }
 .find-btn:hover { border-color: var(--accent); color: var(--accent); }
 .find-btn--primary { border-color: var(--accent); background: var(--accent); color: #fff; }
-.find-btn--primary:hover { background: #93391f; color: #fff; }
+.find-btn--primary:hover { background: #0b5f75; color: #fff; }
 
 .find-status { margin-top: 2px; color: var(--ink-2); font-size: 10.5px; }
 
@@ -1846,7 +1847,7 @@ body {
   vertical-align: baseline;
 }
 
-/* ── WPS3：状态栏缩放滑块 / 设计·切换·动画 专属功能区 ─────────────────────── */
+/* ── APE3：状态栏缩放滑块 / 设计·切换·动画 专属功能区 ─────────────────────── */
 
 .zoom-control {
   flex: 0 0 auto;
@@ -1859,7 +1860,7 @@ body {
 .zoom-slider { width: 110px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .zoom-slider-pct { min-width: 34px; text-align: right; font-size: 10.5px; font-variant-numeric: tabular-nums; }
 
-/* WPS3-P3：设计组里的主题色块（16×16，像 WPS 的主题预览） */
+/* 功能区：设计组里的主题色块（16×16，像 APE 的主题预览） */
 .rb-theme-chip {
   width: 16px;
   height: 16px;
@@ -1882,28 +1883,28 @@ body {
 
 /* ── DARK：编辑器 UI 暗色主题（只改 chrome 的颜色变量；幻灯片内容/文档主题色不动）──── */
 html[data-ui-theme='dark'] {
-  --ink: #e6e2da;
-  --ink-2: #a9a49b;
-  --ink-3: #807b72;
-  --paper: #1a1917;
-  --paper-2: #232220;
-  --stage: #121110;
-  --line: #35322e;
-  --line-2: #43403a;
-  --accent: #c05a3a;
-  --accent-soft: #33261f;
-  --bar: #1e1d1b;
-  --bar-2: #272523;
-  --bar-3: #3c3935;
-  --bar-ink: #e6e2da;
-  --bar-ink-2: #a9a49b;
+  --ink: #dde4e8;
+  --ink-2: #99a5ac;
+  --ink-3: #6c7880;
+  --paper: #171c20;
+  --paper-2: #20262b;
+  --stage: #11161a;
+  --line: #303a41;
+  --line-2: #3d484f;
+  --accent: #38bdf8;
+  --accent-soft: #14323d;
+  --bar: #191f23;
+  --bar-2: #232b30;
+  --bar-3: #39454c;
+  --bar-ink: #dde4e8;
+  --bar-ink-2: #99a5ac;
   color-scheme: dark;
 }
 html[data-ui-theme='dark'] body { background: var(--paper); color: var(--ink); }
-html[data-ui-theme='dark'] .wps-tabbar { background: #191817; border-bottom-color: #2c2a27; }
-html[data-ui-theme='dark'] .wps-doctab--on,
-html[data-ui-theme='dark'] .wps-menubar,
-html[data-ui-theme='dark'] .wps-ribbon,
+html[data-ui-theme='dark'] .ape-tabbar { background: #191f23; border-bottom-color: #303a41; }
+html[data-ui-theme='dark'] .ape-doctab--on,
+html[data-ui-theme='dark'] .ape-menubar,
+html[data-ui-theme='dark'] .ape-ribbon,
 html[data-ui-theme='dark'] .num-input,
 html[data-ui-theme='dark'] .seg,
 html[data-ui-theme='dark'] .color-input,
@@ -1929,7 +1930,7 @@ html[data-ui-theme='dark'] .spellcheck-panel,
 html[data-ui-theme='dark'] .spellcheck-item,
 html[data-ui-theme='dark'] .shortcut-dialog,
 html[data-ui-theme='dark'] .thumb-frame { background: var(--paper-2); }
-html[data-ui-theme='dark'] .canvas-scroll { background: #2a2825 !important; }
+html[data-ui-theme='dark'] .canvas-scroll { background: #11161a !important; }
 
 /* ── GAP3D：幻灯片批注 / 评论面板 ─────────────────────────────────────────── */
 .comments-panel {
