@@ -41,7 +41,6 @@ import {
   removeSlide as removeSlideOp,
   reorderNode,
   setNodeBox,
-  setSlideNodes,
   splitCell as splitCellOp,
   tableAddCol as tableAddColOp,
   tableAddRow as tableAddRowOp,
@@ -63,7 +62,6 @@ import {
   createTextNode,
   THEME_PRESETS,
 } from '../model/factory';
-import { findTemplate } from '../model/templates';
 import { getAdapter } from '../storage/adapter';
 
 /** 落盘防抖窗口（毫秒）。 */
@@ -262,7 +260,6 @@ export interface DocStore extends SlideHost {
    * 套用内置模板：**替换当前页**的节点（不是新建页），一步撤销。
    * 返回 false = 模板 id 不存在（调用方据此报错，不静默改成空页）。
    */
-  applyTemplate: (id: string) => boolean;
   /** 重置为空白文档并立即落盘。 */
   resetDoc: () => void;
   /**
@@ -620,34 +617,6 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
       );
     },
 
-    applyTemplate: (id) => {
-      const tpl = findTemplate(id);
-      if (!tpl) return false;
-      // build() 返回的 Slide 只取 nodes：页 id / 背景沿用当前页（任务书 3.2）。
-      const built = tpl.build(get().doc.page);
-      // v3.6：占位符标记（不保留旧文本 —— 与 applyLayout 的 GAP1E 契约一致；placeholder 供母版填充用）。
-      const nodes = built.nodes.map((n, i) => {
-        if (n.type !== 'text') return n;
-        const role = i === 0 ? 'title' : i === 1 ? 'subtitle' : 'body';
-        const base = { ...(n as import('../model/types').TextNode), placeholder: role };
-        // v3.7.1：应用母版占位符样式覆盖。
-        const ov = get().doc.master?.placeholders?.[role];
-        if (ov) {
-          return {
-            ...base,
-            style: {
-              ...base.style,
-              ...(ov.size !== undefined ? { size: ov.size } : {}),
-              ...(ov.color !== undefined ? { color: ov.color } : {}),
-              ...(ov.align !== undefined ? { align: ov.align } : {}),
-              ...(ov.bold !== undefined ? { bold: ov.bold } : {}),
-            },
-          };
-        }
-        return base;
-      });
-      return applySlide((slide) => ({ ...setSlideNodes(slide, nodes), layout: id })) !== null;
-    },
 
     replaceDoc: (doc) => {
       // 空文档不合法（至少 1 页）——不猜，直接忽略，保持当前文档不动。

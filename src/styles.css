@@ -174,25 +174,12 @@ body {
    默认「开始」（data-active-tab="开始"）显示全部组；
    切到其它标签时，只显示映射到该标签的组，其余组隐藏（data-* 仍在 DOM，e2e 零回归）。 */
 .ape-ribbon[data-active-tab='插入'] > [data-ribbon-group]:not([data-ribbon-group='插入']) { display: none; }
-/* 功能区：设计 / 切换 / 动画 改为各自专属组（设计→设计、切换→切换、动画→动画） */
-.ape-ribbon[data-active-tab='设计'] > [data-ribbon-group]:not([data-ribbon-group='设计']) { display: none; }
-.ape-ribbon[data-active-tab='切换'] > [data-ribbon-group]:not([data-ribbon-group='切换']) { display: none; }
-.ape-ribbon[data-active-tab='动画'] > [data-ribbon-group]:not([data-ribbon-group='动画']) { display: none; }
 .ape-ribbon[data-active-tab='放映'] > [data-ribbon-group]:not([data-ribbon-group='导出']) { display: none; }
-.ape-ribbon[data-active-tab='审阅'] > [data-ribbon-group]:not([data-ribbon-group='编辑']) { display: none; }
 .ape-ribbon[data-active-tab='视图'] > [data-ribbon-group]:not([data-ribbon-group='缩放']):not([data-ribbon-group='视图']) { display: none; }
 /* 非「开始」标签：把不属于任何组的散件（分隔线 / 模板 / JSON）也藏掉 */
 .ape-ribbon:not([data-active-tab='开始']) > .tb-sep,
 .ape-ribbon:not([data-active-tab='开始']) > .tb-menu-wrap,
 .ape-ribbon:not([data-active-tab='开始']) > .tb-btn { display: none; }
-
-/* 功能区：设计 / 切换 / 动画 三个专属组：默认隐藏（「开始」也不显示），只在对应标签时显示 */
-.ape-ribbon > [data-ribbon-group='设计'],
-.ape-ribbon > [data-ribbon-group='切换'],
-.ape-ribbon > [data-ribbon-group='动画'] { display: none; }
-.ape-ribbon[data-active-tab='设计'] > [data-ribbon-group='设计'] { display: flex; }
-.ape-ribbon[data-active-tab='切换'] > [data-ribbon-group='切换'] { display: flex; }
-.ape-ribbon[data-active-tab='动画'] > [data-ribbon-group='动画'] { display: flex; }
 
 .tb-group { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
 
@@ -1862,15 +1849,6 @@ body {
 }
 .zoom-slider { width: 110px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .zoom-slider-pct { min-width: 34px; text-align: right; font-size: 10.5px; font-variant-numeric: tabular-nums; }
-
-/* 功能区：设计组里的主题色块（16×16，像 APE 的主题预览） */
-.rb-theme-chip {
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--line-2);
-  border-radius: 3px;
-  box-sizing: border-box;
-}
 
 /* GAP3C：超链接 —— 编辑器内的链接角标（非 Node、pointer-events:none，不影响命中） */
 .ape-link-badge {

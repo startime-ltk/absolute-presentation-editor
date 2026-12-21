@@ -226,7 +226,8 @@ src/
 - **内嵌字体双模式**（v3.2.0 起）：默认 **GB2312 子集**（6,763 字，导出含中文 1 页约 **3.6 MB**）；导出组勾选「生僻字」后切到 **U+4E00–9FFF 全块**（20,992 字，约 **9.1 MB**）。两种档位都内嵌两个字重、零外部请求。
   重新生成：`node scripts/build-font.mjs`（默认 GB2312）或 `node scripts/build-font.mjs --full-cjk`（全块）；产物在 `src/assets/fonts/`。
 - 只实测过 Chromium（Edge）+ `file://`；Safari / Firefox 未实测
-- PPTX 图表导出为原生 c:chart（可编辑，v3.2.0 起；空数据/非法类型降级为文本摘要）；媒体是文本摘要（不再计入「未导出」）；两者的 `cNvPr@descr` 带完整元数据，导回 APE 不丢；纯 PowerPoint 文件里的原生图表 / 媒体本导入器不支持
+- PPTX：图表导出为原生 c:chart（可编辑，v3.2.0 起；空数据/非法类型降级为文本摘要）；v3.6.7 起可导入第三方 PPTX 的原生图表（bar/line/pie/area/doughnut）；v3.7.0 起视频/音频按 OOXML p:video/p:audio 真嵌入（导出 + 导入）；对象带 `cNvPr@descr` 元数据，导回 APE 不丢；含 SmartArt / OLE / 复杂动画时间轴的外部 PPTX 仍只做近似或跳过
+- 对象动画的时间参数（时长/延迟/触发器）目前只在编辑器内生效，导出 PPTX 未写 p:timing（媒体播放的 p:timing 已支持）
 
 ---
 
