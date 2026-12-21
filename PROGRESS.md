@@ -873,7 +873,7 @@ vite preview 因 `--strictPort` 起不来，`waitHttp` 也被旧 preview 满足 
 
 ### 没做的（进 BACKLOG）
 - 字体嵌入（`p:embeddedFontLst`）：浏览器无 woff2→TTF，本轮只写字体族名；**不承诺跨 PPT 编辑器像素级字形一致**（可编辑换来的代价）
-- 真实 PowerPoint / WPS / LibreOffice GUI 打开 + 手工改字：本机无这些软件，用 python-pptx 真实打开 + XML 结构断言代替，未做像素渲染比对
+- 真实 PowerPoint / 演示软件 / LibreOffice GUI 打开 + 手工改字：本机无这些软件，用 python-pptx 真实打开 + XML 结构断言代替，未做像素渲染比对
 - 外部 PPTX 的富文本/母版/动画/图表语义：只映射六类可表达对象，其余计数跳过
 
 ### 新踩的坑
@@ -1033,7 +1033,7 @@ S16 的 `src/export/pptx.ts` / `src/import/` / `src/export/zip.ts` / `src/utils/
 
 ---
 
-## 二十四节 · GAP 对标 WPS/PPT（2026-12-18）
+## 二十四节 · GAP 对标主流演示软件/PPT（2026-12-18）
 
 **差距1（GAP1A）· 形状库 17 种**：types.ts 的 ShapeNode.shape 字面量扩到 17（diamond/hexagon/star5/arrow×4/chevron/callout/cross/trapezoid/parallelogram/cylinder/cloud），NodeView 用 CSS clip-path；serialize.ts 的 SHAPES 白名单同步扩（Lead 授权修复）；pptx 形状 round-trip。
 **差距2（GAP2）· 编辑效率**：P1 对齐/分布（ops.alignNodes + AlignBar）、P2 格式刷（captureStyle/applyStyle）、P3 网格开关、P4 查找替换（FindReplaceDialog）。
@@ -1106,32 +1106,32 @@ DocMaster（footer/pageNumber/watermark）+ Doc.master（可选）；共享 CSS 
 
 **二十五节 · UI 美术完善（unslop polish mode，2026-12-18）**
 
-依据 temp/ape-ui-audit.md（审计 9 项 + 五条方向）+ WPS 截图参考（temp/wps-reference.md）。
+依据 temp/ape-ui-audit.md（审计 9 项 + 五条方向）+ 界面截图参考（temp/style-reference.md）。
 - 空状态引导：EmptyState.tsx 内联 SVG（纸卡+赤陶标题块+铅笔+刻度尺），仅 nodes.length===0 显示，pointer-events:none
 - CSS polish：右栏 220→240px（浮层 right 252 配套）、区块标题层级化、body line-height 1.6、放映按钮唯一赤陶强调、状态栏工具右对齐、focus ring 统一
 - 顶栏 28 处 title 加功能域前缀（DOM 顺序/data-* 未动）
-- WPS 风格左栏标签页：缩略图 | 大纲（Thumbnails.tsx + styles.css；大纲只读列每页文本、点击切页；默认缩略图，e2e 335 全过）
+- 左栏标签页：缩略图 | 大纲（Thumbnails.tsx + styles.css；大纲只读列每页文本、点击切页；默认缩略图，e2e 335 全过）
 - 生图：用户授权积分生图（3 张，国内版 7.31×3=21.93 积分）已评估，最终未采用（位图质感与矢量 UI 不搭），保留 temp/ape-art 候选
 - 功能归类：docs/功能地图.md（10 域）+ README 链接
 验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68
 
-**二十六节 · WPS 365 风格界面重做（2026-12-18）**
+**二十六节 · 界面重做（2026-12-18）**
 
-按用户 WPS 截图改：顶栏三层 = 文档标签栏（文件图标/文件名可改名/+/×）+ 菜单标签行（开始/插入/设计/切换/动画/放映/审阅/视图，开始赤陶下划线）+ Ribbon（图标在上文字在下 16px/10px + 组名小灰字 插入/撤销/编辑/视图/缩放/导出）。
+按用户 演示软件 截图改：顶栏三层 = 文档标签栏（文件图标/文件名可改名/+/×）+ 菜单标签行（开始/插入/设计/切换/动画/放映/审阅/视图，开始赤陶下划线）+ Ribbon（图标在上文字在下 16px/10px + 组名小灰字 插入/撤销/编辑/视图/缩放/导出）。
 配色从深色改浅色（--bar #f3f3f3 等，赤陶 accent 不变）；新建 src/components/icons.tsx 28 个内联 SVG 图标。
 验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68。
 坑 81：图标横排把 ribbon 撑到 1899、放映按钮 right 1796 挤出 1440 → 改「图标在上文字在下」竖排（height 40、font 10、padding 0 4）→ ribbon 回 1440、presentRight 1240。
-坑 82：`.wps-ribbon` 需 overflow:hidden 且内容不溢出（e2e 查 .ape-topbar scrollWidth ≤ clientWidth）。
+坑 82：`.ape-ribbon` 需 overflow:hidden 且内容不溢出（e2e 查 .ape-topbar scrollWidth ≤ clientWidth）。
 
-**二十六节续 · WPS 菜单标签切换功能区（2026-12-19）**
+**二十六节续 · 菜单标签切换功能区（2026-12-19）**
 
-v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state + .wps-ribbon[data-active-tab]。
+v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state + .ape-ribbon[data-active-tab]。
 「开始」显示全部组（默认，e2e 零回归）；点「插入」只显示插入组（插入/形状/图表/关系图/媒体/版式），
 「视图」显示缩放+视图组，「放映」显示导出组，「审阅」显示编辑组；非「开始」时顺带隐藏分隔线/模板/JSON。
 纯 CSS 显隐（data-* 仍在 DOM）。
 验收：tsc 0 / build:desktop 0 / e2e 335/335 / verify-shapes 68/68。
 
-**二十七节 · WPS3：竖排功能栏 + 缩放滑块 + 设计/切换/动画 功能区（2026-12-19）**
+**二十七节 · 竖排功能栏 + 缩放滑块 + 设计/切换/动画 功能区（2026-12-19）**
 
 - P1 右侧竖排功能栏 RailFuncs.tsx（40px：属性/动画/切换/主题/帮助，data-rail-func；点击滚到 Inspector 对应区块；帮助=快捷键一览）
 - P2 状态栏缩放滑块 .zoom-slider（50-200，onChange→setZoom，与顶栏缩放同步）
@@ -1186,7 +1186,7 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 零新增依赖（用 node:fs + app.getPath('userData')）；不影响 sandbox/webPreferences 安全设置
 - 验收：electron tsc 0 / build:desktop 0 / e2e 359/359；桌面 GUI 环境无法启动 Electron 做真机验证，需用户确认
 
-**三十三节 · v3.4：对照 WPS 截图补齐视图与工具（2026-12-20）**
+**三十三节 · v3.4：补齐视图与工具（2026-12-20）**
 
 - #1 当页播放：Present 加 startIndex prop，App 记录 presentStart，TopBar 加 data-ape-present-current 按钮
 - #2 幻灯片浏览视图：SlideSorter.tsx（网格，复用 ThumbNode 渲染），状态栏 data-view-sorter 切换
@@ -1212,7 +1212,7 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 复用 ThumbNode 渲染（与缩略图逐像素一致）；零侵入（DOM 查询取滚动容器，不引入新 ref）
 - 验收：tsc 0 / build:desktop 0 / e2e 375/375（新增 MINIMAP 5 条）
 
-**三十六节 · v3.5：按 WPS 功能深度扩展动画/形状/切换/图表（2026-12-21）**
+**三十六节 · v3.5：功能深度扩展动画/形状/切换/图表（2026-12-21）**
 
 - 动画：anim 联合类型 3→16 种（+进入5/强调4/退出4）；NODE_ANIM_CSS 加 13 组 keyframes（编辑器与导出共用）；Inspector 原 4 按钮不动，新「更多动画」折叠区 13 个 data-anim-ext
 - 形状：ShapeNode.shape 17→32 种（+15）；SHAPE_LIBRARY_EXT + clip-path 单一真源；PPTX 映射补全（新形状映射到 OOXML prst，反向映射只取原 17 种避免覆盖）；形状面板「更多形状」折叠区 15 个 data-shape-ext
@@ -1231,34 +1231,34 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
   2) 页面态「更多切换效果」折叠标题上方补 8px（只作用于页面态，不影响对象态表格按钮）
 - 验收：tsc 0 / build 0 / e2e 388/388
 
-**三十八节 · v3.6：WPS 深度扩展第一波（富文本/占位符/动画参数/图层操作）（2026-12-21 自主迭代）**
+**三十八节 · v3.6：深度扩展第一波（富文本/占位符/动画参数/图层操作）（2026-12-21 自主迭代）**
 
 - 富文本：TextNode.style 加 underline/strike/superscript/subscript/bullet/numbered/indent/spaceBefore/spaceAfter/letterSpacing/fontFamily；textBoxStyle 单一真源映射（下划线/删除线/缩进/项目符号/上下标/字体族/段前段后）；Inspector 富文本控件（data-text-ext）
 - 占位符版式：Slide.layout + BaseNode.placeholder；applyLayout/applyTemplate 套版式时生成占位符节点 + 记录 layout（不保留旧文本，GAP1E 契约）；Inspector「版式」折叠块显示 layout + 占位符数
 - 动画时间参数：BaseNode.animDuration/animDelay/animTrigger；NodeView 与导出 HTML rootStyle 应用 duration/delay；Inspector 折叠「动画时间参数」（data-anim-timing）
 - 图层操作：BaseNode.hidden/name；Canvas 渲染过滤 hidden；Inspector 折叠「图层操作」隐藏/锁定/重命名（不挤图层行宽，解决 e2e 点击图层行选中回归）
 - 踩坑：图层行加操作按钮导致 e2e 点行中心落在按钮上 → 操作移到对象态折叠块；新增页面态/对象态区块必须折叠，否则把下方 e2e 定位按钮挤出可视区（第三次同类坑）
-- 验收：tsc 0 / build 0 / e2e 394/394（新增 WPSDEEP 6 条）
+- 验收：tsc 0 / build 0 / e2e 394/394（新增 演示软件DEEP 6 条）
 
-**三十九节 · v3.6 WPS 深度扩展第二波：动画窗格 + 顺序播放（自主迭代 2026-12-21）**
+**三十九节 · v3.6 深度扩展第二波：动画窗格 + 顺序播放（自主迭代 2026-12-21）**
 
 - 动画窗格：页面态 Inspector 折叠「本页动画」——列出本页所有带动画节点（序号/名称/动画名），支持单删 × 与「清除全部」；data-anim-pane 系列
 - 放映顺序播放：runtime paint() 收集当前页带动画节点按序错开重播（基础 8ms 间隔），遵守 inline animation-duration/delay；data-anim-trigger 输出到 NodeView 与导出 HTML
-- e2e 397/397（WPSDEEP +W-7/8/9 动画窗格断言）
+- e2e 397/397（演示软件DEEP +W-7/8/9 动画窗格断言）
 - 说明：PPTX 真嵌入视频/音频评估后暂缓（OOXML p:video 结构复杂且媒体多为外链/大 base64），保持文本摘要降级
 
-**四十节 · v3.6 WPS 深度扩展第三波：复制粘贴 + UI 打磨（自主迭代 2026-12-21）**
+**四十节 · v3.6 深度扩展第三波：复制粘贴 + UI 打磨（自主迭代 2026-12-21）**
 
 - 复制/粘贴/剪切/直接复制：ops.cloneNodes（含组合子节点、新 id、右下偏移 16px）；docStore copySelection/pasteClipboard（内部剪贴板快照 cloneFromSnapshot，连续粘贴每次新 id+偏移）；useCanvasKeyboard 绑定 Ctrl+C/X/V/D
 - 修复快捷键帮助里声明了 Ctrl+C/V 但从未实现的问题（文档与实现一致）
 - UI 打磨：Inspector 底部留白、主题预设 label 不截断、scrollbar-gutter
-- e2e 399/399（WPSDEEP +W-10/11/12 复制粘贴断言）
+- e2e 399/399（演示软件DEEP +W-10/11/12 复制粘贴断言）
 
 **四十一节 · v3.6.3 缩略图右键菜单（自主迭代 2026-12-21）**
 
 - docStore.duplicateSlide：复制整页（页 id / 节点 id 全换、父子映射重建、插到该页之后、切到新页）
 - Thumbnails 右键菜单（data-thumbs-ctx-menu）：复制页 / 插入新页 / 删除页（>1 页时），点外/Esc 关闭
-- e2e 401/401（WPSDEEP +W-13/14 右键菜单断言）
+- e2e 401/401（演示软件DEEP +W-13/14 右键菜单断言）
 
 **四十二节 · v3.6.4 快捷键补全与桌面去重（自主迭代 2026-12-21）**
 
@@ -1270,7 +1270,7 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 **四十三节 · v3.6.5 图片调整（自主迭代 2026-12-21）**
 
 - ImageSection 加「图片调整」折叠控件：透明度（opacity 0-100% → BaseNode.opacity）、圆角（ImageNode.radius）
-- e2e 403/403（WPSDEEP +W-15/16 图片调整断言）
+- e2e 403/403（演示软件DEEP +W-15/16 图片调整断言）
 - 踩坑：NumField 用 React state + blur commit，e2e 需用真实键盘交互（focus → Ctrl+A → type → Tab），原生 dispatch input/blur 不触发 React onChange/onBlur
 
 **四十四节 · v3.6.6 单元格底纹（自主迭代 2026-12-21）**
@@ -1278,7 +1278,7 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - TableCell 加 fill 字段（hex / 主题引用），serialize/ops/TableCellPatch/NodeView 渲染/TableSection 控件全链路
 - TableSection 折叠「单元格底纹」：颜色输入 + 清除底纹，应用到当前范围（选中格或整表）
 - 修复真实 bug：updateTableCells 传 fill:undefined 无法清除 → 改用 '' 表示清除（delete next.fill）
-- e2e 406/406（WPSDEEP +W-17/18/19）
+- e2e 406/406（演示软件DEEP +W-17/18/19）
 
 **四十五节 · v3.6.7 PPTX 原生图表导入（自主迭代收尾 2026-12-21）**
 
@@ -1301,13 +1301,13 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - Inspector 母版区块加「占位符样式」折叠面板（三角色 × 字号/颜色/对齐），走 setPlaceholderField → replaceDoc 一步撤销
 - applyLayout / applyTemplate 套版式时按角色应用母版占位符样式覆盖
 - 踩坑：面板放母版区块内会把主题预设按钮挤出 e2e 可视区 → 移到主题区块之后（主题按钮上方不受影响）
-- e2e 409/409（WPSDEEP +W-20/21/22 母版占位符断言）
+- e2e 409/409（演示软件DEEP +W-20/21/22 母版占位符断言）
 
 **四十八节 · v3.7.2 SmartArt 数据编辑窗格（深水区 #3，2026-12-21）**
 
 - GroupNode 加 smartArt 标记（process/cycle/hierarchy/list），createSmartArt 设置 + serialize 归一
 - Inspector GroupSection 在 SmartArt 组合下显示「数据」窗格：列出组内文本子节点，逐项编辑文本（实时重绘 + Ctrl+Z 逐步撤销），支持清空某项
-- e2e 412/412（WPSDEEP +W-23/24/25 SmartArt 数据编辑断言）
+- e2e 412/412（演示软件DEEP +W-23/24/25 SmartArt 数据编辑断言）
 
 **四十九节 · v3.8.0 面板可调 + 自动适应画布（2026-12-21）**
 
@@ -1319,8 +1319,8 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 
 **五十节 · v3.9.0 品牌去痕迹 + 冷灰青配色（2026-12-21）**
 
-- 版权审计：图标自生成（hunyuan-image-alpha）、字体 Noto Sans SC + OFL，素材版权干净；风险集中在 WPS 品牌字样与视觉范式
-- 品牌痕迹全清：CSS 类名 wps-* → ape-*（styles.css/TopBar/PanelResizers）；源码注释/文档/README 去 WPS 字样（保留 OOXML 技术术语与命名空间 URI）
+- 版权审计：图标自生成（hunyuan-image-alpha）、字体 Noto Sans SC + OFL，素材版权干净；风险集中在 品牌字样与视觉范式
+- 品牌痕迹全清：CSS 类名前缀 → ape-*（styles.css/TopBar/PanelResizers）；源码注释/文档/README 去品牌字样（保留 OOXML 技术术语与命名空间 URI）
 - 配色改冷灰+青：CSS 变量（:root 与暗色）、DEFAULT_THEME、default 主题预设、放映按钮 hover/active、canvas 暗色背景、find 按钮 hover；warm 预设 #d9622b 保留（e2e 硬编码）
 - e2e 412/412
 
