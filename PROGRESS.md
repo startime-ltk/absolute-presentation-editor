@@ -1337,3 +1337,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 菜单标签靠右排布（justify-content:flex-end）；暗色 topstrip 底色 #191f23
 - 删除已无引用的旧 PNG 图标 31 个 + empty-state.png（icons.tsx 已全 SVG）
 - e2e 412/412
+
+**五十三节 · v3.10.0 工具栏去重 + 文档同步（2026-12-21）**
+
+- 去重：TopBar 设计/切换/动画 三个专属区与 Inspector 的 主题预设/切换效果/进场动画 重复 → 删 TopBar 专属区 + 对应 3 个标签 + state/常量（themeAccent/currentTransition/selectedAnim/RIBBON_TRANSITIONS/RIBBON_ANIMS/setRibbonTransition/setRibbonAnim）
+- 去重：模板（S9）与版式（GAP1E）两套模板共存 → 删 模板 入口（TopBarTemplates.tsx / model/templates.ts / docStore.applyTemplate）
+- 菜单标签 8→4：开始 / 插入 / 视图 / 放映
+- 文档同步：README 已知限制更新（图表导入/媒体真嵌入已支持）、BACKLOG 加第八节回归
+- e2e 412/412
