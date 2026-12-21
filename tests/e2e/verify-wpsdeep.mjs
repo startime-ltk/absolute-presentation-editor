@@ -146,5 +146,29 @@ export async function runWpsDeep(c) {
     await sleep(400);
     const afterDup = (await c.getDoc()).slides.length;
     check('W-14 右键「复制页」→ 页数 +1', afterDup === beforeSlides + 1, { beforeSlides, afterDup });
+
+    // ── 图片调整（透明度 / 圆角）───────────────────────────────────────────
+    const imgNode = {
+      id: 'IMG', type: 'image', box: { x: 100, y: 100, w: 300, h: 200 },
+      src: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAiIGhlaWdodD0iMTAiLz4=', fit: 'cover',
+    };
+    await c.loadDoc(docOf([imgNode]));
+    await sleep(300);
+    const imgPos = await centerOf(c, 'IMG');
+    await c.clickAt(imgPos.x, imgPos.y);
+    await sleep(250);
+    await c.eval(`(()=>{const d=document.querySelector('[data-image-adjust]');if(d)d.open=true})()`);
+    await sleep(150);
+    check('W-15 选中图片 → 图片调整控件出现',
+      (await c.eval(`!!document.querySelector('[data-image-adjust]')`)) &&
+      (await c.eval(`document.querySelectorAll('[data-image-adjust] .num-input').length`)) >= 2);
+    // 用真实键盘交互：focus → 全选 → 输入 50 → Tab 触发 blur commit
+    await c.eval(`(()=>{const el=document.querySelector('[data-image-adjust] .num-input');if(el)el.focus();return true})()`);
+    await c.key('a', 'KeyA', 65, 2); // Ctrl+A
+    await c.type('50');
+    await c.key('Tab', 'Tab', 9);
+    await sleep(400);
+    const imgDoc = await c.eval(`JSON.parse(localStorage.getItem('ape.doc.v1')).slides[0].nodes[0]`);
+    check('W-16 图片透明度 50% → opacity 落盘', Math.abs((imgDoc.opacity ?? 1) - 0.5) < 0.01, { opacity: imgDoc.opacity });
   });
 }

@@ -1266,3 +1266,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 修复：TopBar 加全局 keydown 兜底（Ctrl+N/O/S/Shift+S），isTypingTarget 排除输入态
 - 桌面去重：desktop 环境 return，不绑 renderer 快捷键（避免与 electron 菜单双触发重复保存/新建）
 - e2e 401/401
+
+**四十三节 · v3.6.5 图片调整（自主迭代 2026-12-21）**
+
+- ImageSection 加「图片调整」折叠控件：透明度（opacity 0-100% → BaseNode.opacity）、圆角（ImageNode.radius）
+- e2e 403/403（WPSDEEP +W-15/16 图片调整断言）
+- 踩坑：NumField 用 React state + blur commit，e2e 需用真实键盘交互（focus → Ctrl+A → type → Tab），原生 dispatch input/blur 不触发 React onChange/onBlur

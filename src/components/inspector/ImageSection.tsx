@@ -9,6 +9,7 @@
 import { useRef, useState } from 'react';
 import type { ImageNode, Theme } from '../../model/types';
 import type { NodePatch } from '../../model/ops';
+import { NumField } from './NumField';
 import { fileToDataUrl } from '../../utils/image';
 import { forgetOriginalSrc } from '../../utils/crop';
 import ImageCropDialog from '../ImageCropDialog';
@@ -109,6 +110,15 @@ export default function ImageSection({ node, theme, onPatch }: ImageSectionProps
           {node.src.startsWith('data:') ? '内嵌' : '外链'}
         </span>
       </div>
+
+      {/* v3.6.4：图片调整（透明度 / 圆角），折叠不挤面板 */}
+      <details className="anim-ext-details" data-image-adjust="true">
+        <summary className="insp-title">图片调整</summary>
+        <div className="grid2">
+          <NumField label="透明度%" value={node.opacity === undefined ? 100 : Math.round(node.opacity * 100)} min={0} onCommit={(v) => onPatch({ opacity: Math.max(0, Math.min(100, v)) / 100 })} />
+          <NumField label="圆角px" value={node.radius ?? 0} min={0} onCommit={(v) => onPatch({ radius: v })} />
+        </div>
+      </details>
 
       {cropping ? (
         <ImageCropDialog node={node} onCancel={() => setCroppingId(null)} onConfirm={applyCrop} />
