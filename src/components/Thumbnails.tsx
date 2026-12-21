@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { Node, Slide, Theme } from '../model/types';
 import { useDocStore } from '../store/docStore';
@@ -225,6 +225,7 @@ export default function Thumbnails() {
   const addSlide = useDocStore((s) => s.addSlide);
   const removeSlide = useDocStore((s) => s.removeSlide);
   const moveSlide = useDocStore((s) => s.moveSlide);
+  const duplicateSlide = useDocStore((s) => s.duplicateSlide);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<ThumbDrag | null>(null);
@@ -233,6 +234,20 @@ export default function Thumbnails() {
   const [line, setLine] = useState<DropLine | null>(null);
   /** WPS 风格左栏：缩略图 / 大纲 两个标签页（默认缩略图，e2e 结构不变）。 */
   const [view, setView] = useState<'thumbs' | 'outline'>('thumbs');
+  /** v3.6.2 缩略图右键菜单：{ slideId, x, y } | null。 */
+  const [ctxMenu, setCtxMenu] = useState<{ slideId: string; x: number; y: number } | null>(null);
+
+  // 右键菜单：点外面 / Esc 关闭。
+  useEffect(() => {
+    if (!ctxMenu) return;
+    const close = () => setCtxMenu(null);
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', close);
+    };
+  }, [ctxMenu]);
 
   const deletable = slides.length > 1;
 
@@ -364,24 +379,34 @@ export default function Thumbnails() {
           const showSection = sectionName.length > 0 && (index === 0 || (slides[index - 1].section ?? '') !== sectionName);
           return (
             <Fragment key={slide.id}>
-              {showSection ? (
-                <div className="thumb-section-header" data-section-header={sectionName}>
-                  {sectionName}
-                </div>
-              ) : null}
-              <Thumb
-                slide={slide}
-                index={index}
-                pageW={page.w}
-                pageH={page.h}
-                theme={theme}
-                current={slide.id === currentSlideId}
-                deletable={deletable}
-                dragging={slide.id === dragId}
-                onSelect={setCurrentSlide}
-                onRemove={removeSlide}
-                onPointerDown={handleThumbDown}
-              />
+              <div
+                key={slide.id}
+                className="thumb-ctx"
+                data-thumb-ctx={slide.id}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setCtxMenu({ slideId: slide.id, x: e.clientX, y: e.clientY });
+                }}
+              >
+                {showSection ? (
+                  <div className="thumb-section-header" data-section-header={sectionName}>
+                    {sectionName}
+                  </div>
+                ) : null}
+                <Thumb
+                  slide={slide}
+                  index={index}
+                  pageW={page.w}
+                  pageH={page.h}
+                  theme={theme}
+                  current={slide.id === currentSlideId}
+                  deletable={deletable}
+                  dragging={slide.id === dragId}
+                  onSelect={setCurrentSlide}
+                  onRemove={removeSlide}
+                  onPointerDown={handleThumbDown}
+                />
+              </div>
             </Fragment>
           );
         })}
@@ -395,6 +420,41 @@ export default function Thumbnails() {
       <button type="button" className="thumbs-add" title="新增一页" onClick={() => addSlide()}>
         +
       </button>
+        {ctxMenu === null ? null : (
+          <div
+            className="thumbs-ctx-menu"
+            data-thumbs-ctx-menu="true"
+            style={{ left: ctxMenu.x, top: ctxMenu.y }}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="thumbs-ctx-item"
+              data-ctx-duplicate={ctxMenu.slideId}
+              onClick={() => { duplicateSlide(ctxMenu.slideId); setCtxMenu(null); }}
+            >
+              复制页
+            </button>
+            <button
+              type="button"
+              className="thumbs-ctx-item"
+              data-ctx-insert={ctxMenu.slideId}
+              onClick={() => { const id = addSlide(ctxMenu.slideId); setCtxMenu(null); void id; }}
+            >
+              插入新页
+            </button>
+            {deletable ? (
+              <button
+                type="button"
+                className="thumbs-ctx-item thumbs-ctx-item--danger"
+                data-ctx-remove={ctxMenu.slideId}
+                onClick={() => { removeSlide(ctxMenu.slideId); setCtxMenu(null); }}
+              >
+                删除页
+              </button>
+            ) : null}
+          </div>
+        )}
         </>
       ) : (
         <div className="thumbs-outline" data-outline-view="true">

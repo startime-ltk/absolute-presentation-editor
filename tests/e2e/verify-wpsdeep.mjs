@@ -8,7 +8,7 @@
  */
 import { suite, check } from './runner.mjs';
 import { sleep } from './cdp.mjs';
-import { docOf, textNode, shape } from './fixtures.mjs';
+import { docOf, docOfSlides, textNode, shape } from './fixtures.mjs';
 
 const centerOf = (c, id) => c.eval(`(() => {
   const el = document.querySelector('[data-node-id="${id}"]');
@@ -128,5 +128,23 @@ export async function runWpsDeep(c) {
     const cpDoc2 = await c.getDoc();
     const texts2 = cpDoc2.slides[0].nodes.filter((n) => n.type === 'text');
     check('W-12 Ctrl+D → 文本节点 3（原 + 粘贴 + 复制）', texts2.length === 3, { count: texts2.length });
+
+    // ── 缩略图右键菜单 ───────────────────────────────────────────────────
+    await c.loadDoc(docOfSlides([
+      { id: 'S1', nodes: [textNode('P1', 120, 100, 600, 80, '第一页')] },
+      { id: 'S2', nodes: [textNode('P2', 120, 100, 600, 80, '第二页')] },
+    ]));
+    await sleep(300);
+    // 直接派发 contextmenu 到第一个缩略图容器
+    await c.eval(`(()=>{const el=document.querySelector('[data-thumb-ctx]');const r=el.getBoundingClientRect();el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:r.left+20,clientY:r.top+20}));return true})()`);
+    await sleep(200);
+    check('W-13 缩略图右键 → 菜单出现（复制页/插入新页/删除页）',
+      (await c.eval(`!!document.querySelector('[data-thumbs-ctx-menu]')`)) &&
+      (await c.eval(`document.querySelectorAll('[data-thumbs-ctx-menu] button').length`)) >= 3);
+    const beforeSlides = (await c.getDoc()).slides.length;
+    await c.eval(`(()=>{const b=document.querySelector('[data-ctx-duplicate]');b&&b.click()})()`);
+    await sleep(400);
+    const afterDup = (await c.getDoc()).slides.length;
+    check('W-14 右键「复制页」→ 页数 +1', afterDup === beforeSlides + 1, { beforeSlides, afterDup });
   });
 }

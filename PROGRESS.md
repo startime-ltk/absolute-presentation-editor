@@ -1253,3 +1253,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 修复快捷键帮助里声明了 Ctrl+C/V 但从未实现的问题（文档与实现一致）
 - UI 打磨：Inspector 底部留白、主题预设 label 不截断、scrollbar-gutter
 - e2e 399/399（WPSDEEP +W-10/11/12 复制粘贴断言）
+
+**四十一节 · v3.6.3 缩略图右键菜单（自主迭代 2026-12-21）**
+
+- docStore.duplicateSlide：复制整页（页 id / 节点 id 全换、父子映射重建、插到该页之后、切到新页）
+- Thumbnails 右键菜单（data-thumbs-ctx-menu）：复制页 / 插入新页 / 删除页（>1 页时），点外/Esc 关闭
+- e2e 401/401（WPSDEEP +W-13/14 右键菜单断言）

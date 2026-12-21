@@ -254,6 +254,8 @@ export interface DocStore extends SlideHost {
   setCurrentSlide: (id: ID) => void;
   /** 页面重排：把 id 移到 toIndex（最终下标）。进撤销栈，一步可回退。 */
   moveSlide: (id: ID, toIndex: number) => void;
+  /** v3.6.2：复制一页（新 id、插到该页之后、切到新页）。 */
+  duplicateSlide: (id: ID) => void;
   /** 改文档标题（空标题视为取消，不写入）。进撤销栈。 */
   setTitle: (title: string) => void;
   /**
@@ -578,6 +580,30 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
       if (next === state.doc) return;
       // 当前页 id 不变（重排改的是顺序，不改「在看第几页」），撤销栈里仍记一步。
       applyDoc(next, state.currentSlideId);
+    },
+
+    duplicateSlide: (id) => {
+      const state = get();
+      const src = state.doc.slides.find((s) => s.id === id);
+      if (!src) return;
+      // 复制整页：页 id / 节点 id 全换新（深拷贝节点数组），父子映射重建。
+      const idMap = new Map<string, string>();
+      for (const n of src.nodes) idMap.set(n.id, `${n.id}_c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
+      const remap = (n: import('../model/types').Node): import('../model/types').Node => {
+        const copy: import('../model/types').Node = { ...n, id: idMap.get(n.id) as string };
+        if (n.parentId && idMap.has(n.parentId)) (copy as { parentId?: ID | null }).parentId = idMap.get(n.parentId) as ID;
+        if (n.type === 'group') {
+          (copy as import('../model/types').GroupNode).children = (n as import('../model/types').GroupNode).children.map((c) => idMap.get(c)).filter((c): c is string => c !== undefined);
+        }
+        return copy;
+      };
+      const mappedNodes = src.nodes.map(remap);
+      const copy: Slide = { ...src, id: `slide_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` as ID, nodes: mappedNodes, notes: src.notes };
+      const at = state.doc.slides.findIndex((s) => s.id === id);
+      const slides = [...state.doc.slides];
+      slides.splice(at + 1, 0, copy);
+      const next = { ...state.doc, slides, meta: { ...state.doc.meta, modified: new Date().toISOString() } };
+      applyDoc(next, copy.id);
     },
 
     setTitle: (title) => {
