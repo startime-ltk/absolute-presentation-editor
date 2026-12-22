@@ -503,7 +503,7 @@ interface SlideCtx {
   /** v3.6.8：全局 poster 编号（跨页唯一，保证 mediaXml 与 zip 写入一致）。 */
   posterCounter: { value: number };
   /** v3.10.2：对象进场动画的时间轴目标（nodeXml 依次 push；slideTimingXml 输出 p:timing）。 */
-  animTargets: Array<{ spid: number; anim: string; duration?: number; delay?: number }>;
+  animTargets: Array<{ spid: number; anim: string; duration?: number; delay?: number; trigger?: string }>;
   /** v3.11.4：SmartArt 原生 OOXML diagram 部件与 rels。 */
   diagramRels: Rel[];
   diagramParts: ZipEntry[];
@@ -613,7 +613,7 @@ const smartArtXml = (g: Extract<Node, { type: 'group' }>, sid: number, ctx: Slid
 const nodeXml = (node: Node, ctx: SlideCtx): string => {
   const sid = ctx.nextId.value++;
   // v3.10.2：对象动画 → 时间轴目标（spid 与 cNvPr@id 同值）
-  if (node.anim) ctx.animTargets.push({ spid: sid, anim: node.anim, duration: node.animDuration, delay: node.animDelay });
+  if (node.anim) ctx.animTargets.push({ spid: sid, anim: node.anim, duration: node.animDuration, delay: node.animDelay, trigger: node.animTrigger });
   switch (node.type) {
     case 'text': return textXml(node as TextNode, ctx.doc, sid);
     case 'shape': return shapeXml(node as ShapeNode, ctx.doc, sid);
@@ -791,22 +791,40 @@ const slideTimingXml = (ctx: SlideCtx): string => {
   if (anims.length === 0 && media.length === 0) return '';
   const parts: string[] = [];
   if (anims.length > 0) {
+    // v3.13.0：按 animTrigger 分点击组；click 开新组，with/after 并入当前组。
+    const groups: Array<typeof anims> = [];
+    for (const t of anims) {
+      if ((t.trigger === 'with' || t.trigger === 'after') && groups.length > 0) {
+        groups[groups.length - 1].push(t);
+      } else {
+        groups.push([t]);
+      }
+    }
     let id = 10;
-    const items = anims.map((t) => {
-      const preset = ANIM_PRESET[t.anim] ?? 10;
-      const cls = ANIM_CLASS[t.anim] ?? 'entr';
-      const dur = t.duration ?? 420;
-      const delay = t.delay ?? 0;
-      const a = id; id += 5;
-      const trans = cls === 'exit' ? 'out' : 'in';
-      return `<p:par><p:cTn id="${a}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>` +
-        `<p:par><p:cTn id="${a + 1}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>` +
-        `<p:par><p:cTn id="${a + 2}" presetID="${preset}" presetClass="${cls}" presetSubtype="0" fill="hold" nodeType="clickEffect">` +
-        `<p:stCondLst><p:cond delay="${delay}"/></p:stCondLst><p:childTnLst>` +
-        `<p:animEffect transition="${trans}" filter="fade"><p:cBhvr><p:cTn id="${a + 3}" dur="${dur}"/><p:tgtEl><p:spTgt spid="${t.spid}"/></p:tgtEl></p:cBhvr></p:animEffect>` +
-        `</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
+    const groupXml = groups.map((items) => {
+      const g = id; id += 2;
+      const effects = items.map((t) => {
+        const preset = ANIM_PRESET[t.anim] ?? 10;
+        const cls = ANIM_CLASS[t.anim] ?? 'entr';
+        const dur = t.duration ?? 420;
+        const delay = t.delay ?? 0;
+        const a = id; id += 3;
+        const trans = cls === 'exit' ? 'out' : 'in';
+        const trigger = t.trigger === 'with' ? 'withEffect' : t.trigger === 'after' ? 'afterEffect' : 'clickEffect';
+        const cond = trigger === 'afterEffect'
+          ? `<p:cond evt="onEnd" delay="${delay}"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond>`
+          : `<p:cond delay="${delay}"/>`;
+        return `<p:par><p:cTn id="${a}" presetID="${preset}" presetClass="${cls}" presetSubtype="0" fill="hold" nodeType="${trigger}">` +
+          `<p:stCondLst>${cond}</p:stCondLst><p:childTnLst>` +
+          `<p:animEffect transition="${trans}" filter="fade"><p:cBhvr><p:cTn id="${a + 1}" dur="${dur}"/>` +
+          `<p:tgtEl><p:spTgt spid="${t.spid}"/></p:tgtEl></p:cBhvr></p:animEffect>` +
+          `</p:childTnLst></p:cTn></p:par>`;
+      }).join('');
+      return `<p:par><p:cTn id="${g}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>` +
+        `<p:par><p:cTn id="${g + 1}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>` +
+        effects + `</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
     }).join('');
-    parts.push(`<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${items}</p:childTnLst></p:cTn>` +
+    parts.push(`<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${groupXml}</p:childTnLst></p:cTn>` +
       `<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>` +
       `<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>`);
   }

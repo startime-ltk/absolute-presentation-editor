@@ -1422,3 +1422,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 快捷键一览补 5 条：Ctrl+D / Ctrl+G / Ctrl+Shift+G / Delete·Backspace / 方向键（18→23）
 - 演示者视图（S / 备注 / 下一页 / 计时器 / 画笔 / 双屏 / 排练）确认已有并 e2e 覆盖
 - e2e 439/439（W-48）
+
+**六十六节 · v3.13.0 文档账 + animTrigger 完整映射（2026-12-22）**
+
+- README / BACKLOG 过时条目（撤销历史持久化、一键 PDF、复用块）同步
+- PPTX p:timing：按 animTrigger 分点击组，输出 clickEffect / withEffect / afterEffect（afterEffect 带 onEnd 条件）
+- e2e 440/440（W-49）

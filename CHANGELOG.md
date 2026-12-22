@@ -1,3 +1,8 @@
+## v3.13.0（2026-12-22）· 文档账 + PPTX animTrigger 映射
+
+- README / BACKLOG 与实现对齐
+- PPTX 动画触发方式写入 clickEffect / withEffect / afterEffect
+- e2e 440/440
 ## v3.12.2（2026-12-22）· 内容补全
 
 - 快捷键一览 18→23 条（补齐 Ctrl+D/G/Shift+G / Delete / 方向键）

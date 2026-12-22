@@ -423,5 +423,23 @@ export async function runWpsDeep(c) {
       { count: shortcutKeys.length });
     await c.key('Escape', 'Escape', 27);
     await sleep(150);
+
+    // ── animTrigger 完整映射（v3.13.0）────────────────────────────────────
+    await c.loadDoc(docOf([
+      { ...textNode('A1', 100, 100, 300, 80, '点击'), anim: 'fadeIn', animTrigger: 'click' },
+      { ...textNode('A2', 100, 200, 300, 80, '同时'), anim: 'slideUp', animTrigger: 'with' },
+      { ...textNode('A3', 100, 300, 300, 80, '之后'), anim: 'zoomIn', animTrigger: 'after' },
+    ]));
+    await sleep(250);
+    await c.eval(`(() => { window.__trigPptx = null; if (!window.__trigPptxPatch) { window.__trigPptxPatch = true; const orig = URL.createObjectURL; URL.createObjectURL = function (b) { window.__trigPptx = b; return orig.call(URL, b); }; } return true; })()`);
+    await c.clickSel('[data-export-pptx="true"]');
+    let tr64 = null;
+    for (let i = 0; i < 60 && !tr64; i += 1) {
+      tr64 = await c.eval(`(async () => { if (!window.__trigPptx) return null; const u = new Uint8Array(await window.__trigPptx.arrayBuffer()); let s = ''; for (let k = 0; k < u.length; k += 1) s += String.fromCharCode(u[k]); return btoa(s); })()`).catch(() => null);
+      if (!tr64) await sleep(200);
+    }
+    const trTxt = typeof tr64 === 'string' ? Buffer.from(tr64, 'base64').toString('utf8') : '';
+    check('W-49 animTrigger 映射为 clickEffect/withEffect/afterEffect',
+      trTxt.includes('nodeType="clickEffect"') && trTxt.includes('nodeType="withEffect"') && trTxt.includes('nodeType="afterEffect"'), null);
   });
 }
