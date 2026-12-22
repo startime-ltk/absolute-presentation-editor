@@ -227,7 +227,7 @@ src/
   重新生成：`node scripts/build-font.mjs`（默认 GB2312）或 `node scripts/build-font.mjs --full-cjk`（全块）；产物在 `src/assets/fonts/`。
 - 只实测过 Chromium（Edge）+ `file://`；Safari / Firefox 未实测
 - PPTX：图表导出为原生 c:chart（可编辑，v3.2.0 起；空数据/非法类型降级为文本摘要）；v3.6.7 起可导入第三方 PPTX 的原生图表（bar/line/pie/area/doughnut）；v3.7.0 起视频/音频按 OOXML p:video/p:audio 真嵌入（导出 + 导入）；对象带 `cNvPr@descr` 元数据，导回 APE 不丢；含 SmartArt / OLE / 复杂动画时间轴的外部 PPTX 仍只做近似或跳过
-- 对象动画的时间参数（时长/延迟/触发器）目前只在编辑器内生效，导出 PPTX 未写 p:timing（媒体播放的 p:timing 已支持）
+- 对象动画的时长 / 延迟已写入 PPTX `p:timing`（v3.10.2 起）；`animTrigger` 目前统一映射为 clickEffect，PowerPoint 里的「与上一动画同时 / 上一动画之后」需在 PowerPoint 内再调
 
 ---
 
@@ -262,3 +262,16 @@ node scripts/build-font.mjs # 下载 → 子集化 → 写 src/assets/fonts/
 
 [MIT](LICENSE)。可自由使用、修改、商用。
 内嵌字体的许可是独立的 OFL-1.1，见上。
+
+## 浏览器兼容性
+
+导出的单文件 HTML 在以下浏览器的实测状态（2026-12-22）：
+
+| 浏览器 | 状态 | 说明 |
+|---|---|---|
+| Microsoft Edge（Chromium，含当前版本） | ✅ 已实测 | 编辑器本体 + 导出的 HTML 均通过；e2e 435 条断言基于此 |
+| Google Chrome | ⬜ 未实测 | 本机未安装、无包管理器且无法联网下载 |
+| Mozilla Firefox | ⬜ 未实测 | 同上 |
+| Safari | ⬜ 未实测 | 本机为 Windows，无 Safari / WebKit 运行环境 |
+
+导出产物只用标准 HTML/CSS/ES2020 + 内联 SVG + 内嵌字体，不依赖 Chromium 专有 API；但跨浏览器字形与动画节奏仍需在上述浏览器上人工确认。

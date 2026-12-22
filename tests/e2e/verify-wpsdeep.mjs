@@ -384,5 +384,30 @@ export async function runWpsDeep(c) {
     check('W-44 全页联动：第 2 页同角色占位符跟上（文字不丢）',
       !!p2 && !!mb && Math.abs(p2.box.x - mb.x) <= 1 && Math.abs(p2.box.y - mb.y) <= 1 &&
       (p2.runs ?? []).some((r) => r.t === '次页标题'), { p2: p2?.box, text: p2?.runs });
+
+    // ── 复用块（v3.12.0）────────────────────────────────────────────────
+    await c.loadDoc(docOf([shape('RB', 100, 100, 200, 120, '@accent')]));
+    await sleep(250);
+    await c.clickSel('[data-node-id="RB"]');
+    await sleep(150);
+    const nameFocused = await c.eval(`(() => { const d = document.querySelector('[data-reusable-blocks]'); if (d) d.open = true; const i = document.querySelector('[data-block-name]'); if (i) i.focus(); return !!i })()`);
+    if (nameFocused) { await c.type('常用块'); }
+    await c.clickSel('[data-block-save="true"]');
+    await sleep(400);
+    const rbDoc = await c.getDoc();
+    const rb = rbDoc.blocks?.[0];
+    check('W-45 保存选区为复用块（名称+节点快照）', rbDoc.blocks?.length === 1 && rb?.name === '常用块' && rb?.nodes.length >= 1, { blocks: rbDoc.blocks?.length, name: rb?.name, nodes: rb?.nodes.length });
+    if (rb) {
+      await c.loadDoc({ ...rbDoc, slides: [{ id: 'EMPTY', bg: null, nodes: [] }] });
+      await sleep(250);
+      await c.eval(`(() => { const d = document.querySelector('[data-reusable-blocks]'); if (d) d.open = true; return true })()`);
+      await sleep(150);
+      const insBtn = await c.eval(`(() => { const b = document.querySelector('[data-block-insert]'); if (!b) return null; b.click(); return b.getAttribute('data-block-insert') })()`);
+      await sleep(400);
+      const ins = await c.getDoc();
+      check('W-46 插入复用块 → 新页出现节点、块本身还在', ins.slides[0].nodes.length >= 1 && ins.blocks?.length === 1, { insBtn, nodes: ins.slides[0].nodes.length, blocks: ins.blocks?.length });
+    } else {
+      check('W-46 插入复用块 → 新页出现节点、块本身还在', false);
+    }
   });
 }

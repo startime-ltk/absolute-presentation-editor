@@ -246,6 +246,12 @@ export interface DocStore extends SlideHost {
   copySelection: (ids: ID[]) => void;
   /** v3.6.2：粘贴剪贴板节点（复制一份新 id，右下偏移 16px），返回新选中 id。 */
   pasteClipboard: () => ID[];
+  /** v3.12.0：把当前选区另存为复用块，返回新块 id。 */
+  saveBlock: (name: string, ids: ID[]) => string | null;
+  /** v3.12.0：把复用块插入当前页（新 id、右下偏移 16px），返回新节点 id。 */
+  insertBlock: (blockId: ID) => ID[];
+  /** v3.12.0：删除复用块。 */
+  removeBlock: (blockId: ID) => void;
   /** 新增一页并切到新页，返回新页 id。afterId 省略时插在当前页之后。 */
   addSlide: (afterId?: ID) => ID;
   /** 删除一页；只剩一页时不动作（不变量由 ops 兜底）。 */
@@ -556,6 +562,38 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
       if (clones.length === 0) return [];
       applySlide((s) => ({ ...s, nodes: [...s.nodes, ...clones] }));
       return clones.map((n) => n.id);
+    },
+
+    saveBlock: (name, ids) => {
+      if (ids.length === 0) return null;
+      const state = get();
+      const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
+      if (!slide) return null;
+      const nodes = cloneNodes(slide, ids);
+      if (nodes.length === 0) return null;
+      const id = `blk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const block = { id, name: name.trim().slice(0, 40) || '复用块', nodes };
+      applyDoc({ ...state.doc, blocks: [...(state.doc.blocks ?? []), block] });
+      return id;
+    },
+
+    insertBlock: (blockId) => {
+      const state = get();
+      const block = (state.doc.blocks ?? []).find((b) => b.id === blockId);
+      if (!block) return [];
+      const clones = cloneFromSnapshot(block.nodes, {
+        x: 16, y: 16,
+        newId: () => `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+      });
+      if (clones.length === 0) return [];
+      applySlide((s) => ({ ...s, nodes: [...s.nodes, ...clones] }));
+      return clones.map((n) => n.id);
+    },
+
+    removeBlock: (blockId) => {
+      const state = get();
+      if (!(state.doc.blocks ?? []).some((b) => b.id === blockId)) return;
+      applyDoc({ ...state.doc, blocks: (state.doc.blocks ?? []).filter((b) => b.id !== blockId) });
     },
 
     addSlide: (afterId) => {

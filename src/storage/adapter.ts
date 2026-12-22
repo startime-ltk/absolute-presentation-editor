@@ -19,6 +19,8 @@ export interface ApeBridge {
   loadPath(path: string): Promise<Doc>;
   getRecent(): Promise<string[]>;
   getVersion(): Promise<string>;
+  /** v3.12.0：一键 PDF 导出（仅桌面端）。 */
+  exportPdf(html: string): Promise<{ path: string; bytes: number } | null>;
 }
 
 declare global {

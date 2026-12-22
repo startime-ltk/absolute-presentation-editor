@@ -16,6 +16,7 @@ export interface FileMenuProps {
   onExportPptx: () => void;
   onExportHtml: () => void;
   onExportStatic: () => void;
+  onExportPdf?: () => void;
   onPrint: () => void;
   onShortcutHelp?: () => void;
 }
@@ -62,8 +63,9 @@ export default function FileMenu(props: FileMenuProps) {
     { k: 'export-pptx', label: '导出 PPTX', fn: props.onExportPptx },
     { k: 'export-html', label: '导出 HTML', fn: props.onExportHtml },
     { k: 'export-static', label: '导出静态版', fn: props.onExportStatic },
-    { k: 'print', label: '打印 / 导出 PDF', fn: props.onPrint },
   ];
+  if (props.onExportPdf) items.push({ k: 'export-pdf', label: '导出 PDF（一键）', fn: props.onExportPdf });
+  items.push({ k: 'print', label: '打印 / 导出 PDF', fn: props.onPrint });
   if (props.onShortcutHelp) items.push({ k: 'shortcut', label: '快捷键一览', hint: '?', fn: props.onShortcutHelp });
 
   return (

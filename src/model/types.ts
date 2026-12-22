@@ -174,6 +174,15 @@ export interface Doc {
   slides: Slide[];
   /** GAP1F：文档级母版（页脚 / 页码 / 水印），所有页自动显示；可选，旧文档照常打开。 */
   master?: DocMaster;
+  /** v3.12.0：可复用块（选区另存，跨页插入）；可选，旧文档兼容。 */
+  blocks?: ReusableBlock[];
+}
+
+/** v3.12.0：复用块 = 若干节点的快照（id 在插入时重新生成）。 */
+export interface ReusableBlock {
+  id: string;
+  name: string;
+  nodes: Node[];
 }
 
 /** GAP1F：文档级母版元素（不是 Node，不进 slides.nodes，不参与选中/拖拽）。 */

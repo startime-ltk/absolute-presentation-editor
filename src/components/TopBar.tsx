@@ -650,6 +650,20 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
     showNotice(`已导出静态版 ${(size / (1024 * 1024)).toFixed(2)} MB${needsFonts ? '（内嵌字体）' : ''}`);
   };
 
+  /** v3.12.0：桌面壳一键 PDF（主进程 printToPDF，不弹打印对话框）。 */
+  const onExportPdf = async () => {
+    const bridge = window.ape;
+    if (!bridge) return;
+    const doc = useDocStore.getState().doc;
+    if (fontsUsedBy(doc).length > 0) await loadFontFaceCss(fullCjk);
+    try {
+      const result = await bridge.exportPdf(renderDocHTML(doc));
+      if (result) showNotice(`已导出 PDF（${(result.bytes / (1024 * 1024)).toFixed(2)} MB）`);
+    } catch (err) {
+      window.alert(`PDF 导出失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   /**
    * 导出 PDF = 走浏览器打印（TASK-S10 第 3 节）。
    *
@@ -885,6 +899,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
           onExportPptx={() => onExportPptx()}
           onExportHtml={() => void onExport()}
           onExportStatic={() => void onExportStatic()}
+          onExportPdf={isDesktop() ? () => void onExportPdf() : undefined}
           onPrint={() => setPrintPanel(true)}
           onShortcutHelp={onShortcutHelp}
         />

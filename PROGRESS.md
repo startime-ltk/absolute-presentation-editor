@@ -1402,3 +1402,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - docStore.setPlaceholderBox(role, box)：写 DocMaster.placeholders[role].box + 同步所有页同角色占位符 box，一步撤销
 - useCanvasPointer：拖动/缩放带 placeholder 的节点改走 setPlaceholderBox（普通节点行为不变）
 - e2e 435/435（W-43/44：母版 box 落盘 + 第 2 页同角色占位符联动且文字不丢）
+
+**六十三节 · v3.12.0 文档账 + 一键 PDF + 复用块（2026-12-22）**
+
+- 文档：README p:timing 过时条目修正、浏览器兼容矩阵、BACKLOG v2 候选消账、CHANGELOG v3.10–3.11 汇总
+- 浏览器兼容：本机仅 Edge，无 Firefox/Chrome/Safari 与包管理器、外网超时；矩阵如实记录为未实测
+- 一键 PDF：Electron 主进程 printToPDF（隐藏窗口加载导出 HTML + 保存对话框），bridge 加 exportPdf，文件菜单加项
+- 复用块：Doc.blocks 数据契约 + normalize + docStore save/insert/remove + Inspector 页面态/对象态面板
+- e2e 437/437（W-45/46）

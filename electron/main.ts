@@ -228,6 +228,41 @@ function installIpc(): void {
     return { path: abs };
   });
 
+  /** v3.12.0：一键 PDF —— 隐藏窗口加载导出 HTML，printToPDF 后保存到用户选定路径。 */
+  ipcMain.handle('ape:exportPdf', async (_event, html: string) => {
+    if (mainWindow === null) return null;
+    const tmp = path.join(app.getPath('temp'), `ape-pdf-${Date.now()}-${process.pid}.html`);
+    fs.writeFileSync(tmp, html, 'utf8');
+    const printer = new BrowserWindow({
+      show: false,
+      width: 1280,
+      height: 720,
+      webPreferences: { offscreen: true, nodeIntegration: false, contextIsolation: true, sandbox: true },
+    });
+    try {
+      await printer.loadFile(tmp);
+      // 等字体与布局稳定（导出 HTML 内嵌字体，加载即就绪，但多给一帧更稳）
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const bytes = await printer.webContents.printToPDF({
+        printBackground: true,
+        landscape: true,
+        preferCSSPageSize: true,
+        margins: { top: 0, bottom: 0, left: 0, right: 0 },
+      });
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: '导出 PDF',
+        defaultPath: path.join(app.getPath('documents'), '演示.pdf'),
+        filters: [{ name: 'PDF 文件', extensions: ['pdf'] }],
+      });
+      if (result.canceled || !result.filePath) return null;
+      fs.writeFileSync(result.filePath, bytes);
+      return { path: result.filePath, bytes: bytes.length };
+    } finally {
+      printer.destroy();
+      try { fs.unlinkSync(tmp); } catch { /* 临时文件清理失败不影响导出 */ }
+    }
+  });
+
   ipcMain.handle('ape:loadPath', async (_event, p: string) => {
     const abs = validateApePath(p);
     const doc = unwrapDoc(fs.readFileSync(abs, 'utf8'));

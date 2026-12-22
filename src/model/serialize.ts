@@ -20,6 +20,7 @@ import type {
   LineNode,
   MediaNode,
   Node,
+  ReusableBlock,
   ShapeNode,
   Slide,
   SlideComment,
@@ -590,6 +591,25 @@ const normalizeMaster = (raw: unknown): DocMaster | undefined => {
  * 文档归一（对外可见的 normalizeDoc，toJSON 也走它）。
  * slides 非数组或归一后为空 → 整体回退为空白文档。
  */
+/** v3.12.0：复用块归一（坏块跳过，节点逐层归一）。 */
+const normalizeBlocks = (raw: unknown): ReusableBlock[] | undefined => {
+  if (!Array.isArray(raw)) return undefined;
+  const out: ReusableBlock[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.slice(0, 100)) {
+    const r = asRecord(item);
+    const id = str(r.id, '');
+    const name = str(r.name, '').slice(0, 40);
+    if (!id || !name || seen.has(id)) continue;
+    const rawNodes = Array.isArray(r.nodes) ? r.nodes.slice(0, 200) : [];
+    const nodes = rawNodes.map(normalizeNode).filter((n): n is Node => n !== null);
+    if (nodes.length === 0) continue;
+    seen.add(id);
+    out.push({ id, name, nodes });
+  }
+  return out.length > 0 ? out : undefined;
+};
+
 export const normalizeDoc = (raw: unknown): Doc => {
   const src = asRecord(raw);
   const rawSlides = src.slides;
@@ -627,6 +647,8 @@ export const normalizeDoc = (raw: unknown): Doc => {
   // GAP1F：母版是可选字段，只有真的有内容才写回（旧文档不带 master → 保持不带）。
   const master = normalizeMaster(src.master);
   if (master !== undefined) doc.master = master;
+  const blocks = normalizeBlocks(src.blocks);
+  if (blocks !== undefined) doc.blocks = blocks;
   return doc;
 };
 

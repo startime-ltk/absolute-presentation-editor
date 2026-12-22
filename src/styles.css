@@ -2162,3 +2162,6 @@ html[data-ui-theme='dark'] .thumbs-ctx-menu { background: var(--paper-2); }
 /* v3.11.3 无障碍：全局键盘焦点环（没有自定义 focus-visible 的控件兜底）+ 尊重减少动效偏好 */
 :where(button, [role='button'], a, input, select, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
+
+/* v3.12.0：复用块名称输入框 */
+[data-reusable-blocks] .num-input { flex: 1 1 auto; min-width: 0; }

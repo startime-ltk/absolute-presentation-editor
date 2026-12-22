@@ -9,6 +9,7 @@
  * 各类型的字段细节全部在 `inspector/` 下，本文件不再出现任何具体字段布局。
  */
 
+import { useState } from 'react';
 import type { ChartNode, DocMaster, MediaNode, Node, Slide, Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
 import { THEME_PRESETS } from '../model/factory';
@@ -50,6 +51,11 @@ export default function Inspector() {
   const page = useDocStore((s) => s.doc.page);
   const theme = useDocStore((s) => s.doc.theme);
   const master = useDocStore((s) => s.doc.master);
+  const blocks = useDocStore((s) => s.doc.blocks ?? []);
+  const saveBlock = useDocStore((s) => s.saveBlock);
+  const insertBlock = useDocStore((s) => s.insertBlock);
+  const removeBlock = useDocStore((s) => s.removeBlock);
+  const [blockName, setBlockName] = useState('');
   const setThemePreset = useDocStore((s) => s.setThemePreset);
   const setBox = useDocStore((s) => s.setBox);
   const updateNode = useDocStore((s) => s.updateNode);
@@ -169,6 +175,46 @@ export default function Inspector() {
   const nodeNameForAnim = (n: { name: string }): string => n.name;
   /** GAP2-P1：多选时把对齐 / 分布工具条放在 Inspector 顶部。 */
   const alignBar = selectedIds.length > 1 ? <AlignBar /> : null;
+
+  /** v3.12.0：复用块面板（页面态 / 对象态都能保存选区）。 */
+  const reusableBlocksPanel = (
+    <details className="insp-section anim-ext-details" data-reusable-blocks="true">
+      <summary className="insp-title">复用块 · {blocks.length}</summary>
+      <div className="field-row">
+        <input
+          type="text"
+          className="num-input"
+          data-block-name="true"
+          value={blockName}
+          placeholder="块名称"
+          aria-label="复用块名称"
+          onChange={(e) => setBlockName(e.target.value)}
+        />
+        <button
+          type="button"
+          className="anim-pane-clear"
+          data-block-save="true"
+          disabled={selectedIds.length === 0}
+          onClick={() => { saveBlock(blockName, selectedIds); setBlockName(''); }}
+        >
+          保存选区
+        </button>
+      </div>
+      {blocks.length === 0 ? (
+        <div className="anim-pane-empty" data-blocks-empty="true">暂无复用块（选中对象后保存）</div>
+      ) : (
+        <div className="anim-pane-list" data-block-list="true">
+          {blocks.map((b) => (
+            <div key={b.id} className="anim-pane-row" data-block-row={b.id}>
+              <span className="anim-pane-name">{b.name}</span>
+              <button type="button" className="anim-pane-clear" data-block-insert={b.id} onClick={() => insertBlock(b.id)}>插入</button>
+              <button type="button" className="anim-pane-x" data-block-del={b.id} title="删除复用块" onClick={() => removeBlock(b.id)}>×</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </details>
+  );
 
   if (!single) {
     return (
@@ -406,6 +452,7 @@ export default function Inspector() {
               </div>
             )}
           </details>
+          {reusableBlocksPanel}
         </div>
       </section>
     );
@@ -646,6 +693,8 @@ export default function Inspector() {
       {chartNode ? <ChartSection node={chartNode} theme={theme} onPatch={patchChart} /> : null}
 
       {mediaNode ? <MediaSection node={mediaNode} onPatch={patchMedia} /> : null}
+
+      {reusableBlocksPanel}
     </section>
   );
 }
