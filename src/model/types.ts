@@ -24,6 +24,8 @@ export interface BaseNode {
   locked?: boolean;
   hidden?: boolean;         // v3.6：图层隐藏（不渲染、不参与命中）
   name?: string;            // v3.6：自定义名称（选择窗格重命名）
+  /** v3.13.1：复用块实例所属块 id（一处改处处同步）。 */
+  blockId?: string;
   opacity?: number;
   /**
    * 进场 / 强调 / 退出动画（可选，默认无）。

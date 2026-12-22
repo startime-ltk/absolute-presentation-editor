@@ -313,6 +313,8 @@ export interface DocStore extends SlideHost {
   saveBlock: (name: string, ids: ID[]) => string | null;
   /** v3.12.0：把复用块插入当前页（新 id、右下偏移 16px），返回新节点 id。 */
   insertBlock: (blockId: ID) => ID[];
+  /** v3.13.1：断开单个节点与复用块的同步链接。 */
+  unlinkBlockInstance: (id: ID) => void;
   /** v3.12.0：删除复用块。 */
   removeBlock: (blockId: ID) => void;
   /** 新增一页并切到新页，返回新页 id。afterId 省略时插在当前页之后。 */
@@ -421,6 +423,14 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
   });
 };
 
+/** v3.13.1：全文档按 id 找节点（用于复用块实例同步）。 */
+const findNodeAnywhere = (doc: Doc, id: ID): Node | undefined => {
+  for (const s of doc.slides) {
+    for (const n of s.nodes) if (n.id === id) return n;
+  }
+  return undefined;
+};
+
 /** 面板 / 按钮动作的统一入口：先在当前页上跑纯函数，再交给 applyDoc。 */
   const applySlide = (mutate: (slide: Slide) => Slide, mergeKey?: string): Doc | null => {
     const state = get();
@@ -446,6 +456,24 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
     },
 
     setBox: (id, box) => {
+      const state = get();
+      const target = findNodeAnywhere(state.doc, id);
+      // v3.13.1：复用块实例移动 → 同槽位实例同步位移
+      if (target?.blockId) {
+        const bid = target.blockId;
+        const dx = box.x - target.box.x;
+        const dy = box.y - target.box.y;
+        const slides = state.doc.slides.map((s) => ({
+          ...s,
+          nodes: s.nodes.map((n) => {
+            if (n.id === id) return { ...n, box: { ...box } };
+            if (n.blockId === bid) return { ...n, box: { x: n.box.x + dx, y: n.box.y + dy, w: n.box.w, h: n.box.h } };
+            return n;
+          }),
+        }));
+        applyDoc({ ...state.doc, slides }, state.currentSlideId);
+        return;
+      }
       applySlide((slide) => setNodeBox(slide, id, box));
     },
 
@@ -575,7 +603,30 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
 
     moveMany: (moves) => {
       const mergeKey = `move:${moves.map((m) => m.id).join(',')}`;
-      applySlide((slide) => moveNodes(slide, moves), mergeKey);
+      const state = get();
+      const linkDeltas = new Map<string, { dx: number; dy: number }>();
+      for (const m of moves) {
+        const bid = findNodeAnywhere(state.doc, m.id)?.blockId;
+        if (bid) linkDeltas.set(bid, { dx: m.dx, dy: m.dy });
+      }
+      if (linkDeltas.size === 0) {
+        applySlide((slide) => moveNodes(slide, moves), mergeKey);
+        return;
+      }
+      // v3.13.1：复用块实例拖动 → 同槽位实例同步位移（一步撤销）
+      const movedIds = new Set(moves.map((m) => m.id));
+      const slides = state.doc.slides.map((s) => {
+        const updated = s.nodes.some((n) => movedIds.has(n.id)) ? moveNodes(s, moves) : s;
+        return {
+          ...updated,
+          nodes: updated.nodes.map((n) => {
+            if (movedIds.has(n.id) || !n.blockId) return n;
+            const d = linkDeltas.get(n.blockId);
+            return d ? { ...n, box: { ...n.box, x: n.box.x + d.dx, y: n.box.y + d.dy } } : n;
+          }),
+        };
+      });
+      applyDoc({ ...state.doc, slides }, state.currentSlideId, mergeKey);
     },
 
     alignSelected: (ids, mode) => {
@@ -607,7 +658,21 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
     updateNode: (id, patch) => {
       // 文本连续输入合并成一步：TextEditor 每次 onInput 只写 runs。
       const mergeKey = isRunsOnlyPatch(patch) ? `text:${id}` : undefined;
-      applySlide((slide) => updateNodeOp(slide, id, patch), mergeKey);
+      const state = get();
+      const bid = findNodeAnywhere(state.doc, id)?.blockId;
+      if (bid === undefined) {
+        applySlide((slide) => updateNodeOp(slide, id, patch), mergeKey);
+        return;
+      }
+      // v3.13.1：复用块实例改动 → 同槽位实例同步（一步撤销）
+      const slides = state.doc.slides.map((s) => {
+        const updated = s.nodes.some((n) => n.id === id) ? updateNodeOp(s, id, patch) : s;
+        return {
+          ...updated,
+          nodes: updated.nodes.map((n) => (n.id === id || n.blockId !== bid ? n : ({ ...n, ...patch } as Node))),
+        };
+      });
+      applyDoc({ ...state.doc, slides }, state.currentSlideId, mergeKey);
     },
 
     deleteNodes: (ids) => {
@@ -653,10 +718,21 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
       const clones = cloneFromSnapshot(block.nodes, {
         x: 16, y: 16,
         newId: () => `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
-      });
+      }).map((n, i) => ({ ...n, blockId: `${block.id}#${i}` }));
       if (clones.length === 0) return [];
       applySlide((s) => ({ ...s, nodes: [...s.nodes, ...clones] }));
       return clones.map((n) => n.id);
+    },
+
+    unlinkBlockInstance: (id) => {
+      const state = get();
+      const target = findNodeAnywhere(state.doc, id);
+      if (!target?.blockId) return;
+      const slides = state.doc.slides.map((s) => ({
+        ...s,
+        nodes: s.nodes.map((n) => (n.id === id ? { ...n, blockId: undefined } : n)),
+      }));
+      applyDoc({ ...state.doc, slides }, state.currentSlideId);
     },
 
     removeBlock: (blockId) => {

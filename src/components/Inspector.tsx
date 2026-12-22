@@ -55,6 +55,7 @@ export default function Inspector() {
   const saveBlock = useDocStore((s) => s.saveBlock);
   const insertBlock = useDocStore((s) => s.insertBlock);
   const removeBlock = useDocStore((s) => s.removeBlock);
+  const unlinkBlockInstance = useDocStore((s) => s.unlinkBlockInstance);
   const [blockName, setBlockName] = useState('');
   const setThemePreset = useDocStore((s) => s.setThemePreset);
   const setBox = useDocStore((s) => s.setBox);
@@ -693,6 +694,21 @@ export default function Inspector() {
       {chartNode ? <ChartSection node={chartNode} theme={theme} onPatch={patchChart} /> : null}
 
       {mediaNode ? <MediaSection node={mediaNode} onPatch={patchMedia} /> : null}
+
+      {single.blockId ? (
+        <div className="insp-section" data-block-instance="true">
+          <div className="insp-title">复用块实例</div>
+          <div className="insp-note">修改本对象会同步到其它同块实例</div>
+          <button
+            type="button"
+            className="anim-pane-clear"
+            data-block-unlink="true"
+            onClick={() => unlinkBlockInstance(single.id)}
+          >
+            断开同步
+          </button>
+        </div>
+      ) : null}
 
       {reusableBlocksPanel}
     </section>

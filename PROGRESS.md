@@ -1428,3 +1428,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - README / BACKLOG 过时条目（撤销历史持久化、一键 PDF、复用块）同步
 - PPTX p:timing：按 animTrigger 分点击组，输出 clickEffect / withEffect / afterEffect（afterEffect 带 onEnd 条件）
 - e2e 440/440（W-49）
+
+**六十七节 · v3.13.1 复用块引用实例（2026-12-22）**
+
+- BaseNode.blockId 可选字段 + normalize；插入复用块按槽位标记 `blockId = 块id#槽位`
+- docStore：updateNode / setBox / moveMany 对同槽位实例同步传播；unlinkBlockInstance 断开同步
+- Inspector 对象态显示「复用块实例」提示与断开按钮
+- e2e 442/442（W-50/51）

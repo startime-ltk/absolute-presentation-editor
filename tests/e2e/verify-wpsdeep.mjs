@@ -441,5 +441,51 @@ export async function runWpsDeep(c) {
     const trTxt = typeof tr64 === 'string' ? Buffer.from(tr64, 'base64').toString('utf8') : '';
     check('W-49 animTrigger 映射为 clickEffect/withEffect/afterEffect',
       trTxt.includes('nodeType="clickEffect"') && trTxt.includes('nodeType="withEffect"') && trTxt.includes('nodeType="afterEffect"'), null);
+
+    // ── 复用块引用实例：一处改处处同步（v3.13.1）─────────────────────────
+    await c.loadDoc(docOf([textNode('TSRC', 100, 100, 300, 80, '联动块')]));
+    await sleep(250);
+    await c.clickSel('[data-node-id="TSRC"]');
+    await sleep(150);
+    const linkFocused = await c.eval(`(() => { const d = document.querySelector('[data-reusable-blocks]'); if (d) d.open = true; const i = document.querySelector('[data-block-name]'); if (i) i.focus(); return !!i })()`);
+    if (linkFocused) await c.type('联动块');
+    await c.eval(`document.querySelector('[data-block-save]').click()`);
+    await sleep(400);
+    const linkDoc = await c.getDoc();
+    const lb = linkDoc.blocks?.[0];
+    if (lb) {
+      await c.loadDoc({ ...linkDoc, slides: [{ id: 'L1', bg: null, nodes: [] }, { id: 'L2', bg: null, nodes: [] }] });
+      await sleep(250);
+      await c.eval(`(() => { const d = document.querySelector('[data-reusable-blocks]'); if (d) d.open = true; document.querySelector('[data-block-insert]').click(); return true })()`);
+      await sleep(300);
+      await c.clickSel('[data-thumb-index="1"]');
+      await sleep(250);
+      await c.eval(`(() => { const d = document.querySelector('[data-reusable-blocks]'); if (d) d.open = true; document.querySelector('[data-block-insert]').click(); return true })()`);
+      await sleep(300);
+      await c.clickSel('[data-thumb-index="0"]');
+      await sleep(250);
+      const before = await c.getDoc();
+      const n1 = before.slides[0].nodes[0];
+      const far = before.slides[1].nodes[0];
+      const center = await c.eval(`(() => { const el = document.querySelector('[data-node-id="${n1.id}"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
+      if (center) await c.drag(center, 30, 20, { steps: 6 });
+      await sleep(500);
+      const after = await c.getDoc();
+      const a1 = after.slides[0].nodes[0];
+      const a2 = after.slides[1].nodes[0];
+      check('W-50 复用块实例移动 → 另一页同块实例同步位移',
+        !!n1 && !!far && !!a1 && !!a2 && a1.blockId === a2.blockId &&
+        Math.abs((a1.box.x - n1.box.x) - (a2.box.x - far.box.x)) <= 1 &&
+        Math.abs((a1.box.y - n1.box.y) - (a2.box.y - far.box.y)) <= 1 &&
+        (a1.box.x - n1.box.x) > 0,
+        { d1: a1 && { x: a1.box.x - n1.box.x, y: a1.box.y - n1.box.y }, d2: a2 && { x: a2.box.x - far.box.x, y: a2.box.y - far.box.y } });
+      const unlinked = await c.eval(`(() => { const b = document.querySelector('[data-block-unlink]'); if (!b) return false; b.click(); return true })()`);
+      await sleep(300);
+      const afterUnlink = await c.getDoc();
+      check('W-51 断开同步 → 该实例 blockId 消失', unlinked && afterUnlink.slides[0].nodes[0].blockId === undefined, { unlinked, blockId: afterUnlink.slides[0].nodes[0].blockId });
+    } else {
+      check('W-50 复用块实例移动 → 另一页同块实例同步位移', false);
+      check('W-51 断开同步 → 该实例 blockId 消失', false);
+    }
   });
 }

@@ -238,6 +238,7 @@ interface BaseFields {
     | 'fadeOut' | 'flyOut' | 'shrinkOut' | 'wipeOut';
   link?: string;
   placeholder?: string;
+  blockId?: string;
   animDuration?: number;
   animDelay?: number;
   animTrigger?: 'click' | 'with' | 'after';
@@ -271,6 +272,9 @@ const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields 
   }
   if (typeof src.placeholder === 'string' && src.placeholder.trim().length > 0) {
     out.placeholder = src.placeholder.trim().slice(0, 40);
+  }
+  if (typeof src.blockId === 'string' && src.blockId.trim().length > 0) {
+    out.blockId = src.blockId.trim().slice(0, 80);
   }
   for (const key of ['animDuration', 'animDelay', 'animOrder'] as const) {
     const v = finiteNum(src[key]);
