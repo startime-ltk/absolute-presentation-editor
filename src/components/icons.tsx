@@ -4,7 +4,8 @@
  * 全部为本项目的原创 SVG 几何路径，统一 24×24 viewBox、1.6px 描边、currentColor。
  * 不引用任何外部图标库或图片素材，零版权风险、零运行时依赖。
  * 颜色继承文字角色（currentColor），暗色主题自动适配，无需 CSS 反相滤镜。
- * 接口保持 <IconX size={16} />（默认 18），调用方零改动。
+ * 接口保持 <IconX size={16} />（默认 18），调用方零改动；
+ * v3.13.3：统一放大 25%（16→20、18→23、15→19），保持 1.6px 描边比例。
  */
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -15,10 +16,11 @@ export interface IconProps {
 }
 
 function Svg({ children, size = 18, className, style }: IconProps & { children: ReactNode }) {
+  const px = Math.round(size * 1.25);
   return (
     <svg
-      width={size}
-      height={size}
+      width={px}
+      height={px}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
