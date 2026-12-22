@@ -45,6 +45,11 @@ const GROUPS: ShortcutGroup[] = [
       { keys: 'Ctrl+X', desc: '剪切' },
       { keys: 'Ctrl+C', desc: '复制' },
       { keys: 'Ctrl+V', desc: '粘贴' },
+      { keys: 'Ctrl+D', desc: '直接复制选中对象' },
+      { keys: 'Ctrl+G', desc: '编组选中对象' },
+      { keys: 'Ctrl+Shift+G', desc: '解组' },
+      { keys: 'Delete / Backspace', desc: '删除选中对象' },
+      { keys: '方向键', desc: '微调位置（Shift 加速 10 倍）' },
     ],
   },
   {
@@ -67,7 +72,7 @@ const GROUPS: ShortcutGroup[] = [
   },
 ];
 
-/** e2e 断言用：总条数（19）。 */
+/** e2e 断言用：总条数（23）。 */
 export const SHORTCUT_ROW_COUNT = GROUPS.reduce((sum, g) => sum + g.rows.length, 0);
 
 export default function ShortcutHelpDialog({ onClose }: ShortcutHelpDialogProps) {

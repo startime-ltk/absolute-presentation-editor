@@ -413,5 +413,15 @@ export async function runWpsDeep(c) {
     // ── 撤销历史持久化隔离（v3.12.1）────────────────────────────────────
     const histIsolated = await c.eval(`localStorage.getItem('ape.history.v1') === null`);
     check('W-47 e2e 端口不写撤销历史持久化（隔离）', histIsolated === true);
+
+    // ── 快捷键一览补全（v3.12.2）─────────────────────────────────────────
+    await c.clickSel('[data-shortcut-help-btn]');
+    await sleep(200);
+    const shortcutKeys = await c.eval(`Array.from(document.querySelectorAll('[data-shortcut-row] .shortcut-key')).map((e) => e.textContent || '')`);
+    check('W-48 快捷键一览含 Ctrl+D/G/Shift+G（≥23 条）',
+      shortcutKeys.length >= 23 && shortcutKeys.includes('Ctrl+D') && shortcutKeys.includes('Ctrl+G') && shortcutKeys.includes('Ctrl+Shift+G'),
+      { count: shortcutKeys.length });
+    await c.key('Escape', 'Escape', 27);
+    await sleep(150);
   });
 }
