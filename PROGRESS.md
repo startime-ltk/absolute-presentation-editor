@@ -1391,3 +1391,8 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - SmartArt 组合改导出 p:graphicFrame + dgm:relIds，写 ppt/diagrams/{data,layout,quickStyle,colors}N.xml 四部件 + 4 个 rId（500 起）+ [Content_Types].xml Override
 - 导入器：graphicFrame 元数据命中 group 时，从 dgm:dataModel 还原文本子节点（保留 id 顺序）
 - e2e 431/431（W-38/39/40：dgm 部件 + 往返保留 SmartArt group 与文本）
+
+**六十一节 · v3.11.5 大文档性能（2026-12-22）**
+
+- .thumb-frame 加 content-visibility:auto + contain-intrinsic-size（屏外缩略图跳过绘制，尺寸固定不影响滚动高度）
+- e2e 433/433（W-41/42：content-visibility 生效 + 60 页缩略图全挂载）

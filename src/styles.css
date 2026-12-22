@@ -390,6 +390,9 @@ body {
 .thumb-frame {
   position: relative;
   overflow: hidden;
+  /* v3.11.5 大文档性能：屏外缩略图跳过绘制；尺寸由内联 width/height 固定，滚动高度不变 */
+  content-visibility: auto;
+  contain-intrinsic-size: 100px 56px;
   background: #fff;
   border: 1px solid var(--line-2);
   border-radius: 3px;

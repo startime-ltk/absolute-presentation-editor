@@ -11,7 +11,7 @@ import { sleep } from './cdp.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { docOf, docOfSlides, textNode, shape, tableNode } from './fixtures.mjs';
+import { docOf, docOfSlides, slide, textNode, shape, tableNode } from './fixtures.mjs';
 
 const centerOf = (c, id) => c.eval(`(() => {
   const el = document.querySelector('[data-node-id="${id}"]');
@@ -354,5 +354,16 @@ export async function runWpsDeep(c) {
       check('W-39 PPTX 往返保留 SmartArt group', false);
       check('W-40 PPTX 往返保留 SmartArt 子节点文本', false);
     }
+
+    // ── 大文档性能（v3.11.5）─────────────────────────────────────────────
+    const cv = await c.eval(`(() => { const f = document.querySelector('.thumb-frame'); return f ? getComputedStyle(f).contentVisibility : null })()`);
+    check('W-41 缩略图启用 content-visibility:auto', cv === 'auto', { cv });
+    const big = docOfSlides(Array.from({ length: 60 }, (_, i) =>
+      slide(`P${i}`, [textNode(`T${i}`, 120, 120, 600, 80, `第 ${i + 1} 页`)])
+    ));
+    await c.loadDoc(big);
+    await sleep(600);
+    const bigState = await c.eval(`({ frames: document.querySelectorAll('.thumb-frame').length, slides: document.querySelectorAll('[data-thumb-index]').length })`);
+    check('W-42 60 页大文档：缩略图全部挂载（无虚拟列表丢页）', bigState.frames === 60 && bigState.slides === 60, bigState);
   });
 }

@@ -1,3 +1,8 @@
+## v3.11.5（2026-12-22）· 大文档性能
+
+- 缩略图 content-visibility:auto（屏外跳过绘制）
+- 60 页大文档 e2e 断言
+- e2e 433/433
 ## v3.11.4（2026-12-22）· SmartArt 原生 OOXML 导出
 
 - SmartArt 导出为原生 dgm:relIds + 四个 diagram 部件
