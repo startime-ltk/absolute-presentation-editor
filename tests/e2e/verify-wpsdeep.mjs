@@ -365,5 +365,24 @@ export async function runWpsDeep(c) {
     await sleep(600);
     const bigState = await c.eval(`({ frames: document.querySelectorAll('.thumb-frame').length, slides: document.querySelectorAll('[data-thumb-index]').length })`);
     check('W-42 60 页大文档：缩略图全部挂载（无虚拟列表丢页）', bigState.frames === 60 && bigState.slides === 60, bigState);
+
+    // ── 占位符画布拖放 + 全页联动（v3.11.6）─────────────────────────────
+    const phDoc = docOfSlides([
+      slide('PS1', [{ ...textNode('PH1', 120, 120, 600, 80, '首页标题'), placeholder: 'title' }]),
+      slide('PS2', [{ ...textNode('PH2', 120, 120, 600, 80, '次页标题'), placeholder: 'title' }]),
+    ]);
+    await c.loadDoc(phDoc);
+    await sleep(300);
+    const phCenter = await c.eval(`(() => { const el = document.querySelector('[data-node-id="PH1"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
+    if (phCenter) await c.drag(phCenter, 40, 30, { steps: 6 });
+    await sleep(600);
+    const phAfter = await c.getDoc();
+    const p1 = phAfter.slides[0].nodes.find((n) => n.id === 'PH1');
+    const p2 = phAfter.slides[1].nodes.find((n) => n.id === 'PH2');
+    const mb = phAfter.master?.placeholders?.title?.box;
+    check('W-43 占位符画布拖放 → 母版 box 落盘', !!mb && !!p1 && Math.abs(p1.box.x - mb.x) <= 1 && Math.abs(p1.box.y - mb.y) <= 1, { mb, p1: p1?.box });
+    check('W-44 全页联动：第 2 页同角色占位符跟上（文字不丢）',
+      !!p2 && !!mb && Math.abs(p2.box.x - mb.x) <= 1 && Math.abs(p2.box.y - mb.y) <= 1 &&
+      (p2.runs ?? []).some((r) => r.t === '次页标题'), { p2: p2?.box, text: p2?.runs });
   });
 }

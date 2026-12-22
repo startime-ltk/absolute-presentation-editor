@@ -226,6 +226,8 @@ export interface DocStore extends SlideHost {
   setThemePreset: (id: string) => boolean;
   /** 设置单个节点的盒子（属性面板 / 缩放手柄）。 */
   setBox: (id: ID, box: Box) => void;
+  /** v3.11.6：画布拖放占位符 → 写母版 box + 全页同角色占位符联动（一步撤销）。 */
+  setPlaceholderBox: (role: string, box: Box) => void;
   /** 批量相对位移（拖拽）。 */
   moveMany: (moves: NodeMove[]) => void;
   /** GAP2-P1：多选对齐 / 等距分布（纯坐标，走撤销栈）。 */
@@ -370,6 +372,25 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
 
     setBox: (id, box) => {
       applySlide((slide) => setNodeBox(slide, id, box));
+    },
+
+    setPlaceholderBox: (role, box) => {
+      const state = get();
+      const prev = state.doc.master?.placeholders ?? {};
+      const master = {
+        ...(state.doc.master ?? {}),
+        placeholders: { ...prev, [role]: { ...(prev[role] ?? {}), box: { ...box } } },
+      };
+      const slides = state.doc.slides.map((s) => ({
+        ...s,
+        nodes: s.nodes.map((n) => (n.placeholder === role ? { ...n, box: { ...box } } : n)),
+      }));
+      applyDoc({
+        ...state.doc,
+        meta: { ...state.doc.meta, modified: new Date().toISOString() },
+        master,
+        slides,
+      });
     },
 
     addImage: (box, src) => {

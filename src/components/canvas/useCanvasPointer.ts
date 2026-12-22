@@ -244,6 +244,7 @@ export const useCanvasPointer = (): CanvasPointerState => {
   const page = useDocStore((state) => state.doc.page);
   const moveMany = useDocStore((state) => state.moveMany);
   const setBox = useDocStore((state) => state.setBox);
+  const setPlaceholderBox = useDocStore((state) => state.setPlaceholderBox);
   const updateNode = useDocStore((state) => state.updateNode);
 
   const selectedIds = useUiStore((state) => state.selectedIds);
@@ -564,7 +565,10 @@ export const useCanvasPointer = (): CanvasPointerState => {
       // 一次拖拽 = 撤销栈一步：这里只提交一次（P1-5）。
       if (commit && changed) {
         const target = findNode(drag.id);
-        if (target !== undefined && target.type === 'table') {
+        if (target?.placeholder) {
+          // v3.11.6：占位符缩放 = 改母版 box 并同步全页同角色占位符
+          setPlaceholderBox(target.placeholder, next);
+        } else if (target !== undefined && target.type === 'table') {
           // S12-A1：表格要把 colWidths / rowHeights 一起缩。
           // 预览盒（drag.box）与这里的 parts.box 是同一个盒子、同一套算法，
           // 所以「松手后不会跳」。docStore 本轮不许动，因此仍然走现成的 updateNode
@@ -583,7 +587,14 @@ export const useCanvasPointer = (): CanvasPointerState => {
       const moves = offsetsRef.current;
       offsetsRef.current = [];
       if (commit && moves.length > 0) {
-        moveMany(moves);
+        const target = moves.length === 1 ? findNode(moves[0].id) : undefined;
+        if (target?.placeholder) {
+          // v3.11.6：占位符拖动 = 改母版 box 并同步全页同角色占位符
+          const b = target.box;
+          setPlaceholderBox(target.placeholder, {
+            x: b.x + moves[0].dx, y: b.y + moves[0].dy, w: b.w, h: b.h,
+          });
+        } else moveMany(moves);
       } else if (commit && moves.length === 0 && !drag.captured) {
         // 按下后没有真正拖动：如果按的是多项选区里的某一个，就把选区收敛到它。
         // 没有这一条，解组后（子节点被整体选中）点任何一个都只是「继续多选」，

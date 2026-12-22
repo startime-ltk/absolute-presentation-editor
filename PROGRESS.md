@@ -1396,3 +1396,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 
 - .thumb-frame 加 content-visibility:auto + contain-intrinsic-size（屏外缩略图跳过绘制，尺寸固定不影响滚动高度）
 - e2e 433/433（W-41/42：content-visibility 生效 + 60 页缩略图全挂载）
+
+**六十二节 · v3.11.6 母版占位符画布拖放 + 全页联动（2026-12-22）**
+
+- docStore.setPlaceholderBox(role, box)：写 DocMaster.placeholders[role].box + 同步所有页同角色占位符 box，一步撤销
+- useCanvasPointer：拖动/缩放带 placeholder 的节点改走 setPlaceholderBox（普通节点行为不变）
+- e2e 435/435（W-43/44：母版 box 落盘 + 第 2 页同角色占位符联动且文字不丢）
