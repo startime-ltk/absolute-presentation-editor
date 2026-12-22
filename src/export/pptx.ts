@@ -504,6 +504,10 @@ interface SlideCtx {
   posterCounter: { value: number };
   /** v3.10.2：对象进场动画的时间轴目标（nodeXml 依次 push；slideTimingXml 输出 p:timing）。 */
   animTargets: Array<{ spid: number; anim: string; duration?: number; delay?: number }>;
+  /** v3.11.4：SmartArt 原生 OOXML diagram 部件与 rels。 */
+  diagramRels: Rel[];
+  diagramParts: ZipEntry[];
+  diagramCount: { value: number };
 }
 
 /** 本页所有图片的 src（含组合内），按首次出现顺序去重。 */
@@ -525,6 +529,87 @@ const collectSlideImages = (slide: Slide, nodeById: Map<string, Node>): string[]
   return out;
 };
 
+/** v3.11.4：SmartArt 原生 OOXML diagram 部件（data / layout / quickStyle / colors）。 */
+const diagramPartName = (n: number, kind: 'data' | 'layout' | 'quickStyle' | 'colors'): string =>
+  `ppt/diagrams/${kind}${n}.xml`;
+
+const diagramHeader = (tag: string, uniqueId: string, name: string): string =>
+  `${xmlDecl}<dgm:${tag} xmlns:dgm="${NS_DGM}" xmlns:a="${NS_A}" uniqueId="${esc(uniqueId)}" name="${esc(name)}">` +
+  `<dgm:title val="${esc(name)}"/><dgm:desc val="APE SmartArt"/>` +
+  `<dgm:catLst><dgm:cat type="process" pri="100"/></dgm:catLst>`;
+
+const buildDiagramDataXml = (texts: string[]): string => {
+  const points = texts.map((t, i) => {
+    const id = i + 1;
+    return `<dgm:pt modelId="${id}"><dgm:prSet/><dgm:spPr/>` +
+      `<dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="zh-CN"/><a:t xml:space="preserve">${esc(t)}</a:t></a:r></a:p></dgm:t></dgm:pt>`;
+  }).join('');
+  const cxns = texts.map((_, i) =>
+    `<dgm:cxn modelId="${100 + i}" srcId="0" destId="${i + 1}" srcOrd="${i}" destOrd="0" type="parOf"/>`
+  ).join('');
+  return `${xmlDecl}<dgm:dataModel xmlns:dgm="${NS_DGM}" xmlns:a="${NS_A}"><dgm:ptLst>` +
+    `<dgm:pt modelId="0" type="doc"><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="zh-CN"/></a:p></dgm:t></dgm:pt>` +
+    points + `</dgm:ptLst><dgm:cxnLst>${cxns}</dgm:cxnLst><dgm:bg/><dgm:whole/></dgm:dataModel>`;
+};
+
+const buildDiagramLayoutXml = (kind: string): string => {
+  const uid = `{APE-DIAGRAM-LAYOUT-${kind.toUpperCase()}}`;
+  return diagramHeader('layoutDef', uid, `APE ${kind}`) +
+    `<dgm:layoutNode name="doc"><dgm:alg type="lin"/><dgm:shape type="rect"/><dgm:presOf axId="0"/>` +
+    `<dgm:forEach name="pt"><dgm:layoutNode name="node"><dgm:alg type="tx"/>` +
+    `<dgm:shape type="roundRect"/><dgm:presOf axId="0" ptType="node"/></dgm:layoutNode></dgm:forEach>` +
+    `</dgm:layoutNode></dgm:layoutDef>`;
+};
+
+const buildDiagramQuickStyleXml = (kind: string): string => {
+  const uid = `{APE-DIAGRAM-STYLE-${kind.toUpperCase()}}`;
+  return diagramHeader('styleDef', uid, `APE ${kind}`) +
+    `<dgm:styleLbl name="node">` +
+    `<dgm:fillRef idx="1"><a:schemeClr val="accent1"/></dgm:fillRef>` +
+    `<dgm:lnRef idx="0"><a:schemeClr val="accent1"/></dgm:lnRef>` +
+    `<dgm:effectRef idx="0"><a:schemeClr val="accent1"/></dgm:effectRef>` +
+    `<dgm:fontRef idx="minor"><a:schemeClr val="lt1"/></dgm:fontRef>` +
+    `<dgm:paragraphRef idx="0"/></dgm:styleLbl></dgm:styleDef>`;
+};
+
+const buildDiagramColorsXml = (kind: string): string => {
+  const uid = `{APE-DIAGRAM-COLORS-${kind.toUpperCase()}}`;
+  const c = (el: string, scheme: string): string => `<dgm:${el}><a:schemeClr val="${scheme}"/></dgm:${el}>`;
+  return diagramHeader('colorsDef', uid, `APE ${kind}`) +
+    `<dgm:styleLbl name="node">` + c('fillClr', 'accent1') + c('linClr', 'accent1') +
+    c('effectClr', 'accent1') + c('textClr', 'lt1') + c('lineClr', 'lt1') +
+    `</dgm:styleLbl></dgm:colorsDef>`;
+};
+
+/** SmartArt 组合 → p:graphicFrame（dgm:relIds 引四个 diagram 部件）。 */
+const smartArtXml = (g: Extract<Node, { type: 'group' }>, sid: number, ctx: SlideCtx): string => {
+  const kind = g.smartArt ?? 'process';
+  const partNo = ctx.diagramCount.value + 1;
+  ctx.diagramCount.value = partNo;
+  const baseRid = 500 + (partNo - 1) * 4;
+  const rids = [`rId${baseRid}`, `rId${baseRid + 1}`, `rId${baseRid + 2}`, `rId${baseRid + 3}`];
+  const targets = ['data', 'layout', 'quickStyle', 'colors'].map((k) => `../diagrams/${k}${partNo}.xml`);
+  const types = [REL_DM, REL_LO, REL_QS, REL_CS];
+  rids.forEach((id, i) => ctx.diagramRels.push({ id, type: types[i], target: targets[i] }));
+  const texts = g.children
+    .map((cid) => ctx.nodeById.get(cid))
+    .filter((n): n is Node => !!n && n.type === 'text')
+    .map((n) => (n as TextNode).runs?.map((r) => r.t).join('') ?? '');
+  const encPart = (kind2: 'data' | 'layout' | 'quickStyle' | 'colors', xml: string) =>
+    ctx.diagramParts.push({ name: diagramPartName(partNo, kind2), data: new TextEncoder().encode(xml) });
+  encPart('data', buildDiagramDataXml(texts));
+  encPart('layout', buildDiagramLayoutXml(kind));
+  encPart('quickStyle', buildDiagramQuickStyleXml(kind));
+  encPart('colors', buildDiagramColorsXml(kind));
+  const b = g.box;
+  return `<p:graphicFrame><p:nvGraphicFramePr>${cNvPr(g, sid)}` +
+    `<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
+    `<p:xfrm><a:off x="${emu(b.x)}" y="${emu(b.y)}"/><a:ext cx="${emu(b.w)}" cy="${emu(b.h)}"/></p:xfrm>` +
+    `<a:graphic><a:graphicData uri="${NS_DGM}"><dgm:relIds xmlns:dgm="${NS_DGM}" ` +
+    `r:dm="${rids[0]}" r:lo="${rids[1]}" r:qs="${rids[2]}" r:cs="${rids[3]}"/>` +
+    `</a:graphicData></a:graphic></p:graphicFrame>`;
+};
+
 const nodeXml = (node: Node, ctx: SlideCtx): string => {
   const sid = ctx.nextId.value++;
   // v3.10.2：对象动画 → 时间轴目标（spid 与 cNvPr@id 同值）
@@ -542,6 +627,8 @@ const nodeXml = (node: Node, ctx: SlideCtx): string => {
     case 'media': return mediaXml(node as MediaNode, ctx.doc, sid, ctx);
     case 'group': {
       const g = node as Extract<Node, { type: 'group' }>;
+      // v3.11.4：SmartArt 组合 → 原生 OOXML diagram（graphicFrame + 四个 diagram 部件）
+      if (g.smartArt) return smartArtXml(g, sid, ctx);
       // off/ext = 父坐标；chOff/chExt = 子坐标系（APE 子节点用绝对画布坐标，二者同系）。
       const xf = `<a:xfrm><a:off x="${emu(g.box.x)}" y="${emu(g.box.y)}"/><a:ext cx="${emu(g.box.w)}" cy="${emu(g.box.h)}"/>` +
         `<a:chOff x="${emu(g.box.x)}" y="${emu(g.box.y)}"/><a:chExt cx="${emu(g.box.w)}" cy="${emu(g.box.h)}"/></a:xfrm>`;
@@ -580,7 +667,7 @@ const relsXml = (rels: Rel[]): string =>
   rels.map((r) => `<Relationship Id="${r.id}" Type="${r.type}" Target="${esc(r.target)}"${r.external ? ' TargetMode="External"' : ''}/>`).join('') +
   '</Relationships>';
 
-const contentTypesXml = (slides: number, media: MediaInfo[], noteSlides: number[] = [], chartCount = 0, embedded: MediaInfo[] = []): string => {
+const contentTypesXml = (slides: number, media: MediaInfo[], noteSlides: number[] = [], chartCount = 0, embedded: MediaInfo[] = [], diagramCount = 0): string => {
   const defaults = new Map<string, string>([
     ['rels', 'application/vnd.openxmlformats-package.relationships+xml'],
     ['xml', 'application/xml'],
@@ -608,6 +695,12 @@ const contentTypesXml = (slides: number, media: MediaInfo[], noteSlides: number[
   }
   for (let i = 1; i <= chartCount; i += 1) {
     overrides.push([`/${chartPartName(i)}`, CT_CHART]);
+  }
+  for (let i = 1; i <= diagramCount; i += 1) {
+    overrides.push([`/${diagramPartName(i, 'data')}`, CT_DM]);
+    overrides.push([`/${diagramPartName(i, 'layout')}`, CT_LO]);
+    overrides.push([`/${diagramPartName(i, 'quickStyle')}`, CT_QS]);
+    overrides.push([`/${diagramPartName(i, 'colors')}`, CT_CS]);
   }
   if (noteSlides.length > 0) {
     overrides.push(['/ppt/notesMasters/notesMaster1.xml', 'application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml']);
@@ -667,6 +760,15 @@ const REL_VIDEO = `${NS_R}/video`;
 const REL_AUDIO = `${NS_R}/audio`;
 const REL_MEDIA = 'http://schemas.microsoft.com/office/2007/relationships/media';
 const NS_P14 = 'http://schemas.microsoft.com/office/powerpoint/2010/main';
+const NS_DGM = 'http://schemas.openxmlformats.org/drawingml/2006/diagram';
+const REL_DM = `${NS_R}/diagramData`;
+const REL_LO = `${NS_R}/diagramLayout`;
+const REL_QS = `${NS_R}/diagramQuickStyle`;
+const REL_CS = `${NS_R}/diagramColors`;
+const CT_DM = 'application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml';
+const CT_LO = 'application/vnd.openxmlformats-officedocument.drawingml.diagramLayout+xml';
+const CT_QS = 'application/vnd.openxmlformats-officedocument.drawingml.diagramQuickStyle+xml';
+const CT_CS = 'application/vnd.openxmlformats-officedocument.drawingml.diagramColors+xml';
 const REL_CORE = 'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties';
 const REL_APP = `${NS_R}/extended-properties`;
 
@@ -814,6 +916,17 @@ const countNativeCharts = (doc: Doc): number => {
   return n;
 };
 
+/** v3.11.4：整份文档里 SmartArt 组合数（决定 diagram 部件数量）。 */
+const countSmartArts = (doc: Doc): number => {
+  let n = 0;
+  for (const slide of doc.slides) {
+    for (const node of slide.nodes) {
+      if (node.type === 'group' && (node as Extract<Node, { type: 'group' }>).smartArt) n += 1;
+    }
+  }
+  return n;
+};
+
 /** Doc → PPTX 字节。纯函数，不碰 DOM / store。 */
 export const exportDocToPptx = (doc: Doc): PptxExportResult => {
   const { infos: media, indexBySrc, embedded, embeddedByNode } = collectMedia(doc);
@@ -823,6 +936,7 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
   const chartCount = { value: 0 };
   const posterCounter = { value: 0 };
   const allChartParts: ZipEntry[] = [];
+  const allDiagramParts: ZipEntry[] = [];
 
   const presRels: Rel[] = [
     { id: 'rId1', type: REL_SLIDE_MASTER, target: 'slideMasters/slideMaster1.xml' },
@@ -838,7 +952,7 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
     presRels.push({ id: `rId${doc.slides.length + 3}`, type: REL_NOTES_MASTER, target: 'notesMasters/notesMaster1.xml' });
   }
 
-  enc('[Content_Types].xml', contentTypesXml(doc.slides.length, media, noteSlides, countNativeCharts(doc), embedded));
+  enc('[Content_Types].xml', contentTypesXml(doc.slides.length, media, noteSlides, countNativeCharts(doc), embedded, countSmartArts(doc)));
   enc('_rels/.rels', relsXml([
     { id: 'rId1', type: REL_OFFICE_DOC, target: 'ppt/presentation.xml' },
     { id: 'rId2', type: REL_CORE, target: 'docProps/core.xml' },
@@ -877,6 +991,7 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
       chartRels: [], chartParts: [], chartCount,
       mediaRels: [], embeddedByNode, mediaTargets: [], posterParts: [], posterCounter,
       animTargets: [],
+      diagramRels: [], diagramParts: [], diagramCount: { value: 0 },
     };
     enc(`ppt/slides/slide${si + 1}.xml`, slideXml(slide, doc, ctx));
 
@@ -902,11 +1017,13 @@ export const exportDocToPptx = (doc: Doc): PptxExportResult => {
       ]));
     }
     for (const part of ctx.chartParts) allChartParts.push(part);
+    for (const part of ctx.diagramParts) allDiagramParts.push(part);
     for (const part of ctx.posterParts) entries.push(part);
-    enc(`ppt/slides/_rels/slide${si + 1}.xml.rels`, relsXml([...slideRels, ...ctx.chartRels, ...ctx.mediaRels]));
+    enc(`ppt/slides/_rels/slide${si + 1}.xml.rels`, relsXml([...slideRels, ...ctx.chartRels, ...ctx.mediaRels, ...ctx.diagramRels]));
   });
 
   for (const part of allChartParts) entries.push(part);
+  for (const part of allDiagramParts) entries.push(part);
 
   for (const m of media) {
     if (m.bytes !== null) entries.push({ name: m.path, data: m.bytes });

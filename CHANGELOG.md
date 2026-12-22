@@ -1,3 +1,8 @@
+## v3.11.4（2026-12-22）· SmartArt 原生 OOXML 导出
+
+- SmartArt 导出为原生 dgm:relIds + 四个 diagram 部件
+- 导入器支持从 diagram 数据往返还原 SmartArt 子节点
+- e2e 431/431
 ## v3.11.3（2026-12-21）· 无障碍 + 大文档性能起步
 
 - 全局 focus-visible 焦点环 / prefers-reduced-motion / aria-label 补全

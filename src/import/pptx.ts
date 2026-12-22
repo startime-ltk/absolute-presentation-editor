@@ -26,6 +26,7 @@ const NS = {
   a: 'http://schemas.openxmlformats.org/drawingml/2006/main',
   r: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
   rel: 'http://schemas.openxmlformats.org/package/2006/relationships',
+  dgm: 'http://schemas.openxmlformats.org/drawingml/2006/diagram',
 };
 
 export interface ImportResult {
@@ -462,6 +463,36 @@ const parseChart = (frame: Element, xf: Element, ctx: ImportCtx, uid: () => stri
 
 // ─────────────────────────────────────────────────────────────────────────────
 // spTree → 节点列表（含组合递归）
+/** v3.11.4：从 p:graphicFrame 的 dgm:relIds → data1.xml 还原 SmartArt 子节点文本。 */
+const parseDiagramChildren = (frame: Element, exact: GroupNode, ctx: ImportCtx, uid: () => string): Node[] => {
+  const relIds = desc(frame, 'relIds');
+  const rid = relIds ? attrNs(relIds, NS.r, 'dm') : '';
+  const rel = rid ? ctx.rels.get(rid) : undefined;
+  if (!rel || rel.external) return [];
+  const entry = entryByName(ctx.entries, resolvePart(ctx.slidePart, rel.target));
+  if (!entry) return [];
+  let doc: Document;
+  try { doc = parseXml(new TextDecoder().decode(entry.data), '关系图部件'); } catch { return []; }
+  const texts: string[] = [];
+  for (const pt of Array.from(doc.getElementsByTagNameNS(NS.dgm, 'pt'))) {
+    if (attr(pt, 'type') === 'doc') continue;
+    const t = Array.from(pt.getElementsByTagNameNS(NS.a, 't')).map((e) => e.textContent ?? '').join('');
+    if (t.length > 0) texts.push(t);
+  }
+  if (texts.length === 0) return [];
+  const b = exact.box;
+  const rowH = Math.max(24, Math.round(b.h / texts.length));
+  const ids = exact.children ?? [];
+  return texts.map((t, i): TextNode => ({
+    id: ids[i] ?? uid(),
+    type: 'text',
+    box: { x: b.x, y: b.y + i * rowH, w: b.w, h: rowH },
+    runs: [{ t }],
+    style: { size: 18, lineHeight: 1.2, color: '@text', align: 'left', valign: 'top' },
+    parentId: exact.id,
+  }));
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface IdGen { value: number }
@@ -487,7 +518,12 @@ const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId:
       if (exact.type === 'group') {
         // 组合即使带元数据，也必须递归解析 PPTX 里的子节点（grpSp 内嵌 spTree），
         // 否则组内子节点会在 round-trip 中丢失。children 用元数据里的原始顺序。
-        const children = parseTree(child, ctx, uid, exact.id);
+        let children = parseTree(child, ctx, uid, exact.id);
+        // v3.11.4：SmartArt 走 graphicFrame + diagram 部件，子节点不在 spTree 里，
+        // 需要从 dgm:dataModel 还原文本子节点（保留元数据里的 id 顺序）。
+        if (children.length === 0 && child.localName === 'graphicFrame') {
+          children = parseDiagramChildren(child, exact as GroupNode, ctx, uid);
+        }
         const gnode: GroupNode = {
           ...exact,
           children: children.length ? children.map((n) => n.id) : (exact as GroupNode).children,

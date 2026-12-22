@@ -1385,3 +1385,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - perf：Thumb 组件 React.memo（缩略图列表）
 - e2e 428/428（W-35/36/37）
 - 未发布（v3.11.3 打包留明天）
+
+**六十节 · v3.11.4 SmartArt 原生 OOXML 导出（2026-12-22）**
+
+- SmartArt 组合改导出 p:graphicFrame + dgm:relIds，写 ppt/diagrams/{data,layout,quickStyle,colors}N.xml 四部件 + 4 个 rId（500 起）+ [Content_Types].xml Override
+- 导入器：graphicFrame 元数据命中 group 时，从 dgm:dataModel 还原文本子节点（保留 id 顺序）
+- e2e 431/431（W-38/39/40：dgm 部件 + 往返保留 SmartArt group 与文本）

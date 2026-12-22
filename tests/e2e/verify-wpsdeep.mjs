@@ -319,5 +319,40 @@ export async function runWpsDeep(c) {
     check('W-36 全页 aria-label 数量 ≥ 10', a11y.labels >= 10, a11y);
     const hasFocusCss = await c.eval(`(() => { for (const s of document.styleSheets) { try { for (const r of s.cssRules) { if (r.cssText && r.cssText.includes(':focus-visible') && r.cssText.includes('outline')) return true; } } catch {} } return false })()`);
     check('W-37 存在全局 :focus-visible 焦点环样式', hasFocusCss);
+
+    // ── SmartArt 原生 OOXML 导出 + 往返（v3.11.4）─────────────────────────
+    await c.loadDoc(docOf([]));
+    await sleep(200);
+    await c.clickSel('[data-insert-smartart="true"]');
+    await sleep(200);
+    await c.clickSel('[data-smartart="process"]');
+    await sleep(700);
+    const saRound = await c.getDoc();
+    const saTexts = saRound.slides[0].nodes.filter((n) => n.type === 'text').map((n) => (n.runs ?? []).map((r) => r.t).join(''));
+    await c.eval(`(() => { window.__saPptx = null; if (!window.__saPptxPatch) { window.__saPptxPatch = true; const orig = URL.createObjectURL; URL.createObjectURL = function (b) { window.__saPptx = b; return orig.call(URL, b); }; } return true; })()`);
+    await c.clickSel('[data-export-pptx="true"]');
+    let sa64 = null;
+    for (let i = 0; i < 60 && !sa64; i += 1) {
+      sa64 = await c.eval(`(async () => { if (!window.__saPptx) return null; const u = new Uint8Array(await window.__saPptx.arrayBuffer()); let s = ''; for (let k = 0; k < u.length; k += 1) s += String.fromCharCode(u[k]); return btoa(s); })()`).catch(() => null);
+      if (!sa64) await sleep(200);
+    }
+    const saZip = typeof sa64 === 'string' ? Buffer.from(sa64, 'base64') : null;
+    const saTxt = saZip ? saZip.toString('utf8') : '';
+    check('W-38 SmartArt 导出含 dgm:relIds / data1.xml 等原生 diagram 部件',
+      saTxt.includes('dgm:relIds') && saTxt.includes('diagrams/data1.xml') && saTxt.includes('dgm:dataModel'), null);
+    if (saZip) {
+      const tmp = path.join(os.tmpdir(), `ape-sa-${process.pid}.pptx`);
+      fs.writeFileSync(tmp, saZip);
+      await c.setFileInput('[data-pptx-file-input="true"]', tmp);
+      await sleep(1200);
+      const back = await c.getDoc();
+      const bg = back.slides[0].nodes.find((n) => n.type === 'group' && n.smartArt === 'process');
+      const bTexts = back.slides[0].nodes.filter((n) => n.type === 'text').map((n) => (n.runs ?? []).map((r) => r.t).join(''));
+      check('W-39 PPTX 往返保留 SmartArt group', !!bg && bg.smartArt === 'process', { smartArt: bg?.smartArt });
+      check('W-40 PPTX 往返保留 SmartArt 子节点文本', bTexts.length >= 3 && saTexts.every((t) => bTexts.includes(t)), { saTexts, bTexts });
+    } else {
+      check('W-39 PPTX 往返保留 SmartArt group', false);
+      check('W-40 PPTX 往返保留 SmartArt 子节点文本', false);
+    }
   });
 }
