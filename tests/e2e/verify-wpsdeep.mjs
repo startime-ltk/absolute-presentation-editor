@@ -487,5 +487,93 @@ export async function runWpsDeep(c) {
       check('W-50 复用块实例移动 → 另一页同块实例同步位移', false);
       check('W-51 断开同步 → 该实例 blockId 消失', false);
     }
+
+    // ── 功能深度：表格公式（v3.14.0）─────────────────────────────────────
+    const tb = tableNode('TBL', 100, 100, 360, 120);
+    tb.cells[0] = { t: '10' };
+    tb.cells[3] = { t: '20' };
+    await c.loadDoc(docOf([tb]));
+    await sleep(250);
+    const c0 = await c.eval(`(() => { const el = document.querySelector('[data-cell-index="2"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
+    if (c0) {
+      await c.dblclickAt(c0.x, c0.y);
+      await sleep(180);
+      await c.eval(`(() => { const el = document.querySelector('[data-cell-editor="true"] [contenteditable]'); if (!el) return false; el.focus(); el.innerText = '=SUM(A1:A2)'; el.dispatchEvent(new Event('input', { bubbles: true })); return el.innerText })()`);
+      await c.esc();
+      await sleep(300);
+    }
+    const formulaDoc = await c.getDoc();
+    const fcell = formulaDoc.slides[0].nodes[0].cells[2];
+    check('W-52 表格公式 =SUM(A1:A2) → 显示 30 且保留原式', fcell.t === '30' && fcell.formula === '=SUM(A1:A2)', fcell);
+
+    // ── 功能深度：图表数据表（v3.14.0）───────────────────────────────────
+    const ch = { id: 'CH', type: 'chart', box: { x: 100, y: 100, w: 400, h: 260 }, chart: 'bar', data: [{ label: 'A', value: 30 }] };
+    await c.loadDoc(docOf([ch]));
+    await sleep(250);
+    await c.clickSel('[data-node-id="CH"]');
+    await sleep(150);
+    const chartOpened = await c.eval(`(() => { const d = document.querySelector('[data-chart-table-section]'); if (d) d.open = true; return !!d })()`);
+    if (chartOpened) {
+      await c.eval(`document.querySelector('[data-chart-add]').click()`);
+      await sleep(150);
+      await c.eval(`(() => {
+        const set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+        const l = document.querySelector('[data-chart-label="1"]');
+        const v = document.querySelector('[data-chart-value="1"]');
+        if (l) set(l, 'B');
+        if (v) set(v, '70');
+        return !!(l && v);
+      })()`);
+      await sleep(250);
+    }
+    const chartDoc = await c.getDoc();
+    check('W-53 图表数据表：添加行并改类别/数值落盘',
+      chartDoc.slides[0].nodes[0].data.length === 2 &&
+      chartDoc.slides[0].nodes[0].data[1].label === 'B' && chartDoc.slides[0].nodes[0].data[1].value === 70,
+      chartDoc.slides[0].nodes[0].data);
+
+    // ── 功能深度：多母版与主题继承（v3.14.0）─────────────────────────────
+    const mDoc = docOf([textNode('MT', 100, 100, 300, 80, '母版文本')]);
+    mDoc.master = { id: 'm1', name: '母版一', footer: 'F1', theme: { ...mDoc.theme, colors: { ...mDoc.theme.colors, accent: '#0e7490' } } };
+    mDoc.masters = [
+      mDoc.master,
+      { id: 'm2', name: '母版二', footer: 'F2', theme: { ...mDoc.theme, colors: { ...mDoc.theme.colors, accent: '#b83262' } } },
+    ];
+    await c.loadDoc(mDoc);
+    await sleep(250);
+    await c.eval(`(() => { const d = document.querySelector('[data-masters-panel]'); if (d) d.open = true; return true })()`);
+    await sleep(150);
+    await c.eval(`document.querySelector('[data-master-switch="m2"]').click()`);
+    await sleep(250);
+    const switched = await c.getDoc();
+    check('W-54 切换母版 → master 与主题一起继承', switched.master?.id === 'm2' && switched.theme.colors.accent === '#b83262', { id: switched.master?.id, accent: switched.theme.colors.accent });
+    await c.eval(`document.querySelector('[data-master-add]').click()`);
+    await sleep(250);
+    const added = await c.getDoc();
+    check('W-55 新建母版（继承当前主题）', added.masters?.length === 3 && added.master?.theme?.colors?.accent === '#b83262', { count: added.masters?.length });
+
+    // ── 功能深度：SmartArt 层级升级/降级（v3.14.0）───────────────────────
+    await c.loadDoc(docOf([]));
+    await sleep(200);
+    await c.clickSel('[data-insert-smartart="true"]');
+    await sleep(150);
+    await c.clickSel('[data-smartart="process"]');
+    await sleep(600);
+    const saLvlDoc = await c.getDoc();
+    const saGrp = saLvlDoc.slides[0].nodes.find((n) => n.type === 'group' && n.smartArt === 'process');
+    const firstChild = saLvlDoc.slides[0].nodes.find(
+      (n) => saGrp?.children.includes(n.id) && n.type === 'text'
+    )?.id;
+    if (firstChild) {
+      const saPos = await c.eval(`(() => { const g = document.querySelector('[data-node-type="group"]'); if (!g) return null; const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
+      if (saPos) { await c.clickAt(saPos.x, saPos.y); await sleep(250); }
+      await c.eval(`(() => { const b = document.querySelector('[data-smartart-demote="${firstChild}"]'); if (b) b.click(); return !!b })()`);
+      await sleep(250);
+    }
+    const lvlDoc = await c.getDoc();
+    const lvlChild = lvlDoc.slides[0].nodes.find((n) => n.id === firstChild);
+    check('W-56 SmartArt 降级 → style.level=1 且字号缩小',
+      !!lvlChild && lvlChild.style?.level === 1 && lvlChild.style?.size === 16,
+      { firstChild, level: lvlChild?.style?.level, size: lvlChild?.style?.size });
   });
 }

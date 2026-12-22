@@ -51,6 +51,10 @@ export default function Inspector() {
   const page = useDocStore((s) => s.doc.page);
   const theme = useDocStore((s) => s.doc.theme);
   const master = useDocStore((s) => s.doc.master);
+  const masters = useDocStore((s) => s.doc.masters ?? (s.doc.master ? [s.doc.master] : []));
+  const addMaster = useDocStore((s) => s.addMaster);
+  const switchMaster = useDocStore((s) => s.switchMaster);
+  const removeMaster = useDocStore((s) => s.removeMaster);
   const blocks = useDocStore((s) => s.doc.blocks ?? []);
   const saveBlock = useDocStore((s) => s.saveBlock);
   const insertBlock = useDocStore((s) => s.insertBlock);
@@ -214,6 +218,41 @@ export default function Inspector() {
           ))}
         </div>
       )}
+    </details>
+  );
+
+  /** v3.14.0：多母版面板（页面态；切换母版继承主题与占位符样式）。 */
+  const mastersPanel = (
+    <details className="insp-section anim-ext-details" data-masters-panel="true">
+      <summary className="insp-title">母版 · {masters.length}</summary>
+      <div className="anim-pane-list" data-master-list="true">
+        {masters.map((m, i) => {
+          const key = m.id ?? `legacy-${i}`;
+          return (
+            <div key={key} className="anim-pane-row" data-master-row={key}>
+              <span className="anim-pane-name">{m.name ?? `母版 ${i + 1}`}</span>
+              <button
+                type="button"
+                className="anim-pane-clear"
+                data-master-switch={key}
+                disabled={m.id !== undefined && m.id === master?.id}
+                onClick={() => { if (m.id) switchMaster(m.id); }}
+              >切换</button>
+              <button
+                type="button"
+                className="anim-pane-x"
+                data-master-remove={key}
+                title="删除母版"
+                disabled={masters.length <= 1 || !m.id}
+                onClick={() => { if (m.id) removeMaster(m.id); }}
+              >×</button>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" className="anim-pane-clear" data-master-add="true" onClick={() => addMaster()}>
+        + 新建母版（继承当前主题）
+      </button>
     </details>
   );
 
@@ -454,6 +493,7 @@ export default function Inspector() {
             )}
           </details>
           {reusableBlocksPanel}
+          {mastersPanel}
         </div>
       </section>
     );
@@ -527,6 +567,13 @@ export default function Inspector() {
             const child = nodes.find((n) => n.id === childId);
             if (child && child.type === 'text') {
               updateNode(childId, { runs: [{ ...(child.runs[0] ?? { t: '' }), t: text }] });
+            }
+          }}
+          onSmartArtLevel={(childId, delta) => {
+            const child = nodes.find((n) => n.id === childId);
+            if (child && child.type === 'text') {
+              const level = Math.max(0, Math.min(2, (child.style.level ?? 0) + delta));
+              updateNode(childId, { style: { ...child.style, level, size: Math.max(10, 18 - level * 2) } });
             }
           }}
         />

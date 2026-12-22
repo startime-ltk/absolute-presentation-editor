@@ -62,6 +62,8 @@ export interface TextNode extends BaseNode {
     subscript?: boolean;
     bullet?: boolean;
     numbered?: boolean;
+    /** v3.14.0：SmartArt 文本层级 0–2（升级/降级用）。 */
+    level?: number;
     indent?: number;        // 左缩进像素
     spaceBefore?: number;   // 段前像素
     spaceAfter?: number;    // 段后像素
@@ -106,7 +108,9 @@ export interface GroupNode extends BaseNode {
 }
 
 export interface TableCell {
-  t: string;            // 纯文本
+  t: string;            // 纯文本（有 formula 时为计算显示值）
+  /** v3.14.0：单元格公式（以 = 开头，t 保存计算结果）。 */
+  formula?: string;
   rowspan?: number;
   colspan?: number;
   align?: 'left' | 'center' | 'right';
@@ -176,6 +180,8 @@ export interface Doc {
   slides: Slide[];
   /** GAP1F：文档级母版（页脚 / 页码 / 水印），所有页自动显示；可选，旧文档照常打开。 */
   master?: DocMaster;
+  /** v3.14.0：多母版列表（master 为当前生效母版）；可选，旧文档兼容。 */
+  masters?: DocMaster[];
   /** v3.12.0：可复用块（选区另存，跨页插入）；可选，旧文档兼容。 */
   blocks?: ReusableBlock[];
 }
@@ -189,6 +195,11 @@ export interface ReusableBlock {
 
 /** GAP1F：文档级母版元素（不是 Node，不进 slides.nodes，不参与选中/拖拽）。 */
 export interface DocMaster {
+  /** v3.14.0：母版 id / 名称（多母版切换用；旧文档无此字段）。 */
+  id?: string;
+  name?: string;
+  /** v3.14.0：母版携带的主题（切换母版时同步继承）。 */
+  theme?: Theme;
   footer?: string;      // 页脚文字（每页底部居中）
   pageNumber?: boolean; // 显示页码（右下 "n / N"）
   watermark?: string;   // 水印文字（居中斜向、半透明）

@@ -1445,3 +1445,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 
 - icons.tsx Svg 统一放大 25%（16→20、18→23、15→19），保留 1.6 描边与 currentColor
 - 顶栏 1440 视口无溢出，e2e 442/442
+
+**七十节 · v3.14.0 功能深度补全（2026-12-22）**
+
+- 表格公式：src/model/formula.ts 纯函数求值（SUM/AVERAGE/MAX/MIN/COUNT + 四则 + 区域 + 循环保护），TableCell.formula 契约与归一，t 存计算显示值；导出 HTML/PPTX 落计算值
+- 图表数据表：Inspector 结构化类别/数值编辑、增删行、实时重绘
+- 多母版与主题继承：Doc.masters + master.id/name/theme，addMaster/switchMaster/removeMaster，切换继承主题与占位符样式
+- SmartArt 文本层级升级/降级：TextNode.style.level 0–2 + 字号联动
+- e2e 447/447（W-52..56）

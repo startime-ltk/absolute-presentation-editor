@@ -178,6 +178,9 @@ const normalizeRuns = (raw: unknown): TextRun[] => {
 const normalizeCell = (raw: unknown): TableCell => {
   const src = asRecord(raw);
   const cell: TableCell = { t: str(src.t, '') };
+  if (typeof src.formula === 'string' && src.formula.trim().startsWith('=')) {
+    cell.formula = src.formula.trim().slice(0, 120);
+  }
   const rowspan = finiteNum(src.rowspan);
   if (rowspan !== undefined && rowspan >= 1) cell.rowspan = Math.trunc(rowspan);
   const colspan = finiteNum(src.colspan);
@@ -304,6 +307,8 @@ const normalizeTextStyle = (raw: unknown): TextNode['style'] => {
     const v = bool(src[key]);
     if (v !== undefined) style[key] = v;
   }
+  const level = finiteNum(src.level);
+  if (level !== undefined) style.level = Math.max(0, Math.min(2, Math.round(level)));
   for (const key of ['indent', 'spaceBefore', 'spaceAfter', 'letterSpacing'] as const) {
     const v = finiteNum(src[key]);
     if (v !== undefined) style[key] = Math.max(0, v);
@@ -558,6 +563,10 @@ const normalizeMaster = (raw: unknown): DocMaster | undefined => {
   if (!isObj(raw)) return undefined;
   const src = asRecord(raw);
   const master: DocMaster = {};
+  // v3.14.0：多母版 id / 名称 / 主题
+  if (typeof src.id === 'string' && src.id.trim().length > 0) master.id = src.id.trim().slice(0, 80);
+  if (typeof src.name === 'string' && src.name.trim().length > 0) master.name = src.name.trim().slice(0, 40);
+  if (isObj(src.theme)) master.theme = normalizeTheme(src.theme);
   if (typeof src.footer === 'string' && src.footer.length > 0) master.footer = src.footer;
   const pageNumber = bool(src.pageNumber);
   if (pageNumber !== undefined) master.pageNumber = pageNumber;
@@ -651,6 +660,11 @@ export const normalizeDoc = (raw: unknown): Doc => {
   // GAP1F：母版是可选字段，只有真的有内容才写回（旧文档不带 master → 保持不带）。
   const master = normalizeMaster(src.master);
   if (master !== undefined) doc.master = master;
+  // v3.14.0：多母版列表（逐项归一，坏项跳过）
+  if (Array.isArray(src.masters)) {
+    const list = src.masters.slice(0, 20).map(normalizeMaster).filter((m): m is DocMaster => m !== undefined);
+    if (list.length > 0) doc.masters = list;
+  }
   const blocks = normalizeBlocks(src.blocks);
   if (blocks !== undefined) doc.blocks = blocks;
   return doc;

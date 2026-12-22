@@ -47,6 +47,12 @@ const dataText = (node: ChartNode): string =>
     .join('\n');
 
 export default function ChartSection({ node, theme, onPatch }: ChartSectionProps) {
+  const rows: ChartNode['data'] = Array.isArray(node.data) ? node.data : [];
+  const commit = (next: ChartNode['data']) => onPatch({ data: next });
+  const updateRow = (i: number, patch: Partial<{ label: string; value: number }>) =>
+    commit(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+  const delRow = (i: number) => commit(rows.filter((_, k) => k !== i));
+  const addRow = () => commit([...rows, { label: `项目 ${rows.length + 1}`, value: 10 }]);
   return (
     <div className="insp-section">
       <div className="insp-title">图表</div>
@@ -124,6 +130,41 @@ export default function ChartSection({ node, theme, onPatch }: ChartSectionProps
         <span className="mono" title={node.color ?? '@accent'}>{node.color ?? '@accent'}</span>
       </div>
       <div className="insp-note">示例主题色板：强调 {theme.colors.accent} / 次要 {theme.colors.muted}</div>
+      {/* v3.14.0：结构化数据表（折叠，改类别/数值/增删行，实时重绘） */}
+      <details className="anim-ext-details" data-chart-table-section="true">
+        <summary className="insp-title">数据表 · {rows.length} 行</summary>
+        <div className="chart-table" data-chart-table="true">
+          {rows.map((row, i) => (
+            <div key={i} className="chart-table-row" data-chart-row={i}>
+              <input
+                className="num-input"
+                data-chart-label={i}
+                aria-label={`图表第 ${i + 1} 行标签`}
+                value={row.label}
+                onChange={(e) => updateRow(i, { label: e.target.value })}
+              />
+              <input
+                className="num-input"
+                type="number"
+                data-chart-value={i}
+                aria-label={`图表第 ${i + 1} 行数值`}
+                value={row.value}
+                onChange={(e) => updateRow(i, { value: Number(e.target.value) || 0 })}
+              />
+              <button
+                type="button"
+                className="anim-pane-x"
+                data-chart-del={i}
+                title="删除此行"
+                onClick={() => delRow(i)}
+              >×</button>
+            </div>
+          ))}
+          <button type="button" className="anim-pane-clear" data-chart-add="true" onClick={addRow}>
+            + 添加行
+          </button>
+        </div>
+      </details>
     </div>
   );
 }

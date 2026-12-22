@@ -23,6 +23,7 @@
 
 import { create } from 'zustand';
 import type { Box, Doc, ID, Node, Slide } from '../model/types';
+import { evalCellFormula } from '../model/formula';
 import type { AlignMode, BatchStylePatch, CellRange, LayerMove, NodeMove, NodePatch, StyleSnapshot, TableCellPatch, TableCellTarget, TextMatch, ZMove } from '../model/ops';
 import {
   addNode,
@@ -315,6 +316,10 @@ export interface DocStore extends SlideHost {
   insertBlock: (blockId: ID) => ID[];
   /** v3.13.1：断开单个节点与复用块的同步链接。 */
   unlinkBlockInstance: (id: ID) => void;
+  /** v3.14.0：多母版管理（切换时继承母版主题与占位符样式）。 */
+  addMaster: (name?: string) => string;
+  switchMaster: (masterId: ID) => void;
+  removeMaster: (masterId: ID) => void;
   /** v3.12.0：删除复用块。 */
   removeBlock: (blockId: ID) => void;
   /** 新增一页并切到新页，返回新页 id。afterId 省略时插在当前页之后。 */
@@ -542,7 +547,17 @@ const findNodeAnywhere = (doc: Doc, id: ID): Node | undefined => {
     },
 
     setCellText: (id, index, text) => {
-      applySlide((slide) => updateTableCells(slide, id, [index], { t: text }), `cell:${id}:${index}`);
+      // v3.14.0：输入以 = 开头 → 公式求值，t 写计算显示值、formula 保留原式。
+      let patch: { t: string; formula?: string } = { t: text, formula: '' };
+      if (text.trim().startsWith('=')) {
+        const slide = get().doc.slides.find((s) => s.id === get().currentSlideId);
+        const table = slide?.nodes.find((n) => n.id === id) as import('../model/types').TableNode | undefined;
+        if (table) {
+          const res = evalCellFormula(text, table.cells, table.cols);
+          patch = { t: res.display, formula: text.trim().slice(0, 120) };
+        }
+      }
+      applySlide((slide) => updateTableCells(slide, id, [index], patch), `cell:${id}:${index}`);
     },
 
     patchCells: (id, target, patch) => {
@@ -733,6 +748,58 @@ const findNodeAnywhere = (doc: Doc, id: ID): Node | undefined => {
         nodes: s.nodes.map((n) => (n.id === id ? { ...n, blockId: undefined } : n)),
       }));
       applyDoc({ ...state.doc, slides }, state.currentSlideId);
+    },
+
+    addMaster: (name) => {
+      const state = get();
+      const id = `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const list = state.doc.masters ?? (state.doc.master ? [state.doc.master] : []);
+      const next: import('../model/types').DocMaster = {
+        ...(state.doc.master ?? {}),
+        id,
+        name: (name ?? '').trim().slice(0, 40) || `母版 ${list.length + 1}`,
+        theme: state.doc.theme,
+      };
+      applyDoc({ ...state.doc, master: next, masters: [...list, next] }, state.currentSlideId);
+      return id;
+    },
+
+    switchMaster: (masterId) => {
+      const state = get();
+      const m = (state.doc.masters ?? []).find((x) => x.id === masterId);
+      if (!m) return;
+      // 切换母版：生效母版 + 继承主题 + 同步各页占位符样式
+      const slides = state.doc.slides.map((s) => ({
+        ...s,
+        nodes: s.nodes.map((n) => {
+          const role = n.placeholder;
+          if (!role || n.type !== 'text') return n;
+          const ov = m.placeholders?.[role];
+          if (!ov) return n;
+          const tn = n as import('../model/types').TextNode;
+          return {
+            ...tn,
+            style: {
+              ...tn.style,
+              ...(ov.size !== undefined ? { size: ov.size } : {}),
+              ...(ov.color !== undefined ? { color: ov.color } : {}),
+              ...(ov.align !== undefined ? { align: ov.align } : {}),
+              ...(ov.bold !== undefined ? { bold: ov.bold } : {}),
+            },
+          };
+        }),
+      }));
+      applyDoc({ ...state.doc, master: m, theme: m.theme ?? state.doc.theme, slides }, state.currentSlideId);
+    },
+
+    removeMaster: (masterId) => {
+      const state = get();
+      const list = state.doc.masters ?? (state.doc.master ? [state.doc.master] : []);
+      if (list.length <= 1) return;
+      const next = list.filter((x) => x.id !== masterId);
+      if (next.length === list.length) return;
+      const active = state.doc.master?.id === masterId ? next[0] : state.doc.master;
+      applyDoc({ ...state.doc, master: active, masters: next }, state.currentSlideId);
     },
 
     removeBlock: (blockId) => {

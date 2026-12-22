@@ -207,7 +207,7 @@ export default function TableCellEditor({ node, index, theme, zoom }: TableCellE
 
     const el = editorRef.current;
     if (!el) return;
-    el.textContent = cell ? cell.t : '';
+    el.textContent = cell ? (cell.formula ?? cell.t) : '';
     placeCaretAtEnd(el);
 
     const timer = window.setTimeout(() => {

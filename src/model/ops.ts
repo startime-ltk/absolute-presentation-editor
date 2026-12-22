@@ -632,7 +632,7 @@ export const ungroupNode = (slide: Slide, groupId: ID): Slide => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** 单元格可改字段。rowspan / colspan 属于 S5 的合并单元格，这里不给入口。 */
-export type TableCellPatch = Partial<Pick<TableCell, 't' | 'align' | 'valign' | 'bold' | 'fill'>>;
+export type TableCellPatch = Partial<Pick<TableCell, 't' | 'align' | 'valign' | 'bold' | 'fill' | 'formula'>>;
 
 /** 表格单元格目标：`'all'` 表示全表，数字数组表示按下标挑选。 */
 export type TableCellTarget = number[] | 'all';
@@ -919,6 +919,11 @@ export const updateTableCells = (
     if (patch.fill !== undefined) {
       if (patch.fill === '') delete next.fill;
       else next.fill = patch.fill;
+    }
+    // v3.14.0：空串表示清除公式
+    if (patch.formula !== undefined) {
+      if (patch.formula === '') delete next.formula;
+      else next.formula = patch.formula;
     }
     return next;
   });

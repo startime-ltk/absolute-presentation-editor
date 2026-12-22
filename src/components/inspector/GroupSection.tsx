@@ -17,13 +17,15 @@ export interface GroupSectionProps {
   nodesById?: Map<string, Node>;
   /** v3.7.2：编辑 SmartArt 组内某文本节点的文字。 */
   onSmartArtText?: (childId: string, text: string) => void;
+  /** v3.14.0：SmartArt 文本层级升级 / 降级（delta = -1 / +1）。 */
+  onSmartArtLevel?: (childId: string, delta: number) => void;
 }
 
 const SA_LABEL: Record<string, string> = {
   process: '流程', cycle: '循环', hierarchy: '层级', list: '列表',
 };
 
-export default function GroupSection({ node, nodesById, onSmartArtText }: GroupSectionProps) {
+export default function GroupSection({ node, nodesById, onSmartArtText, onSmartArtLevel }: GroupSectionProps) {
   const textChildren: TextNode[] = node.smartArt && nodesById
     ? node.children
         .map((id) => nodesById.get(id))
@@ -57,6 +59,9 @@ export default function GroupSection({ node, nodesById, onSmartArtText }: GroupS
           {textChildren.map((child, i) => (
             <div key={child.id} className="smartart-data-row" data-smartart-row={child.id}>
               <span className="smartart-data-idx">{i + 1}</span>
+              <span className="smartart-data-level" data-smartart-level={child.id}>
+                L{(child.style.level ?? 0) + 1}
+              </span>
               <input
                 className="num-input"
                 data-smartart-input={child.id}
@@ -64,6 +69,22 @@ export default function GroupSection({ node, nodesById, onSmartArtText }: GroupS
                 value={child.runs.map((r) => r.t).join('')}
                 onChange={(e) => onSmartArtText?.(child.id, e.target.value)}
               />
+              <button
+                type="button"
+                className="smartart-data-del"
+                data-smartart-promote={child.id}
+                title="升级"
+                disabled={(child.style.level ?? 0) <= 0}
+                onClick={() => onSmartArtLevel?.(child.id, -1)}
+              >↑</button>
+              <button
+                type="button"
+                className="smartart-data-del"
+                data-smartart-demote={child.id}
+                title="降级"
+                disabled={(child.style.level ?? 0) >= 2}
+                onClick={() => onSmartArtLevel?.(child.id, 1)}
+              >↓</button>
               <button
                 type="button"
                 className="smartart-data-del"
