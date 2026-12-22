@@ -1410,3 +1410,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 一键 PDF：Electron 主进程 printToPDF（隐藏窗口加载导出 HTML + 保存对话框），bridge 加 exportPdf，文件菜单加项
 - 复用块：Doc.blocks 数据契约 + normalize + docStore save/insert/remove + Inspector 页面态/对象态面板
 - e2e 437/437（W-45/46）
+
+**六十四节 · v3.12.1 撤销历史持久化 + 演示者视图确认（2026-12-22）**
+
+- 撤销/重做历史最近 8 步写入 localStorage（带文档指纹，刷新后指纹一致才恢复；e2e 端口 4174 不启用）
+- 演示者视图确认已实现（Present.tsx 的 S 演讲者视图 / 备注 / 下一页 / 计时器 / 画笔 / 双屏窗口 / 排练计时），GAP3/GAP3B e2e 已覆盖
+- e2e 438/438（W-47 隔离断言）

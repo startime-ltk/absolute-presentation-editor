@@ -409,5 +409,9 @@ export async function runWpsDeep(c) {
     } else {
       check('W-46 插入复用块 → 新页出现节点、块本身还在', false);
     }
+
+    // ── 撤销历史持久化隔离（v3.12.1）────────────────────────────────────
+    const histIsolated = await c.eval(`localStorage.getItem('ape.history.v1') === null`);
+    check('W-47 e2e 端口不写撤销历史持久化（隔离）', histIsolated === true);
   });
 }

@@ -17,7 +17,8 @@
  * 所有会改 doc / currentSlideId 的动作都统一走 applyDoc()，
  * 由它决定「是否真变了」「是否与上一步合并」「是否清空 redo」。
  *
- * 历史只在内存里（不进 localStorage，也不进 serialize.ts）：刷新 = 历史清空。
+ * 历史以「Doc 引用快照栈」存在内存里；v3.12.1 起把最近 8 步另存到 localStorage
+ * （带文档指纹，刷新后对得上才恢复；e2e 端口 4174 下不启用）。
  */
 
 import { create } from 'zustand';
@@ -129,6 +130,68 @@ export interface History {
 }
 
 export const createHistory = (): History => ({ past: [], future: [], lastKey: null, lastAt: 0 });
+
+/** v3.12.1：最近 N 步撤销历史持久化（localStorage，带文档指纹校验；e2e 端口不启用）。 */
+const HISTORY_STORAGE_KEY = 'ape.history.v1';
+const HISTORY_PERSIST_LIMIT = 8;
+const HISTORY_BYTES_LIMIT = 1_500_000;
+
+const docFingerprint = (doc: Doc): string => {
+  const s = JSON.stringify(doc);
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+};
+
+const persistHistory = (doc: Doc, history: History): void => {
+  try {
+    if (typeof localStorage === 'undefined' || location.port === '4174') return;
+    const base = { fp: docFingerprint(doc), lastKey: history.lastKey, lastAt: history.lastAt };
+    for (const n of [HISTORY_PERSIST_LIMIT, 4, 2]) {
+      const payload = JSON.stringify({
+        ...base,
+        past: history.past.slice(-n),
+        future: history.future.slice(-n),
+      });
+      if (payload.length <= HISTORY_BYTES_LIMIT) {
+        localStorage.setItem(HISTORY_STORAGE_KEY, payload);
+        return;
+      }
+    }
+    localStorage.removeItem(HISTORY_STORAGE_KEY);
+  } catch { /* 配额或隐私模式：历史持久化失败不影响编辑 */ }
+};
+
+const restoreHistory = (doc: Doc): History => {
+  try {
+    if (typeof localStorage === 'undefined' || location.port === '4174') return createHistory();
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return createHistory();
+    const saved = JSON.parse(raw) as {
+      fp?: string;
+      past?: HistoryEntry[];
+      future?: HistoryEntry[];
+      lastKey?: string | null;
+      lastAt?: number;
+    };
+    if (saved.fp !== docFingerprint(doc)) return createHistory();
+    const clean = (list: HistoryEntry[] | undefined): HistoryEntry[] =>
+      Array.isArray(list) ? list.slice(-HISTORY_PERSIST_LIMIT).filter(
+        (e) => e && e.doc && Array.isArray(e.doc.slides) && e.doc.slides.length > 0
+      ) : [];
+    return {
+      past: clean(saved.past),
+      future: clean(saved.future),
+      lastKey: typeof saved.lastKey === 'string' ? saved.lastKey : null,
+      lastAt: typeof saved.lastAt === 'number' ? saved.lastAt : 0,
+    };
+  } catch {
+    return createHistory();
+  }
+};
 
 /**
  * 快照里的 currentSlideId 兜底。
@@ -329,6 +392,12 @@ export const useDocStore = create<DocStore>()((set, get) => {
       },
     });
     scheduleSave(next);
+    persistHistory(next, {
+      past: nextPast,
+      future: [],
+      lastKey: mergeKey === undefined ? null : mergeKey,
+      lastAt: now,
+    });
   };
 
   /** v3.6.2：内部剪贴板（复制/粘贴节点的快照；不进撤销栈，只存节点 blob）。 */
@@ -364,7 +433,7 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
   return {
     doc: initialDoc,
     currentSlideId: initialDoc.slides[0].id,
-    history: createHistory(),
+    history: restoreHistory(initialDoc),
 
     addText: (box) => {
       const node = createTextNode(box);
@@ -689,6 +758,7 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
       // 不进撤销栈、不 scheduleSave：刚打开的文档不该带「上一步」，
       // 更不能把「另存为」的内容立刻写回旧路径。
       set({ doc, currentSlideId: doc.slides[0].id, history: createHistory() });
+      persistHistory(doc, createHistory());
     },
 
     resetDoc: () => {
@@ -718,6 +788,12 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
       });
       // 立即落盘：走 200ms 防抖会丢掉连按撤销之间的中间状态。
       saveNow(doc);
+      persistHistory(doc, {
+        past: past.slice(0, -1),
+        future: [...future, { doc: state.doc, currentSlideId: state.currentSlideId }].slice(-HISTORY_LIMIT),
+        lastKey: null,
+        lastAt: 0,
+      });
     },
 
     redo: () => {
@@ -739,6 +815,12 @@ const cloneFromSnapshot = (snap: Node[], off: { x: number; y: number; newId: () 
         },
       });
       saveNow(doc);
+      persistHistory(doc, {
+        past: [...past, { doc: state.doc, currentSlideId: state.currentSlideId }].slice(-HISTORY_LIMIT),
+        future: future.slice(0, -1),
+        lastKey: null,
+        lastAt: 0,
+      });
     },
 
     canUndo: () => get().history.past.length > 0,
