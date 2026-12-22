@@ -69,7 +69,7 @@ async function dragNodeToX(c, id, targetDocX, opts = {}) {
   const dx = (targetDocX - box.x) * layer.z;
   let during = null;
   await c.drag(from, dx, 0, { steps: opts.steps ?? 5, modifiers: opts.modifiers ?? 0, onStep: opts.onStep || null });
-  await sleep(500);
+  await sleep(300);
   return { during, box: await boxOf(c, id) };
 }
 
@@ -230,7 +230,7 @@ export async function runGroups(c) {
     await c.clickAt(cells[4].cx, cells[4].cy, 8);
     await sleep(200);
     await c.clickNth('.insp-btn-grid--2', 0);
-    await sleep(800);
+    await sleep(500);
     await c.eval('window.confirm = () => true'); // headless 原生 confirm 会挂住页面（坑 41）
     await c.clickNth('.insp-btn-grid:not(.insp-btn-grid--2)', 0); // 加行（排除合并/拆分那个 grid）
     await sleep(1500);
@@ -369,7 +369,7 @@ export async function runGroups(c) {
     let es = await editorState(c);
     check('G6-0 双击组内文本进编辑', es.text);
     await c.type('编辑A');
-    await sleep(1000);
+    await sleep(700);
     let doc = await c.getDoc();
     check('G6-2 组内文字落盘', textOf(nodeOf(doc, 'T1')).includes('编辑A'), textOf(nodeOf(doc, 'T1')));
     await c.esc();
@@ -430,7 +430,7 @@ export async function runGroups(c) {
     check('G7-0 图片已插入（data URL）', orig && typeof orig.src === 'string' && orig.src.startsWith('data:image/'), orig && { box: orig.box });
 
     await c.clickSel('[data-image-crop]');
-    await sleep(500);
+    await sleep(300);
     check('G7-2 出现全屏裁剪对话框', await c.eval('!!document.querySelector("[data-crop-dialog]")'));
     const geo = () => c.eval(`(() => {
       const cv = document.querySelector('.crop-canvas'), b = document.querySelector('[data-crop-box]'), h = document.querySelector('[data-crop-handle="se"]');

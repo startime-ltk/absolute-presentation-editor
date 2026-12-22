@@ -78,7 +78,7 @@ export async function runChart(c) {
     await c.loadDoc(docOf([]));
     await sleep(300);
     await c.clickSel('[data-insert-chart="true"]');
-    await sleep(500);
+    await sleep(300);
     let doc = await c.getDoc();
     let node = nodeOf(doc, doc.slides[0].nodes[0].id);
     check('GAP1B-1 插入按钮生成 chart 节点（bar + 3 条示例数据）',
@@ -91,11 +91,11 @@ export async function runChart(c) {
     // ── 2. 撤销 / 重做 ─────────────────────────────────────────────────────
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(500);
+    await sleep(300);
     check('GAP1B-3 Ctrl+Z 一步撤销插入（图表消失）',
       (await c.eval('document.querySelectorAll(".canvas-page [data-node-type=chart]").length')) === 0);
     await c.ctrlShiftZ();
-    await sleep(500);
+    await sleep(300);
     check('GAP1B-4 Ctrl+Shift+Z 重做（图表回来）',
       (await c.eval('document.querySelectorAll(".canvas-page [data-node-type=chart]").length')) === 1);
 
@@ -110,7 +110,7 @@ export async function runChart(c) {
     check('GAP1B-5 选中图表后 Inspector 出现三种类型按钮',
       (await c.eval('document.querySelectorAll("[data-chart-type]").length')) === 3);
     await c.clickSel('[data-chart-type="pie"]');
-    await sleep(600);
+    await sleep(350);
     doc = await c.getDoc();
     node = nodeOf(doc, doc.slides[0].nodes[0].id);
     state = await chartState(c, node.id);
@@ -146,7 +146,7 @@ export async function runChart(c) {
       el.dispatchEvent(new Event('input', { bubbles: true }));
       return true;
     })()`);
-    await sleep(600);
+    await sleep(350);
     doc = await c.getDoc();
     node = nodeOf(doc, 'CH');
     state = await chartState(c, 'CH');
@@ -186,7 +186,7 @@ export async function runChart(c) {
     // ── 7. 图表撤销仍可用（导出是只读，不改撤销栈）─────────────────────────
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(500);
+    await sleep(300);
     check('GAP1B-14 导出是只读操作（Ctrl+Z 不会凭空多出一步，图表仍在）',
       (await c.eval('document.querySelectorAll(".canvas-page [data-node-type=chart]").length')) === 1);
   });

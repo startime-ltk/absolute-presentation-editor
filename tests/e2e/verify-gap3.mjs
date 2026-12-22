@@ -138,7 +138,7 @@ export async function runGap3(c) {
       const tmp = path.join(os.tmpdir(), `ape-gap3-${process.pid}.pptx`);
       fs.writeFileSync(tmp, Buffer.from(b64, 'base64'));
       await c.setFileInput('[data-pptx-file-input="true"]', tmp);
-      await sleep(1200);
+      await sleep(900);
       const imported = await c.getDoc();
       check(
         'GAP3-P1-PPTX-2 PPTX 导出再导入：第 1 页备注不丢',
@@ -168,7 +168,7 @@ export async function runGap3(c) {
     );
 
     await c.clickSel('[data-ape-present="true"]');
-    await sleep(500);
+    await sleep(300);
     const normal = await c.eval(`({
       present: !!document.querySelector('.ape-present'),
       speaker: !!document.querySelector('.ape-present--speaker'),
@@ -181,7 +181,7 @@ export async function runGap3(c) {
     );
 
     await c.key('s', 'KeyS', 83);
-    await sleep(500);
+    await sleep(300);
     const sp = await c.eval(`({
       cls: (document.querySelector('.ape-present') || {}).className || '',
       panel: !!document.querySelector('[data-speaker-panel]'),
@@ -216,7 +216,7 @@ export async function runGap3(c) {
   await suite('GAP3-P3 放映画笔', async () => {
     await c.loadDoc(docOfSlides([slide('s-1', [textNode('T1', 100, 100, 500, 80, '第一页')])]));
     await c.clickSel('[data-ape-present="true"]');
-    await sleep(500);
+    await sleep(300);
 
     await c.key('p', 'KeyP', 80);
     await sleep(300);

@@ -39,7 +39,7 @@ const flipPresentPage = async (c) => {
     f.contentDocument.dispatchEvent(new EV('keydown', { key: 'ArrowRight', bubbles: true }));
     return true;
   })()`);
-  await sleep(500);
+  await sleep(300);
 };
 
 /** 安装 window.open 记录器（页面 reload 后要重装；headless 的 popup 拦截也不影响记录）。 */
@@ -72,7 +72,7 @@ export async function runGap3B(c) {
       ]),
     );
     await c.clickSel('[data-ape-present="true"]');
-    await sleep(500);
+    await sleep(300);
 
     const a0 = await attribs(c);
     check('GAP3B-P2-1 初始放映 data-rehearsal="false"', a0 !== null && a0.rehearsal === 'false', a0);
@@ -86,7 +86,7 @@ export async function runGap3B(c) {
       await c.eval(`!!document.querySelector('[data-rehearsal-bar]')`),
     );
 
-    await sleep(700);
+    await sleep(400);
     await flipPresentPage(c);
 
     const doc1 = await c.getDoc();
@@ -147,10 +147,10 @@ export async function runGap3B(c) {
     );
     await installOpenRecorder(c);
     await c.clickSel('[data-ape-present="true"]');
-    await sleep(500);
+    await sleep(300);
 
     await c.key('w', 'KeyW', 87);
-    await sleep(500);
+    await sleep(300);
 
     const calls = await c.eval(`window.__gap3bOpenCalls || []`);
     check('GAP3B-P1-1 按 W → window.open 被调用一次', Array.isArray(calls) && calls.length === 1, calls && calls.length);
@@ -218,7 +218,7 @@ export async function runGap3B(c) {
     check('GAP3B-P1-8 根节点 data-speaker-window-open 反映窗口已开', aWin !== null && aWin.winOpen === 'true', aWin);
 
     await c.esc();
-    await sleep(500);
+    await sleep(300);
     const afterEsc = await c.eval(`({
       present: !!document.querySelector('.ape-present'),
       closed: window.__gap3bLastWin ? !!window.__gap3bLastWin.closed : null,
@@ -240,14 +240,14 @@ export async function runGap3B(c) {
     );
     await installOpenRecorder(c);
     await c.clickSel('[data-ape-present="true"]');
-    await sleep(500);
+    await sleep(300);
 
     check(
       'GAP3B-P1-10 放映层有 [data-open-speaker-window] 按钮',
       await c.eval(`!!document.querySelector('[data-open-speaker-window]')`),
     );
     await c.clickSel('[data-open-speaker-window]');
-    await sleep(500);
+    await sleep(300);
     const calls = await c.eval(`window.__gap3bOpenCalls || []`);
     check(
       'GAP3B-P1-11 点按钮 → window.open 被调用（ape-speaker）',

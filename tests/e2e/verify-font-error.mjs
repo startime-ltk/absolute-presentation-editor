@@ -97,15 +97,15 @@ async function main() {
 
     // 三处入口，一律 data-* 定位
     await client.clickSel('[data-export="true"]');
-    await sleep(1200);
+    await sleep(900);
     await client.clickSel('[data-export-static="true"]');
-    await sleep(1200);
+    await sleep(900);
     await client.clickSel('[data-print-open="true"]');
     await sleep(350);
     check('2 打印面板已打开（data-print-panel）',
       (await client.eval('!!document.querySelector("[data-print-panel]")')) === true);
     await client.clickSel('[data-print-start="true"]');
-    await sleep(1200);
+    await sleep(900);
 
     const alerts = await client.eval('window.__alerts');
     check('3 三处失败各弹一条提示', Array.isArray(alerts) && alerts.length === 3, { n: alerts && alerts.length });

@@ -65,7 +65,7 @@ export async function runGap1C(c) {
       await c.clickSel('[data-insert-smartart="true"]');
       await sleep(200);
       await c.clickSel(`[data-smartart="${kind}"]`);
-      await sleep(900);
+      await sleep(600);
       const doc = await c.getDoc();
       const parts = smartParts(doc);
       const total = doc.slides[0].nodes.length;
@@ -88,13 +88,13 @@ export async function runGap1C(c) {
     // 撤销：一次 Ctrl+Z 把整组（group + 子节点）退掉
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(700);
+    await sleep(400);
     const undone = await c.getDoc();
     check('GAP1C-P1-4 Ctrl+Z 一步撤销 SmartArt 插入（节点回到 0）', undone.slides[0].nodes.length === 0, {
       n: undone.slides[0].nodes.length,
     });
     await c.ctrlShiftZ();
-    await sleep(700);
+    await sleep(400);
     check('GAP1C-P1-5 Ctrl+Shift+Z 重做（group 回来）', !!smartParts(await c.getDoc()), null);
 
     // 回归：GAP2B 把 .tb-btn padding 收到 8px 后，新增「关系图」按钮不能把「放映」挤出 1440 视口
@@ -139,7 +139,7 @@ export async function runGap1C(c) {
     await c.clickSel('[data-thumb-index="1"]');
     await sleep(300);
     await c.clickSel('[data-slide-transition="fade"]');
-    await sleep(700);
+    await sleep(400);
     let doc = await c.getDoc();
     check('GAP1C-P2-2 切到第 2 页点 fade → doc.slides[1].transition === "fade"', doc.slides[1].transition === 'fade', doc.slides[1].transition);
 
@@ -194,13 +194,13 @@ export async function runGap1C(c) {
     // 撤销：一步 Ctrl+Z 回退 transition
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(600);
+    await sleep(350);
     doc = await c.getDoc();
     check('GAP1C-P2-9 Ctrl+Z 一步撤销切换效果（transition 回到 undefined）', doc.slides[1].transition === undefined, doc.slides[1].transition);
 
     // slide 也支持：再点 slide 看值
     await c.clickSel('[data-slide-transition="slide"]');
-    await sleep(600);
+    await sleep(350);
     doc = await c.getDoc();
     check('GAP1C-P2-10 点 slide → doc.slides[1].transition === "slide"', doc.slides[1].transition === 'slide', doc.slides[1].transition);
   });
@@ -228,7 +228,7 @@ export async function runGap1C(c) {
     );
 
     await c.clickSel('[data-node-anim="zoomIn"]');
-    await sleep(600);
+    await sleep(350);
     let doc = await c.getDoc();
     check('GAP1C-P3-2 点 zoomIn → doc 节点 anim === "zoomIn"', nodeOf(doc, 'TA').anim === 'zoomIn', nodeOf(doc, 'TA').anim);
     check('GAP1C-P3-3 其它节点不受影响（TB.anim undefined）', nodeOf(doc, 'TB').anim === undefined, nodeOf(doc, 'TB').anim);
@@ -258,7 +258,7 @@ export async function runGap1C(c) {
     // 撤销：anim 字段回退（要在 reload 之前做，此时 TA 还在文档里）
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(600);
+    await sleep(350);
     doc = await c.getDoc();
     check('GAP1C-P3-6 Ctrl+Z 一步撤销进场动画（anim 回 undefined）', nodeOf(doc, 'TA').anim === undefined, nodeOf(doc, 'TA').anim);
 

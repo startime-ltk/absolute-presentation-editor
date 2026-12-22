@@ -102,7 +102,7 @@ export async function runGap1F(c) {
     );
 
     await setInputValue(c, '[data-master-footer]', '母版页脚文字');
-    await sleep(500);
+    await sleep(300);
     let doc = await c.getDoc();
     check('GAP1F-P1-3 设页脚 → doc.master.footer 落盘', doc.master && doc.master.footer === '母版页脚文字', doc.master);
 
@@ -124,7 +124,7 @@ export async function runGap1F(c) {
     check('GAP1F-P1-7 静态版导出 HTML 也带母版页脚（走同一 renderSlide）', staticHtml.includes('母版页脚文字') && staticHtml.includes('data-master-el="footer"'));
 
     await setInputValue(c, '[data-master-footer]', '');
-    await sleep(500);
+    await sleep(300);
     doc = await c.getDoc();
     check('GAP1F-P1-8 清空页脚 → doc.master.footer 消失（空串 = 无页脚）', !doc.master || doc.master.footer === undefined, doc.master);
     canvas = await readCanvasMaster(c);
@@ -133,7 +133,7 @@ export async function runGap1F(c) {
     // 撤销一步：清空前的页脚回来（每个 onChange 一步，同 GAP2C section 先例）。
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(500);
+    await sleep(300);
     check('GAP1F-P1-10 Ctrl+Z 一步撤销 → 页脚回到 母版页脚文字', (await c.getDoc()).master?.footer === '母版页脚文字' && (await readCanvasMaster(c)).footer === '母版页脚文字');
   });
 
@@ -145,7 +145,7 @@ export async function runGap1F(c) {
     check('GAP1F-P2-1 初始未勾页码 → Canvas 无 data-master-el="page-number"', (await readCanvasMaster(c)).pageNumber === null);
 
     await c.clickSel('[data-master-page-number]');
-    await sleep(500);
+    await sleep(300);
     let doc = await c.getDoc();
     check('GAP1F-P2-2 勾选 → doc.master.pageNumber === true', doc.master && doc.master.pageNumber === true, doc.master);
 
@@ -162,7 +162,7 @@ export async function runGap1F(c) {
     check('GAP1F-P2-6 导出 HTML 含 "1 / 2" 与 "2 / 2"', html.includes('1 / 2') && html.includes('2 / 2'));
 
     await c.clickSel('[data-master-page-number]');
-    await sleep(500);
+    await sleep(300);
     doc = await c.getDoc();
     check('GAP1F-P2-7 取消勾选 → doc.master.pageNumber === false（布尔仍保留）', doc.master && doc.master.pageNumber === false, doc.master);
     check('GAP1F-P2-8 取消勾选 → Canvas 页码消失', (await readCanvasMaster(c)).pageNumber === null);
@@ -174,7 +174,7 @@ export async function runGap1F(c) {
     await sleep(250);
 
     await setInputValue(c, '[data-master-watermark]', '机密');
-    await sleep(500);
+    await sleep(300);
     let doc = await c.getDoc();
     check('GAP1F-P3-1 设水印 → doc.master.watermark 落盘', doc.master && doc.master.watermark === '机密', doc.master);
 
@@ -239,7 +239,7 @@ export async function runGap1F(c) {
     await c.loadDoc(twoPageDoc({ footer: '', watermark: '', pageNumber: 'yes' }));
     await sleep(250);
     await c.clickSel('[data-slide-transition="none"]');
-    await sleep(500);
+    await sleep(300);
     let doc = await c.getDoc();
     check('GAP1F-P5-1 serialize：空串 footer/watermark + 非布尔 pageNumber → master 归一后不存在', doc.master === undefined, doc.master);
     check('GAP1F-P5-2 serialize：归一后 Canvas 无母版元素', (await readCanvasMaster(c)).count === 0);

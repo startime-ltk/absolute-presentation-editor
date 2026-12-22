@@ -49,7 +49,7 @@ export async function runWpsDeep(c) {
     await c.eval(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim().startsWith('版式'));b&&b.click()})()`);
     await sleep(300);
     await c.eval(`(()=>{const b=document.querySelector('[data-layout="cover"]');b&&b.click()})()`);
-    await sleep(600);
+    await sleep(350);
     const afterLayout = await c.getDoc();
     const layoutDoc = afterLayout.slides[0];
     check('W-4 套用版式 → slide.layout 落盘且含占位符节点',
@@ -214,7 +214,7 @@ export async function runWpsDeep(c) {
     await c.eval(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim().startsWith('版式'));b&&b.click();return true})()`);
     await sleep(300);
     const coverClicked = await c.eval(`(()=>{const l=document.querySelector('[data-layout="cover"]');if(l){l.click();return true}return false})()`);
-    await sleep(600);
+    await sleep(350);
     const applied = await c.getDoc();
     const titleNode = applied.slides[0].nodes.find((n) => n.placeholder === 'title');
     check('W-22 套用版式 → 标题占位符应用母版居中样式',
@@ -226,7 +226,7 @@ export async function runWpsDeep(c) {
     await c.clickSel('[data-insert-smartart="true"]');
     await sleep(200);
     await c.clickSel('[data-smartart="process"]');
-    await sleep(900);
+    await sleep(600);
     const saDoc = await c.getDoc();
     const saGroup = saDoc.slides[0].nodes.find((n) => n.type === 'group' && n.smartArt === 'process');
     check('W-23 插入 SmartArt → group 带 smartArt 标记',
@@ -262,7 +262,7 @@ export async function runWpsDeep(c) {
     await c.eval(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.textContent||'').trim().startsWith('版式'));b&&b.click();return true})()`);
     await sleep(300);
     await c.eval(`(()=>{const l=document.querySelector('[data-layout="cover"]');if(l)l.click();return true})()`);
-    await sleep(600);
+    await sleep(350);
     const applied2 = await c.getDoc();
     const tn2 = applied2.slides[0].nodes.find((n) => n.placeholder === 'title');
     check('W-27 套用版式 → 标题占位符 box 用母版覆盖', !!tn2 && Math.round(tn2.box.x) === 111, { x: tn2?.box.x });
@@ -326,7 +326,7 @@ export async function runWpsDeep(c) {
     await c.clickSel('[data-insert-smartart="true"]');
     await sleep(200);
     await c.clickSel('[data-smartart="process"]');
-    await sleep(700);
+    await sleep(400);
     const saRound = await c.getDoc();
     const saTexts = saRound.slides[0].nodes.filter((n) => n.type === 'text').map((n) => (n.runs ?? []).map((r) => r.t).join(''));
     await c.eval(`(() => { window.__saPptx = null; if (!window.__saPptxPatch) { window.__saPptxPatch = true; const orig = URL.createObjectURL; URL.createObjectURL = function (b) { window.__saPptx = b; return orig.call(URL, b); }; } return true; })()`);
@@ -344,7 +344,7 @@ export async function runWpsDeep(c) {
       const tmp = path.join(os.tmpdir(), `ape-sa-${process.pid}.pptx`);
       fs.writeFileSync(tmp, saZip);
       await c.setFileInput('[data-pptx-file-input="true"]', tmp);
-      await sleep(1200);
+      await sleep(900);
       const back = await c.getDoc();
       const bg = back.slides[0].nodes.find((n) => n.type === 'group' && n.smartArt === 'process');
       const bTexts = back.slides[0].nodes.filter((n) => n.type === 'text').map((n) => (n.runs ?? []).map((r) => r.t).join(''));
@@ -362,7 +362,7 @@ export async function runWpsDeep(c) {
       slide(`P${i}`, [textNode(`T${i}`, 120, 120, 600, 80, `第 ${i + 1} 页`)])
     ));
     await c.loadDoc(big);
-    await sleep(600);
+    await sleep(350);
     const bigState = await c.eval(`({ frames: document.querySelectorAll('.thumb-frame').length, slides: document.querySelectorAll('[data-thumb-index]').length })`);
     check('W-42 60 页大文档：缩略图全部挂载（无虚拟列表丢页）', bigState.frames === 60 && bigState.slides === 60, bigState);
 
@@ -375,7 +375,7 @@ export async function runWpsDeep(c) {
     await sleep(300);
     const phCenter = await c.eval(`(() => { const el = document.querySelector('[data-node-id="PH1"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
     if (phCenter) await c.drag(phCenter, 40, 30, { steps: 6 });
-    await sleep(600);
+    await sleep(350);
     const phAfter = await c.getDoc();
     const p1 = phAfter.slides[0].nodes.find((n) => n.id === 'PH1');
     const p2 = phAfter.slides[1].nodes.find((n) => n.id === 'PH2');
@@ -469,7 +469,7 @@ export async function runWpsDeep(c) {
       const far = before.slides[1].nodes[0];
       const center = await c.eval(`(() => { const el = document.querySelector('[data-node-id="${n1.id}"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
       if (center) await c.drag(center, 30, 20, { steps: 6 });
-      await sleep(500);
+      await sleep(300);
       const after = await c.getDoc();
       const a1 = after.slides[0].nodes[0];
       const a2 = after.slides[1].nodes[0];

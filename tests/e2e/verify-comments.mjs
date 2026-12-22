@@ -38,7 +38,7 @@ export async function runComments(c) {
     await setInputValue(c, '[data-comment-input]', '这一页的标题需要再大一点');
     await sleep(100);
     await c.clickSel('[data-comment-add]');
-    await sleep(500);
+    await sleep(300);
     let doc = await c.getDoc();
     const cs = doc.slides[0].comments ?? [];
     check('GAP3D-3 添加一条批注 → doc.slides[0].comments 有 1 条且文本正确',
@@ -49,7 +49,7 @@ export async function runComments(c) {
     // 删除
     const cid = cs[0].id;
     await c.eval(`document.querySelector('[data-comment-del="${cid}"]').click()`);
-    await sleep(500);
+    await sleep(300);
     doc = await c.getDoc();
     check('GAP3D-5 删除 → comments 清空（undefined）', doc.slides[0].comments === undefined, doc.slides[0].comments);
 

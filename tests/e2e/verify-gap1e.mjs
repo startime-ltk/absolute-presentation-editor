@@ -36,7 +36,7 @@ async function pickLayout(c, id) {
   await c.clickSel('[data-layout-trigger="true"]');
   await sleep(200);
   await c.clickSel(`[data-layout="${id}"]`);
-  await sleep(650);
+  await sleep(400);
 }
 
 export async function runGap1E(c) {
@@ -78,7 +78,7 @@ export async function runGap1E(c) {
     );
 
     await c.clickSel('[data-layout="cover"]');
-    await sleep(650);
+    await sleep(400);
     const doc1 = await c.getDoc();
     const ns1 = doc1.slides[0].nodes;
     check(
@@ -200,7 +200,7 @@ export async function runGap1E(c) {
 
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(700);
+    await sleep(400);
     const undone = await c.getDoc();
     const un = undone.slides[0].nodes;
     check(
@@ -209,7 +209,7 @@ export async function runGap1E(c) {
       { ids: un.map((n) => n.id), text: textsOf(un) },
     );
     await c.ctrlShiftZ();
-    await sleep(700);
+    await sleep(400);
     const redone = await c.getDoc();
     check(
       'GAP1E-P3-3 Ctrl+Shift+Z 重做：版式节点回来（「谢谢」不适用 → cover 标题出现）',
@@ -225,7 +225,7 @@ export async function runGap1E(c) {
     await pickLayout(c, 'two-col');
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(700);
+    await sleep(400);
     const back = await c.getDoc();
     check(
       'GAP1E-P3-4 连续套两套版式后一次 Ctrl+Z 回到上一版式（cover，不是清空）',
@@ -234,7 +234,7 @@ export async function runGap1E(c) {
       textsOf(back.slides[0].nodes),
     );
     await c.ctrlZ();
-    await sleep(700);
+    await sleep(400);
     check(
       'GAP1E-P3-5 再 Ctrl+Z 回到空页（0 节点）',
       (await c.getDoc()).slides[0].nodes.length === 0,

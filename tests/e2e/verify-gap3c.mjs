@@ -47,7 +47,7 @@ export async function runGap3C(c) {
 
     // 2) 输入链接 → node.link 落盘
     await setInputValue(c, '[data-node-link="true"]', 'https://example.com/ape');
-    await sleep(500);
+    await sleep(300);
     let doc = await c.getDoc();
     check(
       'GAP3C-2 输入 https 链接 → doc node.link 落盘',
@@ -73,7 +73,7 @@ export async function runGap3C(c) {
 
     // 5) 清空输入 → link 被删
     await setInputValue(c, '[data-node-link="true"]', '');
-    await sleep(500);
+    await sleep(300);
     doc = await c.getDoc();
     check('GAP3C-6 清空输入 → node.link 被删除', doc.slides[0].nodes[0].link === undefined, doc.slides[0].nodes[0].link);
 

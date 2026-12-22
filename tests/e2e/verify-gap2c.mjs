@@ -183,7 +183,7 @@ export async function runGap2C(c) {
     check('GAP2C-P2-2 初始无 section → 缩略图区没有 data-section-header', (await getHeaders(c)).length === 0);
 
     await setInputValue(c, '[data-slide-section]', '第一章');
-    await sleep(500);
+    await sleep(300);
     const sd1 = await c.getDoc();
     check('GAP2C-P2-3 输入节名 → Slide.section 落盘 = 第一章', sd1.slides[0].section === '第一章', sd1.slides[0].section);
 
@@ -196,26 +196,26 @@ export async function runGap2C(c) {
     check('GAP2C-P2-5 受控：输入框值 = 第一章', (await getSectionInput(c)).value === '第一章');
 
     await setInputValue(c, '[data-slide-section]', '');
-    await sleep(500);
+    await sleep(300);
     const sd2 = await c.getDoc();
     check('GAP2C-P2-6 清空输入 → slide.section 属性消失（空字符串 = 无节）', sd2.slides[0].section === undefined, sd2.slides[0].section);
     check('GAP2C-P2-7 清空 → data-section-header 消失', (await getHeaders(c)).length === 0);
 
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(500);
+    await sleep(300);
     check(
       'GAP2C-P2-8 Ctrl+Z → 回到清空前（section=第一章、header 回来）',
       (await c.getDoc()).slides[0].section === '第一章' && (await getHeaders(c)).length === 1,
     );
     await c.ctrlZ();
-    await sleep(500);
+    await sleep(300);
     check(
       'GAP2C-P2-9 再 Ctrl+Z → 回到设置前（无 section、无 header）',
       (await c.getDoc()).slides[0].section === undefined && (await getHeaders(c)).length === 0,
     );
     await c.ctrlShiftZ();
-    await sleep(500);
+    await sleep(300);
     check('GAP2C-P2-10 Ctrl+Shift+Z 重做 → 第一章 回来', (await c.getDoc()).slides[0].section === '第一章' && (await getHeaders(c)).length === 1);
   });
 
@@ -248,7 +248,7 @@ export async function runGap2C(c) {
     // 原第 3 页起 第二章 不受影响。
     await clickThumb(c, 1);
     await setInputValue(c, '[data-slide-section]', '第九章');
-    await sleep(500);
+    await sleep(300);
     const hs2 = await getHeaders(c);
     check(
       'GAP2C-P2-17 组内改节名后 header 随相邻关系重算（index [0,1,2,5]：第一章/第九章/第二章/第一章）',
@@ -272,7 +272,7 @@ export async function runGap2C(c) {
     await c.loadDoc(secDoc());
     await sleep(200);
     await setInputValue(c, '[data-slide-section]', '第一章');
-    await sleep(500);
+    await sleep(300);
     const saved = await c.getDoc();
     check('GAP2C-P2-21 serialize：set slide.section 后落盘 JSON 含 section（toJSON 保留非空 section）', saved.slides[0].section === '第一章', saved.slides[0].section);
   });

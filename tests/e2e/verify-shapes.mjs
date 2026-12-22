@@ -160,7 +160,7 @@ async function runShapeChecks(c) {
       mid && mid.slides[0].nodes.length === 1 && mid.slides[0].nodes[0].shape === 'rect',
       mid && mid.slides[0].nodes.map((n) => n.shape));
     await c.ctrlZ();
-    await sleep(500);
+    await sleep(300);
     const after = await c.getDoc();
     check(`12-${kind} 第二次 Ctrl+Z → 节点删除`,
       after && after.slides[0].nodes.length === 0, after && after.slides[0].nodes.length);
@@ -195,7 +195,7 @@ async function runShapeChecks(c) {
     const tmp = path.join(os.tmpdir(), `ape-gap1a-${process.pid}.pptx`);
     fs.writeFileSync(tmp, Buffer.from(b64, 'base64'));
     await c.setFileInput('[data-pptx-file-input="true"]', tmp);
-    await sleep(900);
+    await sleep(600);
     const imported = await c.getDoc();
     const got = imported && imported.slides[0] ? imported.slides[0].nodes.map((n) => n.shape) : [];
     check('14 PPTX round-trip：diamond/hexagon/star5/arrow 形状类型保持',

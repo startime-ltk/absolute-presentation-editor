@@ -46,21 +46,21 @@ export async function runGap2(c) {
     check('GAP2-1 多选 3 个 → Inspector 出现 8 个对齐按钮', bar.present && bar.buttons === 8, bar);
 
     await c.clickSel('[data-align="left"]');
-    await sleep(600);
+    await sleep(350);
     let doc = await c.getDoc();
     const xs = ['A', 'B', 'C'].map((id) => nodeOf(doc, id).box.x);
     check('GAP2-2 左对齐 → 3 个 box.x 相等（=包围盒最左 100）', xs.every((x) => near(x, 100)), { xs });
 
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(600);
+    await sleep(350);
     doc = await c.getDoc();
     const undone = ['A', 'B', 'C'].map((id) => nodeOf(doc, id).box.x);
     check('GAP2-3 Ctrl+Z 一步回退对齐（回到 100/400/700）',
       near(undone[0], 100) && near(undone[1], 400) && near(undone[2], 700), { undone });
 
     await c.clickSel('[data-align="dist-h"]');
-    await sleep(600);
+    await sleep(350);
     doc = await c.getDoc();
     const centers = ['A', 'B', 'C']
       .map((id) => nodeOf(doc, id).box)
@@ -93,7 +93,7 @@ export async function runGap2(c) {
     await sleep(150);
     const t = await center('DST');
     await c.clickAt(t.x, t.y);
-    await sleep(600);
+    await sleep(350);
 
     const doc = await c.getDoc();
     const target = nodeOf(doc, 'DST');
@@ -149,7 +149,7 @@ export async function runGap2(c) {
     check('GAP2-P4-0 查找命中计数（3 处、大小写不敏感）', statusBefore.includes('3 处命中'), statusBefore);
 
     await c.clickSel('[data-replace-all]');
-    await sleep(600);
+    await sleep(350);
     const doc = await c.getDoc();
     const t1 = textOf(nodeOf(doc, 'F1'));
     const t2 = textOf(nodeOf(doc, 'F2'));

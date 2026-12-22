@@ -92,14 +92,14 @@ export async function runGap2B(c) {
       (await c.eval(`document.querySelectorAll('[data-layer-row][data-selected="true"]').length`)) === 2);
 
     await c.clickSel('[data-layer-row="A"] [data-layer-move="up"]');
-    await sleep(700);
+    await sleep(400);
     let order = (await c.getDoc()).slides[0].nodes.map((n) => n.id);
     check('GAP2B-8 上移 A → nodes 顺序从 A,B,T 变 B,A,T',
       JSON.stringify(order) === JSON.stringify(['B', 'A', 'T']), { order });
 
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(700);
+    await sleep(400);
     order = (await c.getDoc()).slides[0].nodes.map((n) => n.id);
     check('GAP2B-9 Ctrl+Z 一步回退层级（回到 A,B,T）',
       JSON.stringify(order) === JSON.stringify(['A', 'B', 'T']), { order });
@@ -140,7 +140,7 @@ export async function runGap2B(c) {
     })()`);
     await sleep(120);
     await c.eval('document.querySelector("[data-batch-size]").blur()');
-    await sleep(700);
+    await sleep(400);
 
     let doc = await c.getDoc();
     let a = nodeOf(doc, 'TA');
@@ -153,7 +153,7 @@ export async function runGap2B(c) {
 
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(700);
+    await sleep(400);
     doc = await c.getDoc();
     a = nodeOf(doc, 'TA');
     b = nodeOf(doc, 'TB');
@@ -181,7 +181,7 @@ export async function runGap2B(c) {
     const beforeAccent = (await c.getDoc()).theme.colors.accent;
 
     await c.clickSel('[data-theme-preset="warm"]');
-    await sleep(700);
+    await sleep(400);
     let doc = await c.getDoc();
     const afterColor = await shapeColor();
     check('GAP2B-15 点暖橙预设 → doc.theme.colors.accent 改变',
@@ -192,7 +192,7 @@ export async function runGap2B(c) {
 
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(700);
+    await sleep(400);
     doc = await c.getDoc();
     const undoneColor = await shapeColor();
     check('GAP2B-17 Ctrl+Z 一步回退主题，@accent 形状颜色也回到原位',

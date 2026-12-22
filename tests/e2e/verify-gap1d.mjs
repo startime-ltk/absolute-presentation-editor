@@ -113,7 +113,7 @@ export async function runGap1D(c) {
     );
 
     await c.clickSel('[data-media-kind="video"]');
-    await sleep(700);
+    await sleep(400);
     const doc1 = await c.getDoc();
     const node1 = doc1.slides[0].nodes[0];
     check(
@@ -150,13 +150,13 @@ export async function runGap1D(c) {
 
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(600);
+    await sleep(350);
     check(
       'GAP1D-P1-8 Ctrl+Z 一步撤销插入（节点回 0）',
       (await c.eval('document.querySelectorAll(".canvas-page [data-node-id]").length')) === 0,
     );
     await c.ctrlShiftZ();
-    await sleep(600);
+    await sleep(350);
     check(
       'GAP1D-P1-9 Ctrl+Shift+Z 重做（media 节点回来）',
       (await c.eval('document.querySelectorAll(".canvas-page [data-node-type=media]").length')) === 1,
@@ -168,7 +168,7 @@ export async function runGap1D(c) {
     await c.clickSel('[data-insert-media="true"]');
     await sleep(200);
     await c.clickSel('[data-media-kind="audio"]');
-    await sleep(700);
+    await sleep(400);
     const doc2 = await c.getDoc();
     const node2 = doc2.slides[0].nodes[0];
     check(
@@ -199,7 +199,7 @@ export async function runGap1D(c) {
 
     const SRC1 = 'data:video/mp4;base64,AAAA';
     await setInputValue(c, '[data-media-src]', SRC1);
-    await sleep(700);
+    await sleep(400);
     let doc = await c.getDoc();
     let nd = nodeOf(doc, 'MV');
     check('GAP1D-P2-2 改 data-media-src → doc.src 变', nd.src === SRC1, { src: nd.src });
@@ -218,21 +218,21 @@ export async function runGap1D(c) {
 
     const SRC2 = 'data:video/mp4;base64,BBBB';
     await setInputValue(c, '[data-media-src]', SRC2);
-    await sleep(700);
+    await sleep(400);
     dom = await mediaDom(c, 'MV');
     check('GAP1D-P2-6 再改一次 src → 元素 src 跟着变', !!dom && dom.src === SRC2, dom && dom.src);
 
     await c.eval('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
     await c.ctrlZ();
-    await sleep(600);
+    await sleep(350);
     doc = await c.getDoc();
     check('GAP1D-P2-7 Ctrl+Z 撤销 src 修改（回上一值）', nodeOf(doc, 'MV').src === SRC1, nodeOf(doc, 'MV').src);
     await c.ctrlShiftZ();
-    await sleep(600);
+    await sleep(350);
 
     // 开关
     await c.clickSel('[data-media-autoplay]');
-    await sleep(500);
+    await sleep(300);
     doc = await c.getDoc();
     dom = await mediaDom(c, 'MV');
     check(
@@ -241,7 +241,7 @@ export async function runGap1D(c) {
       { doc: nodeOf(doc, 'MV').autoplay, dom: dom && dom.autoplay },
     );
     await c.clickSel('[data-media-loop]');
-    await sleep(500);
+    await sleep(300);
     doc = await c.getDoc();
     dom = await mediaDom(c, 'MV');
     check(
@@ -250,7 +250,7 @@ export async function runGap1D(c) {
       { doc: nodeOf(doc, 'MV').loop, dom: dom && dom.loop },
     );
     await c.clickSel('[data-media-controls]');
-    await sleep(500);
+    await sleep(300);
     doc = await c.getDoc();
     dom = await mediaDom(c, 'MV');
     check(
@@ -259,12 +259,12 @@ export async function runGap1D(c) {
       { doc: nodeOf(doc, 'MV').controls, dom: dom && dom.controls },
     );
     await c.clickSel('[data-media-controls]');
-    await sleep(500);
+    await sleep(300);
 
     // poster（仅 video）
     const POSTER = 'data:image/png;base64,AAAA';
     await setInputValue(c, '[data-media-poster]', POSTER);
-    await sleep(600);
+    await sleep(350);
     doc = await c.getDoc();
     dom = await mediaDom(c, 'MV');
     check(
@@ -275,7 +275,7 @@ export async function runGap1D(c) {
 
     // 类型切 audio → <audio> 出现 <video> 消失
     await c.clickSel('[data-media-type="audio"]');
-    await sleep(600);
+    await sleep(350);
     doc = await c.getDoc();
     dom = await mediaDom(c, 'MV');
     check(
@@ -289,7 +289,7 @@ export async function runGap1D(c) {
       dom && { width: dom.width, height: dom.height },
     );
     await c.clickSel('[data-media-type="video"]');
-    await sleep(600);
+    await sleep(350);
     dom = await mediaDom(c, 'MV');
     check('GAP1D-P2-14 切回 video → DOM 回到 <video>', !!dom && dom.tag === 'video', dom && dom.tag);
   });
@@ -339,7 +339,7 @@ export async function runGap1D(c) {
     // PPTX 不许改（契约）：nodeXml 的 default 分支跳过未知类型并计数 → 不崩，只记 unrecognized
     await c.eval(`(() => { window.__gap1dAlerts = []; window.alert = (m) => window.__gap1dAlerts.push(String(m)); return true; })()`);
     await c.clickSel('[data-export-pptx="true"]');
-    await sleep(800);
+    await sleep(500);
     const pptxEv = await c.eval(`({
       alerts: window.__gap1dAlerts,
       notice: (document.querySelector('[role="status"]') || {}).textContent || '',

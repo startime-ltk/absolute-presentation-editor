@@ -40,7 +40,7 @@ export async function runNesting(c) {
     await sleep(200);
 
     await c.key('g', 'KeyG', 70, 2); // Ctrl+G (modifiers=2)
-    await sleep(500);
+    await sleep(300);
     let doc = await c.getDoc();
     const groups = doc.slides[0].nodes.filter((n) => n.type === 'group');
     check('NEST-1 嵌套编组成功：出现 2 个组合', groups.length === 2, groups.map((g) => g.id));
@@ -54,7 +54,7 @@ export async function runNesting(c) {
 
     // Ctrl+Shift+G 解组外层（刚创建的外层组合是选中态）
     await c.key('g', 'KeyG', 70, 10); // Ctrl+Shift+G (2|8=10)
-    await sleep(500);
+    await sleep(300);
     doc = await c.getDoc();
     const after = doc.slides[0].nodes;
     const g1n = after.find((n) => n.id === 'G1');

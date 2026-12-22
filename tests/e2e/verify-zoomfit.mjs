@@ -45,7 +45,7 @@ export async function runZoomFit(c) {
 
     // 适应窗口：页面应完整可见且居中
     await c.eval(`document.querySelector('[data-zoom-fit]').click()`);
-    await sleep(500);
+    await sleep(300);
     const gFit = await gaps(c);
     check('ZF-4 适应窗口 → 页面完整可见（右留白 ≥ 0）',
       gFit.right >= 0, gFit);
