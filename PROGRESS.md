@@ -1496,3 +1496,8 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 真 bug：persistHistory 存的内存文档指纹 vs 刷新后 restoreHistory 拿的 loadDoc 归一化文档指纹不一致 → 指纹校验恒失败、历史被丢弃（诊断：hist fp ud6eqg ≠ doc fp 1qcrp0g，刷新后撤销按钮回 disabled:true）
 - 修复：docFingerprint 两侧统一对 normalizeDoc(doc) 规范形计算
 - 验证：history-v2.mjs（按钮路径）与 history-persist.mjs（Ctrl+Z 按键路径）双 PASS：编辑→刷新→撤销按钮可用→撤销回 1 节点
+
+**七十七节 · 真机验收收尾（2026-12-23）**
+
+- 用户确认：C:\APE\APE.exe 文件→导出 PDF（一键）正常（直接出保存对话框、内容正确）
+- README 真机验收待办 → 已确认；剩余未实测：移动端浏览器 + Firefox/Chrome/Safari（本机无环境）
