@@ -276,7 +276,7 @@ node scripts/build-font.mjs # 下载 → 子集化 → 写 src/assets/fonts/
 
 导出产物只用标准 HTML/CSS/ES2020 + 内联 SVG + 内嵌字体，不依赖 Chromium 专有 API；但跨浏览器字形与动画节奏仍需在上述浏览器上人工确认。
 
-## 真机验收待办（v3.14.2）
+## 真机验收待办（v3.15.0）
 
 以下能力只在 Electron 桌面壳生效，自动化 e2e 跑在浏览器预览端口（4174，故意隔离），需在 `C:\APE\APE.exe` 手动确认：
 
