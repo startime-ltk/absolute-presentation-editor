@@ -29,6 +29,7 @@ import type {
 } from '../model/types';
 import { DEFAULT_THEME } from '../model/factory';
 import { cellRangeOf, normalizeCellRange, tableCellGrid } from '../model/ops';
+import { resolveCellFill } from '../model/conditionalFormat';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 形状库（GAP1A）：shape 字面量 → CSS clip-path
@@ -1138,7 +1139,10 @@ function TableContent({
               lineHeight: 1.3,
               color: theme.colors.text,
               fontWeight: cell && cell.bold ? 700 : 400,
-              background: cell && cell.fill ? resolveColor(cell.fill, theme) : undefined,
+              background: (() => {
+                const effFill = resolveCellFill(node.cells, node.condRules, slot.index);
+                return effFill ? resolveColor(effFill, theme) : undefined;
+              })(),
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
               borderRight: borderWidth > 0 && slot.c + slot.colspan < node.cols ? line : 'none',

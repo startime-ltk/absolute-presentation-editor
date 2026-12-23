@@ -58,6 +58,7 @@ import {
   textBoxStyle,
   valignToFlex,
 } from '../components/NodeView';
+import { resolveCellFill } from '../model/conditionalFormat';
 import { tableCellGrid } from '../model/ops';
 import {
   DEFAULT_PRINT_OPTIONS,
@@ -461,6 +462,10 @@ const renderTable = (node: TableNode, theme: Theme): string => {
       lineHeight: 1.3,
       color: theme.colors.text,
       fontWeight: cell && cell.bold ? 700 : 400,
+      background: (() => {
+        const effFill = resolveCellFill(node.cells, node.condRules, slot.index);
+        return effFill ? resolveColor(effFill, theme) : undefined;
+      })(),
       whiteSpace: 'pre-wrap',
       wordBreak: 'break-word',
       borderRight: borderWidth > 0 && slot.c + slot.colspan < node.cols ? line : 'none',

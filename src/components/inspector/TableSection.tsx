@@ -9,7 +9,6 @@ import { useState } from 'react';
 import type { TableNode, Theme } from '../../model/types';
 import type { NodePatch, TableCellPatch, TableCellTarget } from '../../model/ops';
 import { tableOwnerIndex } from '../../model/ops';
-import { matchCondCells } from '../../model/conditionalFormat';
 import type { CondOp } from '../../model/conditionalFormat';
 import { useCellFocus } from '../TableCellEditor';
 import CellRangeBar, { useCellSelection } from './CellRangeBar';
@@ -224,7 +223,25 @@ export default function TableSection({ node, theme, onPatch, onCells, onRow, onC
       </details>
       {/* v3.14.1：条件格式（折叠，按数值条件给命中单元格上底纹） */}
       <details className="anim-ext-details" data-cond-format-section="true">
-        <summary className="insp-title">条件格式</summary>
+        <summary className="insp-title">条件格式 · {node.condRules?.length ?? 0} 条规则</summary>
+        <div className="anim-pane-list" data-cond-rule-list="true">
+          {(node.condRules ?? []).map((rule) => (
+            <div key={rule.id} className="anim-pane-row" data-cond-rule={rule.id}>
+              <span className="anim-pane-name">{rule.op} {rule.value}</span>
+              <span className="swatch-chip" style={{ background: rule.fill }} />
+              <button
+                type="button"
+                className="anim-pane-x"
+                data-cond-rule-del={rule.id}
+                title="删除规则"
+                onClick={() => {
+                  const next = (node.condRules ?? []).filter((r) => r.id !== rule.id);
+                  onPatch({ condRules: next.length > 0 ? next : undefined });
+                }}
+              >×</button>
+            </div>
+          ))}
+        </div>
         <div className="field-row">
           <span className="field-label">条件</span>
           <select
@@ -264,15 +281,23 @@ export default function TableSection({ node, theme, onPatch, onCells, onRow, onC
             className="anim-pane-clear"
             data-cond-apply="true"
             onClick={() => {
-              const idxs = target === 'all' ? node.cells.map((_, i) => i) : target;
-              const hits = matchCondCells(node.cells, idxs, condOp, Number(condVal) || 0);
-              if (hits.length > 0) onCells(hits, { fill: condColor });
+              const idxs = target === undefined || target === 'all' ? undefined : target;
+              const rules = [...(node.condRules ?? [])];
+              // v3.14.3：规则存文档，数值变化自动实时重算底纹，不再写死单元格
+              rules.push({
+                id: `cr-${Date.now().toString(36)}`,
+                op: condOp,
+                value: Number(condVal) || 0,
+                fill: condColor,
+                ...(idxs ? { target: idxs as number[] } : {}),
+              });
+              onPatch({ condRules: rules });
             }}
           >
-            应用
+            添加规则
           </button>
         </div>
-        <div className="insp-note">按单元格数值筛选并上底纹（一步撤销）。</div>
+        <div className="insp-note">数值变化后底纹自动实时更新（动态规则）。</div>
       </details>
     </div>
   );

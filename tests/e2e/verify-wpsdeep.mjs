@@ -652,10 +652,24 @@ export async function runWpsDeep(c) {
     })()`);
     await sleep(300);
     const cfDoc = await c.getDoc();
-    const cfCells = cfDoc.slides[0].nodes[0].cells;
-    check('W-59 条件格式 >15 → 仅命中单元格上底纹',
-      !cfCells[0].fill && cfCells[1].fill === '#e6f4f7' && cfCells[2].fill === '#e6f4f7',
-      cfCells.map((c) => c.fill ?? null));
+    const cfNode = cfDoc.slides[0].nodes[0];
+    const cfCells = cfNode.cells;
+    const rule = cfNode.condRules?.[0];
+    // v3.14.3：规则存 condRules（不再写死单元格 fill），渲染时实时算底纹
+    const renderedFill = await c.eval(`(() => {
+      const hit = document.querySelector('[data-cell-index="2"]');
+      const miss = document.querySelector('[data-cell-index="0"]');
+      return {
+        hit: hit ? getComputedStyle(hit).backgroundColor : null,
+        miss: miss ? getComputedStyle(miss).backgroundColor : null,
+      };
+    })()`);
+    check('W-59 动态条件格式 → condRules 落盘且命中单元格实时上底纹',
+      !!rule && rule.op === 'gt' && rule.value === 15 &&
+      cfCells[0].fill === undefined &&
+      renderedFill.hit !== null && renderedFill.hit !== 'rgba(0, 0, 0, 0)' && renderedFill.hit !== 'transparent' &&
+      (renderedFill.miss === 'rgba(0, 0, 0, 0)' || renderedFill.miss === 'transparent'),
+      { rule, renderedFill });
 
     // ── 功能深度：图表趋势线 / 组合图次轴 / 路径动画（v3.14.2）──────────
     const anChart = {

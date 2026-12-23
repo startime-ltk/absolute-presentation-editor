@@ -1,6 +1,7 @@
 import type { ChartNode, Doc, ImageNode, LineNode, MediaNode, Node, ShapeNode, Slide, TableNode, TextNode } from '../model/types';
 import { resolveColor, SHAPE_NAMES } from '../components/NodeView';
 import { tableCellGrid } from '../model/ops';
+import { resolveCellFill } from '../model/conditionalFormat';
 import { buildZip } from './zip';
 import type { ZipEntry } from './zip';
 
@@ -494,7 +495,12 @@ const tableXml = (node: TableNode, doc: Doc, sid: number): string => {
         `<a:solidFill><a:srgbClr val="${colorHex(doc.theme.colors.text, doc)}"/></a:solidFill></a:rPr>`;
       const txBody = `<a:txBody><a:bodyPr anchor="${anchor}"/><a:lstStyle/><a:p><a:pPr algn="${algn}"/>` +
         `<a:r>${rPr}<a:t xml:space="preserve">${txt}</a:t></a:r></a:p></a:txBody>`;
-      tcs.push(`<a:tc${span}>${txBody}${cellBorders(node, doc)}</a:tc>`);
+      // v3.14.3：动态条件格式实时算底纹（优先于静态 fill）
+      const effFill = resolveCellFill(node.cells, node.condRules, index) ?? '';
+      const tcFill = effFill
+        ? `<a:tcPr><a:solidFill><a:srgbClr val="${colorHex(effFill, doc)}"/></a:solidFill></a:tcPr>`
+        : '';
+      tcs.push(`<a:tc${span}>${txBody}${tcFill}${cellBorders(node, doc)}</a:tc>`);
     }
     rows.push(`<a:tr h="${emu(node.rowHeights[r] ?? 0)}">${tcs.join('')}</a:tr>`);
   }

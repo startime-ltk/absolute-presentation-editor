@@ -1469,3 +1469,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 路径动画：pathLine / pathArc（直线 / 弧线），NODE_ANIM_CSS 共用，PPTX 预设映射
 - 文档账：BACKLOG 复用块引用同步划掉，README 真机验收版本号更新
 - e2e 454/454（W-60..63）
+
+**七十三节 · v3.14.3 动态条件格式（2026-12-23）**
+
+- TableNode.condRules（规则存文档，数值变化底纹自动实时重算，不再写死单元格）
+- NodeView / renderHTML / PPTX tableXml 三处统一走 resolveCellFill（命中第一条规则优先）
+- TableSection 条件格式 UI 改为「新增/删除动态规则」
+- e2e 454/454（W-59 适配动态规则断言）

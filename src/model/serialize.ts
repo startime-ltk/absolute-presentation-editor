@@ -444,6 +444,25 @@ const normalizeNode = (raw: unknown): Node | null => {
         borderWidth: numMin(raw.borderWidth, 0, 1),
         fontSize: positiveOr(raw.fontSize, 14),
       };
+      // v3.14.3：动态条件格式规则归一
+      if (Array.isArray(raw.condRules)) {
+        const ops = ['gt', 'gte', 'lt', 'lte', 'eq'] as const;
+        const rules = raw.condRules.slice(0, 20).map((r, i) => {
+          const o = asRecord(r);
+          const op = oneOfOptional(o.op, ops) ?? 'gt';
+          const val = finiteNum(o.value);
+          const fill = typeof o.fill === 'string' && o.fill.trim().length > 0 ? o.fill.trim().slice(0, 40) : '';
+          if (!op || val === undefined || !fill) return null;
+          return {
+            id: str(o.id, `cr-${i}`).slice(0, 60),
+            op,
+            value: val,
+            fill,
+            ...(Array.isArray(o.target) ? { target: o.target.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0).slice(0, 200) } : {}),
+          };
+        }).filter((r): r is NonNullable<typeof r> => r !== null);
+        if (rules.length > 0) node.condRules = rules;
+      }
       return node;
     }
     case 'chart': {

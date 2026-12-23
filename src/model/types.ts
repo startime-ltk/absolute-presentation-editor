@@ -120,6 +120,17 @@ export interface TableCell {
   fill?: string;        // v3.6.5：单元格底纹（hex 或主题引用 @accent 等）
 }
 
+export type CondOp = 'gt' | 'gte' | 'lt' | 'lte' | 'eq';
+
+/** v3.14.3：动态条件格式规则（数值变化后底纹自动重算）。 */
+export interface CondFormatRule {
+  id: string;
+  op: CondOp;
+  value: number;
+  fill: string;
+  target?: number[];
+}
+
 export interface TableNode extends BaseNode {
   type: 'table';
   rows: number;
@@ -130,6 +141,8 @@ export interface TableNode extends BaseNode {
   borderColor: string;
   borderWidth: number;
   fontSize: number;
+  /** v3.14.3：动态条件格式规则；可选，旧文档兼容。 */
+  condRules?: CondFormatRule[];
 }
 
 export interface ChartNode extends BaseNode {
