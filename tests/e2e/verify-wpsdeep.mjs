@@ -575,5 +575,86 @@ export async function runWpsDeep(c) {
     check('W-56 SmartArt 降级 → style.level=1 且字号缩小',
       !!lvlChild && lvlChild.style?.level === 1 && lvlChild.style?.size === 16,
       { firstChild, level: lvlChild?.style?.level, size: lvlChild?.style?.size });
+
+    // ── 第三方 PPTX 导入保真（v3.14.1）───────────────────────────────────
+    const capturePptx = async (flag) => {
+      await c.eval(`(() => { window.__impPptx = null; if (!window.__impPptxPatch) { window.__impPptxPatch = true; const orig = URL.createObjectURL; URL.createObjectURL = function (b) { window.__impPptx = b; return orig.call(URL, b); }; } return true; })()`);
+      await c.clickSel('[data-export-pptx="true"]');
+      let b64 = null;
+      for (let i = 0; i < 60 && !b64; i += 1) {
+        b64 = await c.eval(`(async () => { if (!window.__impPptx) return null; const u = new Uint8Array(await window.__impPptx.arrayBuffer()); let s = ''; for (let k = 0; k < u.length; k += 1) s += String.fromCharCode(u[k]); return btoa(s); })()`).catch(() => null);
+        if (!b64) await sleep(200);
+      }
+      return typeof b64 === 'string' ? Buffer.from(b64, 'base64') : null;
+    };
+
+    // W-57：把 APEX1 元数据前缀抹掉，模拟外部 PPTX 的 dgm:dataModel
+    await c.loadDoc(docOf([]));
+    await sleep(200);
+    await c.clickSel('[data-insert-smartart="true"]');
+    await sleep(150);
+    await c.clickSel('[data-smartart="process"]');
+    await sleep(400);
+    const extZip = await capturePptx();
+    if (extZip) {
+      const extStr = extZip.toString('latin1').replace(/APEX1:/g, 'NONE1:');
+      const tmp = path.join(os.tmpdir(), `ape-ext-sa-${process.pid}.pptx`);
+      fs.writeFileSync(tmp, Buffer.from(extStr, 'latin1'));
+      await c.setFileInput('[data-pptx-file-input="true"]', tmp);
+      await sleep(900);
+      const extDoc = await c.getDoc();
+      const extGrp = extDoc.slides[0].nodes.find((n) => n.type === 'group' && n.smartArt === 'process');
+      const extTexts = extDoc.slides[0].nodes.filter((n) => n.type === 'text').map((n) => (n.runs ?? []).map((r) => r.t).join(''));
+      check('W-57 外部 SmartArt（无 APE 元数据）→ 还原 SmartArt 组与文本',
+        !!extGrp && extTexts.some((t) => t.includes('步骤 1')), { smartArt: extGrp?.smartArt, texts: extTexts });
+    } else {
+      check('W-57 外部 SmartArt（无 APE 元数据）→ 还原 SmartArt 组与文本', false);
+    }
+
+    // W-58：导出含 3 种触发方式的动画 → 导入还原 anim/animTrigger/dur/delay
+    await c.loadDoc(docOf([
+      { ...textNode('IA1', 100, 100, 300, 80, '点击'), anim: 'fadeIn', animTrigger: 'click', animDuration: 500, animDelay: 0 },
+      { ...textNode('IA2', 100, 200, 300, 80, '同时'), anim: 'slideUp', animTrigger: 'with', animDuration: 400, animDelay: 50 },
+      { ...textNode('IA3', 100, 300, 300, 80, '之后'), anim: 'zoomIn', animTrigger: 'after', animDuration: 300, animDelay: 100 },
+    ]));
+    await sleep(250);
+    const animZip = await capturePptx();
+    if (animZip) {
+      const tmp = path.join(os.tmpdir(), `ape-ext-anim-${process.pid}.pptx`);
+      fs.writeFileSync(tmp, animZip);
+      await c.setFileInput('[data-pptx-file-input="true"]', tmp);
+      await sleep(900);
+      const animDoc = await c.getDoc();
+      const imported = animDoc.slides[0].nodes;
+      check('W-58 外部 p:timing → 还原 anim / animTrigger / dur / delay',
+        imported.length === 3 &&
+        imported[0].anim === 'fadeIn' && imported[0].animTrigger === 'click' && imported[0].animDuration === 500 &&
+        imported[1].anim === 'slideUp' && imported[1].animTrigger === 'with' && imported[1].animDelay === 50 &&
+        imported[2].anim === 'zoomIn' && imported[2].animTrigger === 'after' && imported[2].animDelay === 100,
+        imported.map((n) => ({ anim: n.anim, trigger: n.animTrigger, dur: n.animDuration, delay: n.animDelay })));
+    } else {
+      check('W-58 外部 p:timing → 还原 anim / animTrigger / dur / delay', false);
+    }
+
+    // ── 表格条件格式（v3.14.1）───────────────────────────────────────────
+    const cf = tableNode('CF', 100, 100, 360, 120);
+    cf.cells[0] = { t: '10' }; cf.cells[1] = { t: '20' }; cf.cells[2] = { t: '30' };
+    await c.loadDoc(docOf([cf]));
+    await sleep(250);
+    await c.clickSel('[data-node-id="CF"]');
+    await sleep(150);
+    await c.eval(`(() => { const d = document.querySelector('[data-cond-format-section]'); if (d) d.open = true; return !!d })()`);
+    await c.eval(`(() => {
+      const set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+      set(document.querySelector('[data-cond-value]'), '15');
+      document.querySelector('[data-cond-apply]').click();
+      return true;
+    })()`);
+    await sleep(300);
+    const cfDoc = await c.getDoc();
+    const cfCells = cfDoc.slides[0].nodes[0].cells;
+    check('W-59 条件格式 >15 → 仅命中单元格上底纹',
+      !cfCells[0].fill && cfCells[1].fill === '#e6f4f7' && cfCells[2].fill === '#e6f4f7',
+      cfCells.map((c) => c.fill ?? null));
   });
 }

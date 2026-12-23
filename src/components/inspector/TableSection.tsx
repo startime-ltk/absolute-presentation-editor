@@ -9,6 +9,8 @@ import { useState } from 'react';
 import type { TableNode, Theme } from '../../model/types';
 import type { NodePatch, TableCellPatch, TableCellTarget } from '../../model/ops';
 import { tableOwnerIndex } from '../../model/ops';
+import { matchCondCells } from '../../model/conditionalFormat';
+import type { CondOp } from '../../model/conditionalFormat';
 import { useCellFocus } from '../TableCellEditor';
 import CellRangeBar, { useCellSelection } from './CellRangeBar';
 import { NumField, resolvePanelColor } from './NumField';
@@ -29,6 +31,10 @@ export interface TableSectionProps {
 }
 
 export default function TableSection({ node, theme, onPatch, onCells, onRow, onCol }: TableSectionProps) {
+  // v3.14.1：条件格式状态
+  const [condOp, setCondOp] = useState<CondOp>('gt');
+  const [condVal, setCondVal] = useState('0');
+  const [condColor, setCondColor] = useState('#e6f4f7');
   // 当前格：优先取单元格选区（单击即选中，S8-B），没有选区时退回「刚才编辑过的那一格」。
   const selection = useCellSelection();
   const active = useCellFocus();
@@ -215,6 +221,58 @@ export default function TableSection({ node, theme, onPatch, onCells, onRow, onC
             </button>
           </div>
         </div>
+      </details>
+      {/* v3.14.1：条件格式（折叠，按数值条件给命中单元格上底纹） */}
+      <details className="anim-ext-details" data-cond-format-section="true">
+        <summary className="insp-title">条件格式</summary>
+        <div className="field-row">
+          <span className="field-label">条件</span>
+          <select
+            className="num-input"
+            data-cond-op="true"
+            aria-label="条件运算符"
+            value={condOp}
+            onChange={(e) => setCondOp(e.target.value as CondOp)}
+          >
+            <option value="gt">大于</option>
+            <option value="gte">大于等于</option>
+            <option value="lt">小于</option>
+            <option value="lte">小于等于</option>
+            <option value="eq">等于</option>
+          </select>
+          <input
+            className="num-input"
+            type="number"
+            data-cond-value="true"
+            aria-label="条件阈值"
+            value={condVal}
+            onChange={(e) => setCondVal(e.target.value)}
+          />
+        </div>
+        <div className="field-row">
+          <span className="field-label">底纹</span>
+          <input
+            type="color"
+            className="color-input"
+            data-cond-color="true"
+            aria-label="条件格式底纹色"
+            value={condColor}
+            onChange={(e) => setCondColor(e.target.value)}
+          />
+          <button
+            type="button"
+            className="anim-pane-clear"
+            data-cond-apply="true"
+            onClick={() => {
+              const idxs = target === 'all' ? node.cells.map((_, i) => i) : target;
+              const hits = matchCondCells(node.cells, idxs, condOp, Number(condVal) || 0);
+              if (hits.length > 0) onCells(hits, { fill: condColor });
+            }}
+          >
+            应用
+          </button>
+        </div>
+        <div className="insp-note">按单元格数值筛选并上底纹（一步撤销）。</div>
       </details>
     </div>
   );

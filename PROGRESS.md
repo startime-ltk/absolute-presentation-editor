@@ -1453,3 +1453,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 多母版与主题继承：Doc.masters + master.id/name/theme，addMaster/switchMaster/removeMaster，切换继承主题与占位符样式
 - SmartArt 文本层级升级/降级：TextNode.style.level 0–2 + 字号联动
 - e2e 447/447（W-52..56）
+
+**七十一节 · v3.14.1 第三方 PPTX 导入保真 + 条件格式（2026-12-23）**
+
+- 导入器：解析外部 dgm:dataModel + dgm:relIds → 还原 SmartArt 组合与文本子节点（含 layout 类别推断）
+- 导入器：解析 p:timing 的 presetClass/presetID/nodeType/cond/dur → 还原 anim / animTrigger / animDuration / animDelay
+- 导入器：ImportResult.skipped 给出 OLE / 外部 SmartArt 缺失 / 无缓存图表的具体提示，UI notice 展示
+- 表格条件格式：数值条件（大于/大于等于/小于/小于等于/等于）→ 命中单元格底纹
+- e2e 450/450（W-57..59）

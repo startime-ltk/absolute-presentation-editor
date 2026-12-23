@@ -14,7 +14,7 @@
  *
  * 本文件只产出 Doc 数据，不碰 store、不碰 DOM 事件；XML 解析用浏览器内置 DOMParser。
  */
-import type { Doc, GroupNode, ImageNode, LineNode, Node, ChartNode, MediaNode, ShapeNode, Slide, TableCell, TableNode, TextNode } from '../model/types';
+import type { Doc, GroupNode, ID, ImageNode, LineNode, Node, ChartNode, MediaNode, ShapeNode, Slide, TableCell, TableNode, TextNode } from '../model/types';
 import { createDoc, createTheme, DEFAULT_PAGE } from '../model/factory';
 import { unzip, entryByName, entryText } from '../utils/unzip';
 import type { UnzippedEntry } from '../utils/unzip';
@@ -33,6 +33,8 @@ export interface ImportResult {
   doc: Doc;
   /** 被跳过、无法识别的对象数（图表 / SmartArt / ActiveX 等）。 */
   unrecognized: number;
+  /** v3.14.1：跳过对象的具体原因（如 OLE、无缓存图表）。 */
+  skipped?: string[];
 }
 
 const parser = new DOMParser();
@@ -209,6 +211,11 @@ interface ImportCtx {
   rels: Map<string, { target: string; external: boolean }>;
   mediaCache: Map<string, string>;
   unknown: { value: number };
+  /** v3.14.1：cNvPr@id → APE 节点 id（用于 p:timing 动画还原）。 */
+  spidToNodeId: Map<string, ID>;
+  /** v3.14.1：未识别对象的具体原因（给用户明确提示）。 */
+  skipped: string[];
+  slideNo: number;
 }
 
 const mediaDataUrl = (ctx: ImportCtx, rid: string): string | null => {
@@ -495,6 +502,65 @@ const parseDiagramChildren = (frame: Element, exact: GroupNode, ctx: ImportCtx, 
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** v3.14.1：外部 PPTX 的 dgm:dataModel → SmartArt 组合 + 文本子节点。 */
+const parseDiagram = (
+  frame: Element, xf: Element, ctx: ImportCtx, uid: () => string
+): Node[] | null => {
+  const relIds = desc(frame, 'relIds');
+  const dm = relIds ? attrNs(relIds, NS.r, 'dm') : '';
+  const lo = relIds ? attrNs(relIds, NS.r, 'lo') : '';
+  if (!dm) return null;
+  const rel = ctx.rels.get(dm);
+  if (!rel || rel.external) return null;
+  const entry = entryByName(ctx.entries, resolvePart(ctx.slidePart, rel.target));
+  if (!entry) return null;
+  let dataDoc: Document;
+  try { dataDoc = parseXml(new TextDecoder().decode(entry.data), '关系图数据'); } catch { return null; }
+  const texts: string[] = [];
+  for (const pt of Array.from(dataDoc.getElementsByTagNameNS(NS.dgm, 'pt'))) {
+    if (attr(pt, 'type') === 'doc') continue;
+    const t = Array.from(pt.getElementsByTagNameNS(NS.a, 't')).map((e) => e.textContent ?? '').join('');
+    if (t.length > 0) texts.push(t);
+  }
+  if (texts.length === 0) return null;
+  // 从 layout1.xml 的 dgm:cat@type 推断 SmartArt 种类
+  let kind: string = 'process';
+  const loRel = lo ? ctx.rels.get(lo) : undefined;
+  if (loRel && !loRel.external) {
+    const loEntry = entryByName(ctx.entries, resolvePart(ctx.slidePart, loRel.target));
+    if (loEntry) {
+      try {
+        const loDoc = parseXml(new TextDecoder().decode(loEntry.data), '关系图布局');
+        const cat = loDoc.getElementsByTagNameNS(NS.dgm, 'cat')[0];
+        if (cat) kind = attr(cat, 'type') || 'process';
+      } catch { /* 布局部件坏 → 默认 process */ }
+    }
+  }
+  const saKind: string = ['process', 'cycle', 'hierarchy', 'list', 'pyramid', 'matrix'].includes(kind)
+    ? kind : 'process';
+  const box = readXfrm(xf).box;
+  const gid = uid();
+  const rowH = Math.max(24, Math.round(box.h / texts.length));
+  const children: TextNode[] = texts.map((t, i) => ({
+    id: uid(),
+    type: 'text',
+    box: { x: box.x, y: box.y + i * rowH, w: box.w, h: rowH },
+    runs: [{ t }],
+    style: { size: 18, lineHeight: 1.2, color: '@text', align: 'left', valign: 'top' },
+    parentId: gid,
+  }));
+  const group: GroupNode = {
+    id: gid,
+    type: 'group',
+    box,
+    children: children.map((n) => n.id),
+    smartArt: saKind as GroupNode['smartArt'],
+  };
+  const spid = attr(desc(frame, 'cNvPr') ?? frame, 'id');
+  if (spid) ctx.spidToNodeId.set(spid, gid);
+  return [group, ...children];
+};
+
 interface IdGen { value: number }
 const makeUid = (g: IdGen) => () => `imp-n-${g.value++}`;
 
@@ -513,6 +579,12 @@ const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId:
     const nv = nvName[child.localName] ? firstKid(child, nvName[child.localName]) : null;
     const cnv = nv ? firstKid(nv, 'cNvPr') : null;
     const metaStr = cnv ? attr(cnv, 'descr') : '';
+    // v3.14.1：登记 cNvPr@id → 节点 id，供 p:timing 动画还原
+    const push = (node: Node): void => {
+      const spid = cnv ? attr(cnv, 'id') : '';
+      if (spid) ctx.spidToNodeId.set(spid, node.id);
+      out.push(node);
+    };
     const exact = fromMeta(metaStr);
     if (exact) {
       if (exact.type === 'group') {
@@ -531,8 +603,11 @@ const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId:
         };
         // 子节点已由递归收集（parentId 在递归里已设为 exact.id），这里整批并入一次。
         out.push(gnode, ...children);
+        if (cnv) { const spid = attr(cnv, 'id'); if (spid) ctx.spidToNodeId.set(spid, gnode.id); }
       } else {
-        out.push({ ...exact, parentId: parentId ?? exact.parentId ?? null });
+        const n = { ...exact, parentId: parentId ?? exact.parentId ?? null };
+        out.push(n);
+        if (cnv) { const spid = attr(cnv, 'id'); if (spid) ctx.spidToNodeId.set(spid, n.id); }
       }
       continue;
     }
@@ -545,29 +620,46 @@ const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId:
       const txBox = desc(child, 'cNvSpPr');
       const isText = txBox ? attr(txBox, 'txBox') === '1' : !!firstKid(child, 'txBody');
       if ((!prst && isText) || (txBox && attr(txBox, 'txBox') === '1')) {
-        if (xf) out.push(parseTextShape(child, xf, uid));
+        if (xf) push(parseTextShape(child, xf, uid));
       } else if (xf && xfEl) {
-        out.push(parseShape(child, xf, xfEl, uid, createDoc()));
+        push(parseShape(child, xf, xfEl, uid, createDoc()));
       } else {
         ctx.unknown.value += 1;
       }
     } else if (local === 'pic') {
       // v3.6.8：内嵌媒体 p:pic（a:videoFile/a:audioFile）优先还原为 MediaNode。
       const media = xf ? parseEmbeddedMedia(child, xf, ctx, uid) : null;
-      if (media) out.push(media);
-      else if (xf) out.push(parsePic(child, xf, ctx, uid));
+      if (media) push(media);
+      else if (xf) push(parsePic(child, xf, ctx, uid));
       else ctx.unknown.value += 1;
     } else if (local === 'cxnSp') {
-      if (xf) out.push(parseLine(child, xf, uid));
+      if (xf) push(parseLine(child, xf, uid));
       else ctx.unknown.value += 1;
     } else if (local === 'graphicFrame') {
       const tbl = desc(child, 'tbl');
       const gfXf = firstKid(child, 'xfrm');
-      if (tbl && gfXf) out.push(parseTable(child, gfXf, uid));
+      if (tbl && gfXf) push(parseTable(child, gfXf, uid));
       else if (gfXf) {
-        const chart = parseChart(child, gfXf, ctx, uid);
-        if (chart) out.push(chart);
-        else ctx.unknown.value += 1; // SmartArt / OLE / 无缓存图表
+        // v3.14.1：外部 SmartArt（dgm:relIds）优先于图表解析
+        const diagram = parseDiagram(child, gfXf, ctx, uid);
+        if (diagram) {
+          for (const d of diagram) {
+            if (d.type === 'group') push(d);
+            else out.push(d);
+          }
+        }
+        else {
+          const chart = parseChart(child, gfXf, ctx, uid);
+          if (chart) push(chart);
+          else {
+            const reason = desc(child, 'oleObj') ? 'OLE 嵌入对象'
+              : desc(child, 'relIds') ? '外部 SmartArt（数据缺失）'
+              : desc(child, 'chart') ? '无缓存图表'
+              : '复杂嵌入对象';
+            ctx.unknown.value += 1;
+            ctx.skipped.push(`第 ${ctx.slideNo} 页 ${reason}`);
+          }
+        }
       } else ctx.unknown.value += 1;
     } else if (local === 'grpSp') {
       const grpSpPr = firstKid(child, 'grpSpPr');
@@ -587,6 +679,47 @@ const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId:
     }
   }
   return out;
+};
+
+/** v3.14.1：从 p:timing 还原对象动画（presetClass/presetID + nodeType + dur/delay）。 */
+const ANIM_FROM_PRESET: Record<string, string> = {
+  'entr:10': 'fadeIn', 'entr:2': 'slideUp', 'entr:23': 'zoomIn', 'entr:22': 'wipeIn',
+  'entr:26': 'bounceIn', 'entr:18': 'spinIn', 'entr:47': 'dropIn',
+  'emph:6': 'pulse', 'emph:5': 'shake', 'emph:9': 'grow', 'emph:26': 'bounce',
+  'exit:10': 'fadeOut', 'exit:2': 'flyOut', 'exit:23': 'shrinkOut', 'exit:22': 'wipeOut',
+};
+
+const parseTiming = (slideDoc: Document, ctx: ImportCtx, nodes: Node[]): Node[] => {
+  const timing = desc(slideDoc.documentElement, 'timing');
+  if (!timing) return nodes;
+  const patches = new Map<ID, { anim: string; animTrigger: 'click' | 'with' | 'after'; animDelay: number; animDuration?: number }>();
+  for (const ctn of Array.from(timing.getElementsByTagNameNS(NS.p, 'cTn'))) {
+    const cls = attr(ctn, 'presetClass');
+    if (!cls) continue;
+    const tgt = desc(ctn, 'spTgt');
+    const spid = tgt ? attr(tgt, 'spid') : '';
+    const id = ctx.spidToNodeId.get(spid);
+    if (!id) continue;
+    const pid = attr(ctn, 'presetID');
+    const anim = ANIM_FROM_PRESET[`${cls}:${pid}`] ?? (cls === 'exit' ? 'fadeOut' : cls === 'emph' ? 'pulse' : 'fadeIn');
+    const nt = attr(ctn, 'nodeType');
+    let trigger: 'click' | 'with' | 'after' = nt === 'withEffect' ? 'with' : nt === 'afterEffect' ? 'after' : 'click';
+    const conds = firstKid(ctn, 'stCondLst');
+    const cond = conds ? firstKid(conds, 'cond') : null;
+    const delay = cond && /^\d+$/.test(attr(cond, 'delay')) ? Number(attr(cond, 'delay')) : 0;
+    if (cond && attr(cond, 'evt') === 'onEnd') trigger = 'after';
+    const eff = desc(ctn, 'animEffect');
+    const bhvr = eff ? desc(eff, 'cBhvr') : null;
+    const dCtn = bhvr ? firstKid(bhvr, 'cTn') : null;
+    const durRaw = dCtn ? attr(dCtn, 'dur') : '';
+    const duration = /^\d+$/.test(durRaw) ? Number(durRaw) : undefined;
+    patches.set(id, { anim, animTrigger: trigger, animDelay: delay, ...(duration !== undefined ? { animDuration: duration } : {}) });
+  }
+  if (patches.size === 0) return nodes;
+  return nodes.map((n) => {
+    const p = patches.get(n.id);
+    return p ? ({ ...n, ...p } as Node) : n;
+  });
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -633,17 +766,22 @@ export const importPptx = async (buffer: ArrayBuffer): Promise<ImportResult> => 
 
   const parts = slidePartNames(entries);
   const slides: Slide[] = [];
+  const skipped: string[] = [];
   for (const part of parts) {
     const slideEntry = entryByName(entries, part)!;
     const slideDoc = parseXml(entryText(slideEntry), part);
     const relPart = part.replace('/slides/', '/slides/_rels/') + '.rels';
     const relEntry = entryByName(entries, relPart);
     const rels = relEntry ? readRels(entryText(relEntry)) : new Map();
-    const ctx: ImportCtx = { entries, slidePart: part, rels, mediaCache: new Map(), unknown };
+    const ctx: ImportCtx = {
+      entries, slidePart: part, rels, mediaCache: new Map(), unknown,
+      spidToNodeId: new Map(), skipped, slideNo: slides.length + 1,
+    };
 
     const cSld = desc(slideDoc.documentElement, 'cSld');
     const spTree = cSld ? firstKid(cSld, 'spTree') : desc(slideDoc.documentElement, 'spTree');
-    const nodes = spTree ? parseTree(spTree, ctx, uid, null) : [];
+    const parsed = spTree ? parseTree(spTree, ctx, uid, null) : [];
+    const nodes = parseTiming(slideDoc, ctx, parsed);
 
     // 背景：p:bg/p:bgPr/a:solidFill。
     const bgEl = cSld ? firstKid(cSld, 'bg') : null;
@@ -674,5 +812,5 @@ export const importPptx = async (buffer: ArrayBuffer): Promise<ImportResult> => 
   if (slides.length === 0) throw new Error('PPTX 里没有可识别的幻灯片（slide）。');
   base.slides = slides;
   base.theme = createTheme();
-  return { doc: base, unrecognized: unknown.value };
+  return { doc: base, unrecognized: unknown.value, skipped };
 };

@@ -616,7 +616,10 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
       replaceDoc(result.doc);
       showNotice(
         `已导入 PPTX：${result.doc.slides.length} 页` +
-          (result.unrecognized > 0 ? `；有 ${result.unrecognized} 个对象未识别` : ''),
+          (result.unrecognized > 0
+            ? `；有 ${result.unrecognized} 个对象未识别` +
+              (result.skipped && result.skipped.length > 0 ? `（${result.skipped.slice(0, 2).join('、')}）` : '')
+            : ''),
       );
     } catch (err) {
       window.alert('导入 PPTX 失败：\n\n' + (err instanceof Error ? err.message : String(err)));
