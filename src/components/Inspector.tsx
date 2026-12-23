@@ -28,6 +28,7 @@ import ShapeSection from './inspector/ShapeSection';
 import TableSection from './inspector/TableSection';
 import { NumField, resolvePanelColor } from './inspector/NumField';
 import TextSection from './inspector/TextSection';
+import TransitionMiniPreview from './inspector/TransitionMiniPreview';
 
 const TYPE_LABEL: Record<string, string> = {
   text: '文本',
@@ -66,6 +67,7 @@ export default function Inspector() {
   const patchTheme = useDocStore((s) => s.patchTheme);
   const setPageSize = useDocStore((s) => s.setPageSize);
   const [pageScale, setPageScale] = useState(false);
+  const [miniReplay, setMiniReplay] = useState(0);
   const setBox = useDocStore((s) => s.setBox);
   const updateNode = useDocStore((s) => s.updateNode);
   const replaceDoc = useDocStore((s) => s.replaceDoc);
@@ -112,6 +114,7 @@ export default function Inspector() {
       slides,
     });
     setCurrentSlide(current.id);
+    setMiniReplay((v) => v + 1);
   };
 
   /**
@@ -390,6 +393,7 @@ export default function Inspector() {
         {/* v3.5：扩展切换效果（折叠，新 data 名，不影响原 3 按钮断言） */}
         <details className="insp-section anim-ext-details" data-transition-ext-section="true">
           <summary className="insp-title">更多切换效果</summary>
+          <TransitionMiniPreview slide={slide} page={page} transition={currentTransition} replayKey={miniReplay} />
           <div className="seg-row">
             {([
               ['wipe', '擦除'], ['zoom', '缩放'], ['flip', '翻转'], ['cube', '立方'],

@@ -1085,5 +1085,77 @@ export async function runWpsDeep(c) {
     check('W-87 文字渐变/描边 → runs 落盘 + 导出含 linear-gradient / -webkit-text-stroke',
       Array.isArray(run.gradient) && !!run.stroke &&
       tgHtml.includes('linear-gradient') && tgHtml.includes('-webkit-text-stroke'), run);
+
+    // ── 功能深度第八波（v3.20.0）──────────────────────────────────────────
+    const fltDoc = docOfSlides([slide('FL1', [textNode('FLT', 100, 100, 300, 80, '筛选')])]);
+    fltDoc.slides[0].comments = [
+      { id: 'f-1', text: '未解决', resolved: false },
+      { id: 'f-2', text: '已解决', resolved: true },
+    ];
+    await c.loadDoc(fltDoc);
+    await sleep(250);
+    await c.clickSel('[data-toggle-comments="true"]');
+    await sleep(200);
+    const fltAll = await c.eval(`document.querySelectorAll('[data-comment-item]').length`);
+    await c.eval(`document.querySelector('[data-comment-filter="unresolved"]').click()`);
+    await sleep(150);
+    const fltUnres = await c.eval(`({
+      items: document.querySelectorAll('[data-comment-item]').length,
+      count: document.querySelector('[data-comments-count]').textContent,
+    })`);
+    await c.eval(`document.querySelector('[data-comment-filter="all"]').click()`);
+    await sleep(150);
+    const fltBack = await c.eval(`document.querySelectorAll('[data-comment-item]').length`);
+    check('W-88 批注筛选 → 「仅未解决」只显示未解决项且可切回全部',
+      fltAll === 2 && fltUnres.items === 1 && fltUnres.count === '1 / 2 条' && fltBack === 2,
+      { fltAll, fltUnres, fltBack });
+    await c.clickSel('[data-toggle-comments="true"]');
+    await sleep(150);
+
+    const mnDoc = docOf([shape('MN1', 100, 100, 300, 200, '@accent')]);
+    mnDoc.slides[0].transition = 'morph';
+    await c.loadDoc(mnDoc);
+    await sleep(250);
+    await c.eval(`(()=>{const d=document.querySelector('[data-transition-ext-section]');if(d)d.open=true;return !!d})()`);
+    const mn1 = await c.eval(`({
+      mini: !!document.querySelector('[data-transition-mini]'),
+      play: document.querySelector('[data-transition-mini-play]') ? document.querySelector('[data-transition-mini-play]').getAttribute('data-transition-mini-play') : null,
+      nodes: document.querySelectorAll('[data-transition-mini] .trans-mini-node').length,
+    })`);
+    await c.eval(`document.querySelector('[data-transition-ext="flip"]').click()`);
+    await sleep(250);
+    const mnDoc2 = await c.getDoc();
+    const mn2 = await c.eval(`document.querySelector('[data-transition-mini-play]') ? document.querySelector('[data-transition-mini-play]').getAttribute('data-transition-mini-play') : null`);
+    check('W-89 切换效果缩略图预览 → mini 画布展示当前页节点并随切换重播',
+      mn1.mini && mn1.play === 'morph' && mn1.nodes >= 1 && mnDoc2.slides[0].transition === 'flip' && mn2 === 'flip',
+      { mn1, mn2 });
+
+    await c.loadDoc(docOf([textNode('SRC', 100, 100, 300, 80, '原文')]));
+    await sleep(250);
+    const srcPos = await centerOf(c, 'SRC');
+    await c.dblclickAt(srcPos.x, srcPos.y);
+    await sleep(200);
+    await c.eval(`(() => {
+      const el = document.querySelector('[data-text-editor="true"] [contenteditable]');
+      if (!el) return false;
+      const dt = new DataTransfer(); dt.setData('text/plain', '卡片内容');
+      const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'ctrlKey', { value: true });
+      Object.defineProperty(ev, 'shiftKey', { value: true });
+      el.dispatchEvent(ev);
+      return true;
+    })()`);
+    await sleep(300);
+    const cardDoc = await c.getDoc();
+    const cn = cardDoc.slides[0].nodes;
+    const grp = cn.find((n) => n.type === 'group');
+    const bg = cn.find((n) => n.type === 'shape');
+    const tx = cn.find((n) => n.type === 'text' && n.id !== 'SRC');
+    check('W-90 卡片粘贴 → 一步生成圆角矩形底 + 文本框 + 编组',
+      cn.length === 4 && !!grp && !!bg && !!tx &&
+      bg.shape === 'roundRect' && bg.parentId === grp.id &&
+      tx.parentId === grp.id && tx.runs[0].t === '卡片内容' &&
+      grp.children.length === 2,
+      { len: cn.length, grp: grp && grp.children, bg: bg && { shape: bg.shape, fill: bg.fill }, tx: tx && tx.runs });
   });
 }

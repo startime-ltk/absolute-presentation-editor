@@ -20,7 +20,9 @@ export default function CommentsPanel() {
   const [draft, setDraft] = useState('');
   const [replyDraft, setReplyDraft] = useState('');
   const [replyingId, setReplyingId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | 'unresolved'>('all');
   const comments = slide?.comments ?? [];
+  const visible = filter === 'all' ? comments : comments.filter((c) => c.resolved !== true);
 
   const commit = (nextComments: SlideComment[]): void => {
     const state = useDocStore.getState();
@@ -78,16 +80,34 @@ export default function CommentsPanel() {
       <div className="comments-head">
         <span className="comments-title">批注 · 当前幻灯片</span>
         <span className="comments-hint" data-comments-count="true">
-          {comments.length} 条
+          {visible.length} / {comments.length} 条
         </span>
       </div>
+      <div className="comments-filter" data-comment-filter-row="true">
+        <button
+          type="button"
+          className={filter === 'all' ? 'seg seg--on' : 'seg'}
+          data-comment-filter="all"
+          onClick={() => setFilter('all')}
+        >
+          全部
+        </button>
+        <button
+          type="button"
+          className={filter === 'unresolved' ? 'seg seg--on' : 'seg'}
+          data-comment-filter="unresolved"
+          onClick={() => setFilter('unresolved')}
+        >
+          仅未解决
+        </button>
+      </div>
       <div className="comments-list">
-        {comments.length === 0 ? (
+        {visible.length === 0 ? (
           <div className="comments-empty" data-comments-empty="true">
-            还没有批注
+            {filter === 'unresolved' && comments.length > 0 ? '没有未解决的批注' : '还没有批注'}
           </div>
         ) : (
-          comments.map((c) => (
+          visible.map((c) => (
             <div
               key={c.id}
               className={c.resolved ? 'comment-item comment-item--resolved' : 'comment-item'}

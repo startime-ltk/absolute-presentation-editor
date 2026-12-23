@@ -115,7 +115,9 @@ export interface TextEditorProps {
 export default function TextEditor({ node, theme }: TextEditorProps) {
   const editorRef = useRef<HTMLDivElement | null>(null);
   const updateNode = useDocStore((state) => state.updateNode);
+  const pasteCard = useDocStore((state) => state.pasteCard);
   const stopEdit = useUiStore((state) => state.stopEdit);
+  const select = useUiStore((state) => state.select);
 
   // 只在挂载时写一次内容，并把光标落到末尾。之后 React 不再碰这个节点的文本。
   useEffect(() => {
@@ -167,6 +169,15 @@ export default function TextEditor({ node, theme }: TextEditorProps) {
       ? parseHtmlRuns(html)
       : textToRuns(plain);
     if (runs.length === 0) return;
+    // v3.20.0：Ctrl+Shift+V → 形状底 + 文本框 + 编组，一次粘贴成卡片（一步撤销）。
+    // React 的 ClipboardEvent 类型未声明修饰键，运行时由原生事件提供。
+    const mod = event.nativeEvent as unknown as { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean };
+    if ((mod.ctrlKey || mod.metaKey) && mod.shiftKey) {
+      const gid = pasteCard(runs, node.box);
+      stopEdit();
+      if (gid) select(gid);
+      return;
+    }
     updateNode(node.id, { runs });
     refill(runsToText(runs));
   };

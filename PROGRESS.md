@@ -1539,3 +1539,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #2 动画预览：Inspector「本页动画」折叠块内「预览动画 / 预览切换」，重播 .ape-anim 与 SLIDE_TRANSITION_CSS 映射的 ape-transit（不写文档），W-86
 - #3 文本渐变 / 文字描边：TextRun 扩 gradient [from,to] / stroke / strokeWidth，NodeView 导出 runStyle 由 renderHTML 复用（编辑器与导出同一份样式），TextSection「文字效果」折叠块，W-87
 - e2e 478/478 全绿；tsc 0 / electron tsc 0
+
+**八十三节 · v3.20.0 功能深度第八波（2026-12-23）**
+
+- #1 批注筛选：CommentsPanel 加「全部 / 仅未解决」切换（data-comment-filter），计数显「可见 / 总数」，W-88
+- #2 切换效果缩略图预览：TransitionMiniPreview（160×90 mini 画布按当前页节点比例缩略，注入 SLIDE_TRANSITION_CSS 映射 .trans-mini-slide，换切换或点击即重播，不写文档），W-89
+- #3 卡片粘贴：docStore.pasteCard 一步插入圆角矩形底 + 文本框 + 编组；TextEditor onPaste 在 Ctrl+Shift+V 时触发（React ClipboardEvent 类型未声明修饰键，走 nativeEvent 断言），W-90
+- e2e 481/481 全绿；tsc 0 / electron tsc 0

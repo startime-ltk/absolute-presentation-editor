@@ -22,7 +22,7 @@
  */
 
 import { create } from 'zustand';
-import type { Box, Doc, ID, Node, Slide, Theme } from '../model/types';
+import type { Box, Doc, ID, Node, Slide, TextRun, Theme } from '../model/types';
 import { evalCellFormula } from '../model/formula';
 import { normalizeDoc } from '../model/serialize';
 import type { AlignMode, BatchStylePatch, CellRange, LayerMove, NodeMove, NodePatch, StyleSnapshot, TableCellPatch, TableCellTarget, TextMatch, ZMove } from '../model/ops';
@@ -340,6 +340,8 @@ export interface DocStore extends SlideHost {
   duplicateSlide: (id: ID) => void;
   /** 改文档标题（空标题视为取消，不写入）。进撤销栈。 */
   setTitle: (title: string) => void;
+  /** v3.20.0：卡片粘贴 —— 一步插入圆角矩形底 + 文本框 + 编组（矩形底 + 文本一次到位）。 */
+  pasteCard: (runs: TextRun[], at?: Box) => ID | null;
   /** v3.18.0：改画布尺寸（page.w/h）。scaleElements=true 时节点 box / 字号 / 表格列宽按比例缩放。 */
   setPageSize: (w: number, h: number, scaleElements?: boolean) => void;
   /**
@@ -915,6 +917,28 @@ const findNodeAnywhere = (doc: Doc, id: ID): Node | undefined => {
         },
         state.currentSlideId,
       );
+    },
+
+    pasteCard: (runs, at) => {
+      const state = get();
+      const found = state.doc.slides.find((s) => s.id === state.currentSlideId);
+      if (!found) return null;
+      const W = 360;
+      const H = 140;
+      const x = at ? Math.round(at.x) : Math.round((state.doc.page.w - W) / 2);
+      const y = at ? Math.round(at.y) : Math.round((state.doc.page.h - H) / 2);
+      const card = { x, y, w: W, h: H };
+      const shape = createShapeNode(card, 'roundRect');
+      shape.fill = '#e6f4f7';
+      shape.radius = 12;
+      const text = createTextNode({ x: x + 18, y: y + 18, w: W - 36, h: H - 36 });
+      text.runs = runs.length > 0 ? runs : [{ t: '' }];
+      text.style = { ...text.style, size: 18 };
+      const group = createGroupNode(card, [shape.id, text.id]);
+      shape.parentId = group.id;
+      text.parentId = group.id;
+      applySlide((s) => ({ ...s, nodes: [...s.nodes, shape, text, group] }));
+      return group.id;
     },
 
     setPageSize: (w, h, scaleElements = false) => {
