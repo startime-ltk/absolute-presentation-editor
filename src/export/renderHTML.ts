@@ -337,6 +337,13 @@ const renderText = (node: TextNode, theme: Theme): string => {
 };
 
 /** 形状：填充 + 圆角（ellipse → 50%）+ clip-path（形状库全部字面量）+ 可选描边。 */
+/** v3.17.0：对象阴影预设 → CSS box-shadow。 */
+const SHADOW_CSS: Record<string, string> = {
+  sm: '0 1px 3px rgba(0,0,0,0.18)',
+  md: '0 4px 12px rgba(0,0,0,0.22)',
+  lg: '0 10px 28px rgba(0,0,0,0.28)',
+};
+
 const renderShape = (node: ShapeNode, theme: Theme): string => {
   const stroke = node.stroke;
   const strokeWidth = node.strokeWidth === undefined ? 1 : node.strokeWidth;
@@ -347,7 +354,9 @@ const renderShape = (node: ShapeNode, theme: Theme): string => {
     width: '100%',
     height: '100%',
     boxSizing: 'border-box',
-    background: resolveColor(node.fill, theme),
+    background: node.gradient
+      ? `linear-gradient(135deg, ${resolveColor(node.gradient.from, theme)}, ${resolveColor(node.gradient.to, theme)})`
+      : resolveColor(node.fill, theme),
     borderRadius: node.shape === 'ellipse' ? '50%' : node.radius === undefined ? 0 : node.radius,
   };
   const clip = shapeClipPath(node.shape);
@@ -580,6 +589,7 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
     zIndex: index,
     userSelect: 'text',
     WebkitUserSelect: 'text',
+    ...(node.shadow ? { boxShadow: SHADOW_CSS[node.shadow] } : {}),
     ...(node.anim ? {
       animationDuration: node.animDuration === undefined ? undefined : `${node.animDuration}ms`,
       animationDelay: node.animDelay === undefined ? undefined : `${node.animDelay}ms`,
@@ -609,7 +619,7 @@ const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOption
     .filter((html) => html.length > 0)
     .join('');
   const style: CSSProperties = { background };
-  const className = index === 0 ? 'ape-slide is-active' : 'ape-slide';
+  const className = index === 0 && slide.hidden !== true ? 'ape-slide is-active' : 'ape-slide';
   /**
    * 节点外面套一层 .ape-slide-stage（S13-P2）：
    * - 屏幕态：100% 铺满，节点仍是绝对定位，坐标不受影响（导出与编辑器仍然逐像素一致）；
@@ -649,7 +659,8 @@ const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOption
   // GAP1C：页切换效果（可选，默认没有 data-transition → 走 .ape-slide.is-active 的默认淡入）。
   const transition = slide.transition === 'fade' || slide.transition === 'slide' ? slide.transition : null;
   const transAttr = transition === null ? '' : ` data-transition="${transition}"`;
-  return `<section class="${className}" data-index="${index}"${transAttr}${styleAttr(style)}>${watermarkHtml}${stage}${masterChromeHtml}${pageNo}</section>`;
+  const hiddenAttr = slide.hidden === true ? ' data-hidden="true"' : '';
+  return `<section class="${className}" data-index="${index}"${transAttr}${hiddenAttr}${styleAttr(style)}>${watermarkHtml}${stage}${masterChromeHtml}${pageNo}</section>`;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

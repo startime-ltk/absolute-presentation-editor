@@ -112,6 +112,25 @@ export default function Inspector() {
   };
 
   /**
+   * v3.17.0：隐藏幻灯片（放映时跳过）。Slide.hidden 走 replaceDoc 一步撤销。
+   */
+  const setSlideHidden = (value: boolean): void => {
+    const state = useDocStore.getState();
+    const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
+    if (!current) return;
+    const next: Slide = { ...current };
+    if (value) next.hidden = true;
+    else delete next.hidden;
+    const slides = state.doc.slides.map((s) => (s.id === current.id ? next : s));
+    replaceDoc({
+      ...state.doc,
+      meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      slides,
+    });
+    setCurrentSlide(current.id);
+  };
+
+  /**
    * GAP2C-P2：当前页节名。Slide.section 没有 store action → replaceDoc 整文档替换（applyDoc 一步撤销），
    * 再把 currentSlideId 还原到当前页（replaceDoc 会把它设到 slides[0]）。空字符串 = 无节（删掉字段）。
    */
@@ -338,6 +357,17 @@ export default function Inspector() {
           <summary className="insp-title">版式</summary>
           <div className="insp-note" data-layout-name="true">
             {slide?.layout ?? '未套用版式'} · 占位符 {slide?.nodes.filter((n) => n.placeholder).length ?? 0} 个
+          </div>
+          {/* v3.17.0：隐藏幻灯片（放映时跳过）—— 折叠块内，不挤走主题预设 */}
+          <div className="seg-row">
+            <button
+              type="button"
+              className={slide?.hidden ? 'seg seg--on' : 'seg'}
+              data-slide-hidden="true"
+              onClick={() => setSlideHidden(slide?.hidden !== true)}
+            >
+              {slide?.hidden ? '已隐藏（放映跳过）' : '显示中'}
+            </button>
           </div>
         </details>
         {/* GAP1F：文档级母版（页脚 / 页码 / 水印），所有页自动显示。改值走 replaceDoc，一步撤销。 */}
@@ -678,6 +708,27 @@ export default function Inspector() {
           >
             重命名
           </button>
+        </div>
+      </details>
+
+      {/* v3.17.0：对象效果 —— 阴影预设 */}
+      <details className="insp-section anim-ext-details" data-node-effects="true">
+        <summary className="insp-title">对象效果</summary>
+        <div className="field-row">
+          <span className="field-label">阴影</span>
+          <div className="seg-row">
+            {([['none', '无'], ['sm', '轻'], ['md', '中'], ['lg', '重']] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={(single.shadow ?? 'none') === id ? 'seg seg--on' : 'seg'}
+                data-node-shadow={id}
+                onClick={() => patch({ shadow: id === 'none' ? undefined : id })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </details>
 

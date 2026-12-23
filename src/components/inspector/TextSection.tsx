@@ -118,6 +118,24 @@ export default function TextSection({ node, theme, onStyle }: TextSectionProps) 
           onChange={(e) => onStyle({ fontFamily: e.target.value.trim() || undefined })}
         />
       </div>
+
+      {/* v3.17.0：文本框自动适应 / 内边距 */}
+      <div className="field-row" data-text-fit="true">
+        <span className="field-label">自动适应</span>
+        <div className="seg-row">
+          <button
+            type="button"
+            className={node.style.autofit ? 'seg seg--on' : 'seg'}
+            data-text-autofit="true"
+            onClick={() => onStyle({ autofit: node.style.autofit ? undefined : true })}
+          >
+            {node.style.autofit ? '开' : '关'}
+          </button>
+        </div>
+      </div>
+      <div className="grid2">
+        <NumField label="内边距" value={node.style.padding ?? 0} min={0} dataName="text-padding" onCommit={(v) => onStyle({ padding: v })} />
+      </div>
     </div>
   );
 }

@@ -68,6 +68,53 @@ export default function ShapeSection({ node, theme, onPatch }: ShapeSectionProps
           <NumField label="粗" value={node.strokeWidth ?? 2} min={0} onCommit={(v) => onPatch({ strokeWidth: v })} />
         ) : null}
       </div>
+      {/* v3.17.0：渐变填充 */}
+      <details className="anim-ext-details" data-shape-gradient="true">
+        <summary className="insp-title">渐变填充</summary>
+        <div className="field-row">
+          <span className="field-label">渐变</span>
+          <div className="seg-row">
+            <button
+              type="button"
+              className={node.gradient ? 'seg seg--on' : 'seg'}
+              data-shape-gradient-toggle="true"
+              onClick={() =>
+                onPatch(
+                  node.gradient
+                    ? { gradient: undefined }
+                    : { gradient: { from: node.fill || '@accent', to: '@muted' } },
+                )
+              }
+            >
+              {node.gradient ? '开' : '关'}
+            </button>
+          </div>
+        </div>
+        {node.gradient ? (
+          <div className="grid2">
+            <div className="field-row">
+              <span className="field-label">起始色</span>
+              <input
+                type="color"
+                className="color-input"
+                data-shape-gradient-from="true"
+                value={resolvePanelColor(node.gradient.from, theme)}
+                onChange={(e) => onPatch({ gradient: { ...node.gradient!, from: e.target.value } })}
+              />
+            </div>
+            <div className="field-row">
+              <span className="field-label">结束色</span>
+              <input
+                type="color"
+                className="color-input"
+                data-shape-gradient-to="true"
+                value={resolvePanelColor(node.gradient.to, theme)}
+                onChange={(e) => onPatch({ gradient: { ...node.gradient!, to: e.target.value } })}
+              />
+            </div>
+          </div>
+        ) : null}
+      </details>
     </div>
   );
 }

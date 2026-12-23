@@ -32,6 +32,13 @@ import { cellRangeOf, normalizeCellRange, tableCellGrid } from '../model/ops';
 import { resolveCellFill } from '../model/conditionalFormat';
 import { formulaRefs } from '../model/formula';
 
+/** v3.17.0：对象阴影预设 → CSS box-shadow。 */
+const SHADOW_CSS: Record<string, string> = {
+  sm: '0 1px 3px rgba(0,0,0,0.18)',
+  md: '0 4px 12px rgba(0,0,0,0.22)',
+  lg: '0 10px 28px rgba(0,0,0,0.28)',
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 形状库（GAP1A）：shape 字面量 → CSS clip-path
 //
@@ -257,8 +264,17 @@ export const textBoxStyle = (node: TextNode, theme: Theme = DEFAULT_THEME): CSSP
   const decorations: string[] = [];
   if (style.underline) decorations.push('underline');
   if (style.strike) decorations.push('line-through');
+  /** v3.17.0：文本框自动适应 —— 文字量估算超过框面积时按比例缩字号（下限 6）。 */
+  const fontSize = (() => {
+    if (!style.autofit) return style.size;
+    const chars = node.runs.reduce((n, r) => n + r.t.length, 0) || 1;
+    const area = Math.max(1, node.box.w * node.box.h);
+    const need = chars * style.size * style.size * 1.2;
+    if (need <= area) return style.size;
+    return Math.max(6, Math.floor(style.size * Math.sqrt(area / need)));
+  })();
   return {
-    fontSize: style.size,
+    fontSize,
     lineHeight: style.lineHeight,
     fontWeight: style.bold ? 700 : 400,
     fontStyle: style.italic ? 'italic' : 'normal',
@@ -267,7 +283,7 @@ export const textBoxStyle = (node: TextNode, theme: Theme = DEFAULT_THEME): CSSP
     letterSpacing: style.letterSpacing ?? 0,
     textDecoration: decorations.length > 0 ? decorations.join(' ') : undefined,
     fontFamily: style.fontFamily,
-    padding: 0,
+    padding: style.padding ?? 0,
     // 段落缩进 / 段前段后（APE 深度）
     textIndent: style.indent ? Math.min(style.size * 2, style.indent) : style.bullet ? style.size : undefined,
     paddingLeft: style.indent ? style.indent : style.bullet || style.numbered ? style.size * 1.6 : undefined,
@@ -878,7 +894,9 @@ function ShapeContent({ node, theme }: { node: ShapeNode; theme: Theme }) {
     width: '100%',
     height: '100%',
     boxSizing: 'border-box',
-    background: resolveColor(node.fill, theme),
+    background: node.gradient
+      ? `linear-gradient(135deg, ${resolveColor(node.gradient.from, theme)}, ${resolveColor(node.gradient.to, theme)})`
+      : resolveColor(node.fill, theme),
     borderRadius: node.shape === 'ellipse' ? '50%' : node.radius === undefined ? 0 : node.radius,
   };
   const clip = shapeClipPath(node.shape);
@@ -1453,6 +1471,7 @@ export default function NodeView({
     opacity: node.opacity === undefined ? 1 : node.opacity,
     zIndex: index,
     userSelect: 'none',
+    ...(node.shadow ? { boxShadow: SHADOW_CSS[node.shadow] } : {}),
     ...(node.anim ? {
       animationDuration: node.animDuration === undefined ? undefined : `${node.animDuration}ms`,
       animationDelay: node.animDelay === undefined ? undefined : `${node.animDelay}ms`,

@@ -237,6 +237,7 @@ interface BaseFields {
   hidden?: boolean;
   name?: string;
   opacity?: number;
+  shadow?: 'sm' | 'md' | 'lg';
   anim?: 'fadeIn' | 'slideUp' | 'zoomIn'
     | 'flyIn' | 'wipeIn' | 'bounceIn' | 'spinIn' | 'dropIn'
     | 'pulse' | 'shake' | 'grow' | 'bounce'
@@ -269,6 +270,8 @@ const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields 
   }
   const opacity = finiteNum(src.opacity);
   if (opacity !== undefined) out.opacity = clamp01(opacity);
+  const shadow = oneOfOptional(src.shadow, ['sm', 'md', 'lg'] as const);
+  if (shadow !== undefined) out.shadow = shadow;
   // GAP1C：进场动画是可选字段，非法值当没写；旧节点没有该字段保持 undefined。
   const anim = oneOfOptional(src.anim, ANIMS);
   if (anim !== undefined) out.anim = anim;
@@ -319,6 +322,11 @@ const normalizeTextStyle = (raw: unknown): TextNode['style'] => {
   if (typeof src.fontFamily === 'string' && src.fontFamily.trim().length > 0) {
     style.fontFamily = src.fontFamily.trim().slice(0, 120);
   }
+  // v3.17.0：文本框自动适应 / 内边距
+  const autofit = bool(src.autofit);
+  if (autofit !== undefined) style.autofit = autofit;
+  const padding = finiteNum(src.padding);
+  if (padding !== undefined) style.padding = Math.max(0, padding);
   return style;
 };
 
@@ -404,6 +412,13 @@ const normalizeNode = (raw: unknown): Node | null => {
       if (strokeWidth !== undefined) node.strokeWidth = Math.max(0, strokeWidth);
       const radius = finiteNum(raw.radius);
       if (radius !== undefined) node.radius = Math.max(0, radius);
+      // v3.17.0：渐变填充
+      if (isObj(raw.gradient)) {
+        const g = raw.gradient as Record<string, unknown>;
+        if (typeof g.from === 'string' && typeof g.to === 'string') {
+          node.gradient = { from: g.from, to: g.to };
+        }
+      }
       return node;
     }
     case 'line': {
@@ -565,6 +580,8 @@ const normalizeSlide = (raw: unknown): Slide | null => {
   // GAP1C：页切换效果可选；非法值当没写。
   const transition = oneOfOptional(raw.transition, TRANSITIONS);
   if (transition !== undefined) slide.transition = transition;
+  // v3.17.0：隐藏幻灯片（放映时跳过）。
+  if (raw.hidden === true) slide.hidden = true;
   // GAP2C：节名可选；只有非空字符串才写入（空串 = 无节，旧文档没有该字段保持 undefined）。
   if (typeof raw.section === 'string' && raw.section.length > 0) slide.section = raw.section;
   if (typeof raw.layout === 'string' && raw.layout.length > 0) slide.layout = raw.layout;

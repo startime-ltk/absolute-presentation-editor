@@ -27,6 +27,8 @@ export interface BaseNode {
   /** v3.13.1：复用块实例所属块 id（一处改处处同步）。 */
   blockId?: string;
   opacity?: number;
+  /** v3.17.0：对象阴影预设（sm/md/lg）。 */
+  shadow?: 'sm' | 'md' | 'lg';
   /**
    * 进场 / 强调 / 退出动画（可选，默认无）。
    * 原有 3 种（fadeIn/slideUp/zoomIn）保持兼容；v3.5 按演示需求扩展为三类共 16 种。
@@ -70,6 +72,10 @@ export interface TextNode extends BaseNode {
     spaceAfter?: number;    // 段后像素
     letterSpacing?: number; // 字距像素
     fontFamily?: string;    // 字体族（默认继承主题）
+    /** v3.17.0：文本框自动适应（文字溢出时自动缩字号）。 */
+    autofit?: boolean;
+    /** v3.17.0：文本框内边距（像素）。 */
+    padding?: number;
   };
 }
 
@@ -98,6 +104,8 @@ export interface ShapeNode extends BaseNode {
   stroke?: string;
   strokeWidth?: number;
   radius?: number;
+  /** v3.17.0：渐变填充（覆盖 fill 的纯色）。 */
+  gradient?: { from: string; to: string };
 }
 
 export interface LineNode extends BaseNode {
@@ -188,6 +196,7 @@ export interface Slide {
   rehearsalMs?: number;            // GAP3B：排练计时（该页排练耗时，毫秒；可选，只有正数才落盘）
   comments?: SlideComment[];       // GAP3D：批注 / 评论（可选；旧文档没有该字段照常打开）
   layout?: string;                 // v3.6：本页采用的版式（cover/title-content/...）；可选
+  hidden?: boolean;                // v3.17.0：隐藏幻灯片（放映时跳过）
 }
 
 /** GAP3D：幻灯片批注（一条文本评论）。 */

@@ -1510,3 +1510,18 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #4 图片滤镜/边框/圆角预设：ImageNode filter/borderWidth/borderColor + NodeView/renderHTML 同步 + ImageSection 预设块，W-74
 - #5 两文档对比：compareDocs + ComparePanel .ape 文件选择（file input → normalizeDoc → 跨文档差异行），W-75
 - e2e 466/466 全绿，tsc 0 / electron tsc 0
+
+**七十九节 · 文档账回填到 v3.16.0（2026-12-23）**
+
+- README 进度表补 v3.6→v3.16.0 十二行 + 标题改 v3.16.0 + e2e 数 435→466
+- BACKLOG 新增第九节（v3.16.0 后回归整理）：第八节「仍待做」5 项在 v3.10–v3.11 已完成，回填；仍待做=跨浏览器实测 / OLE 导入 / 复杂动画时间轴
+- docs/功能地图.md 加「十一、v3.6–v3.16 新增」+ 头部改 v3.16.0
+
+**八十节 · v3.17.0 功能深度第五波（2026-12-23）**
+
+- #1 对象阴影预设：BaseNode.shadow sm/md/lg → NodeView rootStyle + renderHTML boxShadow；Inspector「对象效果」data-node-shadow，W-76
+- #2 形状渐变填充：ShapeNode.gradient {from,to} → linear-gradient(135deg)；ShapeSection data-shape-gradient，W-77
+- #3 隐藏幻灯片：Slide.hidden → Inspector 折叠块 data-slide-hidden + renderSlide data-hidden + runtime 过滤，W-78
+- #4 文本框自动适应：TextStyle.autofit → textBoxStyle 按字数/面积缩字号（下限 6）；TextSection data-text-autofit，W-79
+- #5 文本框内边距：TextStyle.padding → textBoxStyle padding；NumField dataName='text-padding'，W-80
+- e2e 471/471 全绿；tsc 0 / electron tsc 0

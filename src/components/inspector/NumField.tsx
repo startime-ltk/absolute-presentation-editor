@@ -39,9 +39,11 @@ export interface NumFieldProps {
   min?: number;
   decimals?: number;
   onCommit: (next: number) => void;
+  /** v3.17.0：可选 data 名（e2e 定位用）。 */
+  dataName?: string;
 }
 
-export function NumField({ label, value, min, decimals = 0, onCommit }: NumFieldProps) {
+export function NumField({ label, value, min, decimals = 0, onCommit, dataName }: NumFieldProps) {
   const fmt = (v: number): string => (decimals > 0 ? v.toFixed(decimals) : String(Math.round(v)));
   const [draft, setDraft] = useState<string>(() => fmt(value));
   const [focused, setFocused] = useState<boolean>(false);
@@ -73,6 +75,7 @@ export function NumField({ label, value, min, decimals = 0, onCommit }: NumField
       <input
         type="number"
         className="num-input"
+        data-numfield={dataName}
         value={draft}
         step={decimals > 0 ? 0.1 : 1}
         onFocus={() => setFocused(true)}

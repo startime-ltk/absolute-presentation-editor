@@ -52,7 +52,11 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
 
   var list = deck.querySelectorAll('.ape-slide');
   var slides = [];
-  for (var n = 0; n < list.length; n += 1) slides.push(list[n]);
+  for (var n = 0; n < list.length; n += 1) {
+    /* v3.17.0：隐藏幻灯片（data-hidden）不参与放映队列 */
+    if (list[n].getAttribute('data-hidden') === 'true') continue;
+    slides.push(list[n]);
+  }
 
   var hud = document.querySelector('.ape-hud');
   var warn = document.getElementById('ape-warn');

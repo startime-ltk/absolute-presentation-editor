@@ -916,5 +916,66 @@ export async function runWpsDeep(c) {
     check('W-75 两文档对比 → 读 .ape 文件并列出跨文档差异', cdv.rows >= 2 && !!cdv.name, cdv);
     await c.key('Escape', 'Escape', 27);
     await sleep(150);
+
+    // ── 功能深度第五波（v3.17.0）──────────────────────────────────────────
+    await c.loadDoc(docOf([shape('SH1', 100, 100, 200, 120, '@accent')]));
+    await sleep(250);
+    const shPos = await centerOf(c, 'SH1');
+    await c.clickAt(shPos.x, shPos.y);
+    await sleep(200);
+    await c.eval(`(()=>{const d=document.querySelector('[data-node-effects]');if(d)d.open=true})()`);
+    await c.eval(`document.querySelector('[data-node-shadow="md"]').click()`);
+    await sleep(250);
+    const shDoc2 = await c.getDoc();
+    const shHtml = await c.exportHtml('[data-export="true"]');
+    check('W-76 对象阴影预设 → shadow 落盘 + 导出含 box-shadow',
+      shDoc2.slides[0].nodes[0].shadow === 'md' && shHtml.includes('box-shadow'),
+      { shadow: shDoc2.slides[0].nodes[0].shadow });
+
+    await c.loadDoc(docOf([shape('GR1', 100, 100, 200, 120, '@accent')]));
+    await sleep(250);
+    const grPos = await centerOf(c, 'GR1');
+    await c.clickAt(grPos.x, grPos.y);
+    await sleep(200);
+    await c.eval(`(()=>{const d=document.querySelector('[data-shape-gradient]');if(d)d.open=true})()`);
+    await c.eval(`document.querySelector('[data-shape-gradient-toggle]').click()`);
+    await sleep(250);
+    const grDoc = await c.getDoc();
+    const grHtml = await c.exportHtml('[data-export="true"]');
+    check('W-77 形状渐变填充 → gradient 落盘 + 导出含 linear-gradient',
+      !!grDoc.slides[0].nodes[0].gradient && grHtml.includes('linear-gradient(135deg'),
+      grDoc.slides[0].nodes[0].gradient);
+
+    await c.loadDoc(docOfSlides([slide('HDA', [textNode('HDA1', 100, 100, 300, 80, '隐藏页')]), slide('HDB', [textNode('HDB1', 100, 100, 300, 80, '正常页')])]));
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-slide-hidden="true"]').click()`);
+    await sleep(250);
+    const hdDoc = await c.getDoc();
+    const hdHtml = await c.exportHtml('[data-export="true"]');
+    check('W-78 隐藏幻灯片 → slide.hidden 落盘 + 导出 data-hidden 且 runtime 过滤',
+      hdDoc.slides[0].hidden === true && hdHtml.includes('data-hidden="true"') && hdHtml.includes("getAttribute('data-hidden')"),
+      { hidden: hdDoc.slides[0].hidden });
+
+    const afText = '很长的一段文字'.repeat(12);
+    await c.loadDoc(docOf([textNode('AF1', 100, 100, 200, 60, afText, 24)]));
+    await sleep(250);
+    const afPos = await centerOf(c, 'AF1');
+    await c.clickAt(afPos.x, afPos.y);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-text-autofit="true"]').click()`);
+    await sleep(300);
+    const afDoc = await c.getDoc();
+    const afFs = await c.eval(`(() => { const el = Array.from(document.querySelectorAll('[data-node-id="AF1"] div')).find(d => d.style.fontSize); return el ? el.style.fontSize : null; })()`);
+    check('W-79 文本框自动适应 → autofit 落盘且字号缩小',
+      afDoc.slides[0].nodes[0].style.autofit === true && afFs !== null && parseFloat(afFs) < 24,
+      { afFs, autofit: afDoc.slides[0].nodes[0].style.autofit });
+
+    await c.eval(`(() => { const el = document.querySelector('[data-numfield="text-padding"]'); if (!el) return false; el.focus(); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '12'); el.dispatchEvent(new Event('input', { bubbles: true })); el.blur(); return true; })()`);
+    await sleep(300);
+    const padDoc = await c.getDoc();
+    const padVal = await c.eval(`(() => { const el = Array.from(document.querySelectorAll('[data-node-id="AF1"] div')).find(d => d.style.padding); return el ? el.style.padding : null; })()`);
+    check('W-80 文本框内边距 → padding 落盘 + 样式生效',
+      padDoc.slides[0].nodes[0].style.padding === 12 && padVal !== null && padVal.includes('12px'),
+      { padding: padDoc.slides[0].nodes[0].style.padding, padVal });
   });
 }
