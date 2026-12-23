@@ -4,6 +4,8 @@
  * 契约：`Slide.comments?: SlideComment[]`（可选；旧文档没有该字段照常打开）。
  * 面板开关由 App 状态栏的 `data-toggle-comments` 按钮控制；列表绑定当前 slide 的 comments。
  * 增删走 replaceDoc（applyDoc 一步撤销）→ setCurrentSlide 还原当前页。
+ *
+ * v3.19.0：支持每条批注的回复列表 + 已解决标记。
  */
 import { useState } from 'react';
 import { useDocStore } from '../store/docStore';
@@ -16,6 +18,8 @@ export default function CommentsPanel() {
   const slideId = useDocStore((s) => s.currentSlideId);
   const slide = useDocStore((s) => s.doc.slides.find((x) => x.id === s.currentSlideId));
   const [draft, setDraft] = useState('');
+  const [replyDraft, setReplyDraft] = useState('');
+  const [replyingId, setReplyingId] = useState<string | null>(null);
   const comments = slide?.comments ?? [];
 
   const commit = (nextComments: SlideComment[]): void => {
@@ -42,6 +46,31 @@ export default function CommentsPanel() {
 
   const removeComment = (id: string): void => {
     commit(comments.filter((c) => c.id !== id));
+    if (replyingId === id) setReplyingId(null);
+  };
+
+  const toggleResolved = (id: string): void => {
+    commit(comments.map((c) => (c.id === id ? { ...c, resolved: c.resolved !== true } : c)));
+  };
+
+  const addReply = (id: string): void => {
+    const text = replyDraft.trim();
+    if (text.length === 0) return;
+    commit(
+      comments.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              replies: [
+                ...(c.replies ?? []),
+                { id: newCommentId(), text, created: new Date().toISOString() },
+              ],
+            }
+          : c,
+      ),
+    );
+    setReplyDraft('');
+    setReplyingId(null);
   };
 
   return (
@@ -59,17 +88,80 @@ export default function CommentsPanel() {
           </div>
         ) : (
           comments.map((c) => (
-            <div key={c.id} className="comment-item" data-comment-item="true" data-comment-id={c.id}>
-              <span className="comment-text">{c.text}</span>
-              <button
-                type="button"
-                className="comment-del"
-                data-comment-del={c.id}
-                title="删除此批注"
-                onClick={() => removeComment(c.id)}
-              >
-                ×
-              </button>
+            <div
+              key={c.id}
+              className={c.resolved ? 'comment-item comment-item--resolved' : 'comment-item'}
+              data-comment-item="true"
+              data-comment-id={c.id}
+              data-resolved={c.resolved ? 'true' : undefined}
+            >
+              <div className="comment-row">
+                <span className="comment-text">{c.text}</span>
+                <button
+                  type="button"
+                  className="comment-mini"
+                  data-comment-resolve={c.id}
+                  title={c.resolved ? '重新打开' : '标记已解决'}
+                  onClick={() => toggleResolved(c.id)}
+                >
+                  {c.resolved ? '重开' : '解决'}
+                </button>
+                <button
+                  type="button"
+                  className="comment-mini"
+                  data-comment-reply={c.id}
+                  title="回复此批注"
+                  onClick={() => {
+                    setReplyingId(replyingId === c.id ? null : c.id);
+                    setReplyDraft('');
+                  }}
+                >
+                  回复
+                </button>
+                <button
+                  type="button"
+                  className="comment-del"
+                  data-comment-del={c.id}
+                  title="删除此批注"
+                  onClick={() => removeComment(c.id)}
+                >
+                  ×
+                </button>
+              </div>
+              {c.replies && c.replies.length > 0 ? (
+                <div className="comment-replies" data-comment-replies={c.id}>
+                  {c.replies.map((r) => (
+                    <div key={r.id} className="comment-reply" data-comment-reply-item="true">
+                      {r.text}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {replyingId === c.id ? (
+                <div className="comment-reply-add">
+                  <input
+                    className="comments-input"
+                    data-comment-reply-input="true"
+                    value={replyDraft}
+                    placeholder="回复这条批注…"
+                    onChange={(e) => setReplyDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addReply(c.id);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="comments-add-btn"
+                    data-comment-reply-add="true"
+                    onClick={() => addReply(c.id)}
+                  >
+                    回复
+                  </button>
+                </div>
+              ) : null}
             </div>
           ))
         )}

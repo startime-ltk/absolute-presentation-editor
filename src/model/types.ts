@@ -13,6 +13,11 @@ export interface TextRun {
   b?: boolean;         // 粗体
   i?: boolean;         // 斜体
   color?: string;      // 颜色，可为主题引用 "@text"
+  /** v3.19.0：渐变填充（起止两色），覆盖 color。 */
+  gradient?: [string, string];
+  /** v3.19.0：文字描边颜色与宽度。 */
+  stroke?: string;
+  strokeWidth?: number;
 }
 
 export interface BaseNode {
@@ -202,10 +207,20 @@ export interface Slide {
 }
 
 /** GAP3D：幻灯片批注（一条文本评论）。 */
+export interface SlideCommentReply {
+  id: string;
+  text: string;
+  created?: string;
+}
+
 export interface SlideComment {
   id: string;
   text: string;
   created?: string;
+  /** v3.19.0：回复列表。 */
+  replies?: SlideCommentReply[];
+  /** v3.19.0：已解决标记。 */
+  resolved?: boolean;
 }
 
 export interface Doc {

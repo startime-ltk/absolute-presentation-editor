@@ -3,7 +3,7 @@
  * 从 Inspector.tsx 原样搬出（S8-A，纯搬家，DOM 结构与类名一字未改）。
  */
 
-import type { TextNode, Theme } from '../../model/types';
+import type { TextNode, TextRun, Theme } from '../../model/types';
 import { NumField, resolvePanelColor } from './NumField';
 
 const ALIGN_OPTIONS: ReadonlyArray<{ value: TextNode['style']['align']; label: string }> = [
@@ -16,9 +16,14 @@ export interface TextSectionProps {
   node: TextNode;
   theme: Theme;
   onStyle: (patch: Partial<TextNode['style']>) => void;
+  onRuns?: (runs: TextRun[]) => void;
 }
 
-export default function TextSection({ node, theme, onStyle }: TextSectionProps) {
+export default function TextSection({ node, theme, onStyle, onRuns }: TextSectionProps) {
+  const mapRuns = (fn: (r: TextRun) => TextRun): void => {
+    if (onRuns) onRuns(node.runs.map(fn));
+  };
+  const first = node.runs[0];
   return (
     <div className="insp-section">
       <div className="insp-title">文字</div>
@@ -136,6 +141,67 @@ export default function TextSection({ node, theme, onStyle }: TextSectionProps) 
       <div className="grid2">
         <NumField label="内边距" value={node.style.padding ?? 0} min={0} dataName="text-padding" onCommit={(v) => onStyle({ padding: v })} />
       </div>
+
+      {/* v3.19.0：文字效果 —— 渐变 / 描边（折叠，不占面板高度） */}
+      <details className="anim-ext-details" data-text-effects="true">
+        <summary className="insp-title">文字效果</summary>
+        <div className="field-row">
+          <span className="field-label">渐变</span>
+          <div className="seg-row">
+            <button
+              type="button"
+              className={first?.gradient ? 'seg seg--on' : 'seg'}
+              data-text-gradient-toggle="true"
+              onClick={() => mapRuns((r) => (r.gradient ? { ...r, gradient: undefined } : { ...r, gradient: ['@accent', '@muted'] }))}
+            >
+              {first?.gradient ? '开' : '关'}
+            </button>
+          </div>
+          {first?.gradient ? (
+            <div className="color-field">
+              <input
+                type="color"
+                className="color-input"
+                data-text-gradient-from="true"
+                aria-label="渐变起始色"
+                value={resolvePanelColor(first.gradient[0], theme)}
+                onChange={(e) => mapRuns((r) => ({ ...r, gradient: [e.target.value, r.gradient?.[1] ?? '@muted'] }))}
+              />
+              <input
+                type="color"
+                className="color-input"
+                data-text-gradient-to="true"
+                aria-label="渐变结束色"
+                value={resolvePanelColor(first.gradient[1], theme)}
+                onChange={(e) => mapRuns((r) => ({ ...r, gradient: [r.gradient?.[0] ?? '@accent', e.target.value] }))}
+              />
+            </div>
+          ) : null}
+        </div>
+        <div className="field-row">
+          <span className="field-label">描边</span>
+          <div className="seg-row">
+            <button
+              type="button"
+              className={first?.stroke ? 'seg seg--on' : 'seg'}
+              data-text-stroke-toggle="true"
+              onClick={() => mapRuns((r) => (r.stroke ? { ...r, stroke: undefined, strokeWidth: undefined } : { ...r, stroke: '@text', strokeWidth: 1 }))}
+            >
+              {first?.stroke ? '开' : '关'}
+            </button>
+          </div>
+          {first?.stroke ? (
+            <input
+              type="color"
+              className="color-input"
+              data-text-stroke-color="true"
+              aria-label="描边颜色"
+              value={resolvePanelColor(first.stroke, theme)}
+              onChange={(e) => mapRuns((r) => ({ ...r, stroke: e.target.value }))}
+            />
+          ) : null}
+        </div>
+      </details>
     </div>
   );
 }

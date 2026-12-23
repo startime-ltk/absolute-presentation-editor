@@ -1532,3 +1532,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #2 对象 alt 文本：BaseNode.alt → NodeView aria-label + img alt + renderHTML aria-label / alt；Inspector「图层操作」折叠块内 data-node-alt 输入；W-83
 - #3 版式套用到所有页：TopBar layout 面板 data-layout-all 开关 + applyLayout(layout, all)；W-84
 - e2e 475/475 全绿；tsc 0 / electron tsc 0
+
+**八十二节 · v3.19.0 功能深度第七波（2026-12-23）**
+
+- #1 批注回复 / 已解决：SlideComment 扩 replies / resolved（serialize 逐层归一），CommentsPanel 每条批注下可回复与切换解决态（.comment-item--resolved 划掉），W-85
+- #2 动画预览：Inspector「本页动画」折叠块内「预览动画 / 预览切换」，重播 .ape-anim 与 SLIDE_TRANSITION_CSS 映射的 ape-transit（不写文档），W-86
+- #3 文本渐变 / 文字描边：TextRun 扩 gradient [from,to] / stroke / strokeWidth，NodeView 导出 runStyle 由 renderHTML 复用（编辑器与导出同一份样式），TextSection「文字效果」折叠块，W-87
+- e2e 478/478 全绿；tsc 0 / electron tsc 0

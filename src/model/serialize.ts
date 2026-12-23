@@ -24,6 +24,7 @@ import type {
   ShapeNode,
   Slide,
   SlideComment,
+  SlideCommentReply,
   TableCell,
   TableNode,
   TextNode,
@@ -169,6 +170,16 @@ const normalizeRun = (raw: unknown): TextRun => {
   const i = bool(src.i);
   if (i !== undefined) run.i = i;
   if (typeof src.color === 'string') run.color = src.color;
+  // v3.19.0：渐变填充 + 文字描边
+  if (Array.isArray(src.gradient) && src.gradient.length === 2 &&
+      typeof src.gradient[0] === 'string' && typeof src.gradient[1] === 'string') {
+    run.gradient = [src.gradient[0], src.gradient[1]];
+  }
+  if (typeof src.stroke === 'string' && src.stroke.trim().length > 0) {
+    run.stroke = src.stroke.trim().slice(0, 40);
+    const sw = finiteNum(src.strokeWidth);
+    if (sw !== undefined) run.strokeWidth = Math.max(0, Math.min(8, sw));
+  }
   return run;
 };
 
@@ -599,6 +610,21 @@ const normalizeSlide = (raw: unknown): Slide | null => {
       if (typeof src.text !== 'string' || src.text.trim().length === 0) continue;
       const item: SlideComment = { id: str(src.id, '') || uid('c'), text: src.text };
       if (typeof src.created === 'string' && src.created.length > 0) item.created = src.created;
+      // v3.19.0：回复列表 + 已解决标记
+      if (Array.isArray(src.replies)) {
+        const replies: SlideCommentReply[] = [];
+        for (const r of src.replies) {
+          if (!isObj(r)) continue;
+          const rr = r as Record<string, unknown>;
+          if (typeof rr.text !== 'string' || rr.text.trim().length === 0) continue;
+          const reply: SlideCommentReply = { id: str(rr.id, '') || uid('c'), text: rr.text };
+          if (typeof rr.created === 'string' && rr.created.length > 0) reply.created = rr.created;
+          replies.push(reply);
+        }
+        if (replies.length > 0) item.replies = replies;
+      }
+      const resolved = bool(src.resolved);
+      if (resolved !== undefined) item.resolved = resolved;
       list.push(item);
     }
     if (list.length > 0) slide.comments = list;

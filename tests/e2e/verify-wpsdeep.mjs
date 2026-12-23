@@ -1025,5 +1025,65 @@ export async function runWpsDeep(c) {
       allDoc.slides[0].layout === 'cover' && allDoc.slides[1].layout === 'cover' &&
       allDoc.slides[1].nodes.length === allDoc.slides[0].nodes.length && allDoc.slides[0].nodes.length > 0,
       { a: allDoc.slides[0].layout, b: allDoc.slides[1].layout });
+
+    // ── 功能深度第七波（v3.19.0）──────────────────────────────────────────
+    const cmDoc = docOfSlides([slide('CM1', [textNode('CMT', 100, 100, 300, 80, '待审')])]);
+    cmDoc.slides[0].comments = [{ id: 'c-1', text: '第一条批注' }];
+    await c.loadDoc(cmDoc);
+    await sleep(250);
+    await c.clickSel('[data-toggle-comments="true"]');
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-comment-reply="c-1"]').click()`);
+    await sleep(100);
+    await c.eval(`(() => { const el = document.querySelector('[data-comment-reply-input]'); if (!el) return false; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '已按意见修改'); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`);
+    await sleep(100);
+    await c.eval(`document.querySelector('[data-comment-reply-add]').click()`);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-comment-resolve="c-1"]').click()`);
+    await sleep(250);
+    const cmDoc2 = await c.getDoc();
+    const cm = cmDoc2.slides[0].comments[0];
+    check('W-85 批注回复 + 已解决 → replies / resolved 落盘',
+      cm.replies?.length === 1 && cm.replies[0].text === '已按意见修改' && cm.resolved === true,
+      cm);
+    await c.clickSel('[data-toggle-comments="true"]');
+    await sleep(150);
+
+    const pvDoc = docOf([{ ...textNode('PV1', 100, 100, 300, 80, '预览文本'), anim: 'fadeIn', animDuration: 420 }]);
+    pvDoc.slides[0].transition = 'morph';
+    await c.loadDoc(pvDoc);
+    await sleep(250);
+    await c.eval(`(()=>{const d=document.querySelector('[data-anim-pane]');if(d)d.open=true;return !!d})()`);
+    await c.eval(`document.querySelector('[data-anim-preview]').click()`);
+    await sleep(100);
+    const pv1 = await c.eval(`({
+      preview: document.querySelector('.canvas-page').getAttribute('data-anim-preview'),
+      anim: !!document.querySelector('[data-node-id="PV1"].ape-anim'),
+    })`);
+    await c.eval(`document.querySelector('[data-transition-preview]').click()`);
+    await sleep(100);
+    const pv2 = await c.eval(`({
+      t: document.querySelector('.canvas-page').getAttribute('data-transition-preview'),
+      trans: document.querySelector('.canvas-page').classList.contains('ape-transit'),
+    })`);
+    check('W-86 动画预览 → 对象动画与切换即时重播',
+      !!pv1.preview && pv1.anim && pv2.t === 'morph' && pv2.trans, { pv1, pv2 });
+
+    await c.loadDoc(docOf([textNode('TG1', 100, 100, 400, 80, '渐变描边文字', 32)]));
+    await sleep(250);
+    const tgPos = await centerOf(c, 'TG1');
+    await c.clickAt(tgPos.x, tgPos.y);
+    await sleep(200);
+    await c.eval(`(()=>{const d=document.querySelector('[data-text-effects]');if(d)d.open=true;return !!d})()`);
+    await c.eval(`document.querySelector('[data-text-gradient-toggle]').click()`);
+    await sleep(150);
+    await c.eval(`document.querySelector('[data-text-stroke-toggle]').click()`);
+    await sleep(250);
+    const tgDoc = await c.getDoc();
+    const tgHtml = await c.exportHtml('[data-export="true"]');
+    const run = tgDoc.slides[0].nodes[0].runs[0];
+    check('W-87 文字渐变/描边 → runs 落盘 + 导出含 linear-gradient / -webkit-text-stroke',
+      Array.isArray(run.gradient) && !!run.stroke &&
+      tgHtml.includes('linear-gradient') && tgHtml.includes('-webkit-text-stroke'), run);
   });
 }

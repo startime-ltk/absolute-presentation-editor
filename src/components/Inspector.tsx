@@ -13,6 +13,7 @@ import { useState } from 'react';
 import type { ChartNode, DocMaster, MediaNode, Node, Slide, Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
 import { THEME_PRESETS } from '../model/factory';
+import { SLIDE_TRANSITION_CSS } from '../export/styleSheet';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import AlignBar from './inspector/AlignBar';
@@ -130,6 +131,43 @@ export default function Inspector() {
       slides,
     });
     setCurrentSlide(current.id);
+  };
+
+  /**
+   * v3.19.0：预览当前页动画 —— 去掉再重挂 .ape-anim，强制 reflow 重播进场动画。
+   * NODE_ANIM_CSS 已由各带动画节点的 NodeView 注入；这里只做重播，不写文档。
+   */
+  const previewAnimations = (): void => {
+    const pageEl = document.querySelector<HTMLElement>('.canvas-page');
+    if (!pageEl) return;
+    const anims = Array.from(pageEl.querySelectorAll('[data-anim]'));
+    for (const el of anims) {
+      el.classList.remove('ape-anim');
+    }
+    void pageEl.offsetWidth;
+    for (const el of anims) {
+      el.classList.add('ape-anim');
+    }
+    pageEl.setAttribute('data-anim-preview', String(Date.now()));
+  };
+
+  /** v3.19.0：预览当前页切换 —— 把 SLIDE_TRANSITION_CSS 映射给 .canvas-page 后重播 ape-transit。 */
+  const previewTransition = (): void => {
+    const pageEl = document.querySelector<HTMLElement>('.canvas-page');
+    if (!pageEl) return;
+    const transition = useDocStore.getState().doc.slides.find((s) => s.id === useDocStore.getState().currentSlideId)?.transition;
+    if (!transition) return;
+    if (!document.getElementById('ape-trans-preview-css')) {
+      const style = document.createElement('style');
+      style.id = 'ape-trans-preview-css';
+      style.textContent = SLIDE_TRANSITION_CSS.replace(/\.ape-slide/g, '.canvas-page');
+      document.head.appendChild(style);
+    }
+    pageEl.classList.remove('ape-transit');
+    pageEl.setAttribute('data-transition', transition);
+    void pageEl.offsetWidth;
+    pageEl.classList.add('ape-transit');
+    pageEl.setAttribute('data-transition-preview', transition);
   };
 
   /**
@@ -577,6 +615,27 @@ export default function Inspector() {
           {/* v3.6 动画窗格：本页所有带动画的节点列表（折叠；不影响上方主题按钮位置） */}
           <details className="insp-section anim-ext-details" data-anim-pane="true">
             <summary className="insp-title">本页动画 · {animatedNodes.length} 个</summary>
+            {/* v3.19.0：预览当前页动画 / 切换（即时重播，不写文档） */}
+            <div className="seg-row">
+              <button
+                type="button"
+                className="seg"
+                data-anim-preview="true"
+                title="重播本页对象进场动画"
+                onClick={previewAnimations}
+              >
+                预览动画
+              </button>
+              <button
+                type="button"
+                className="seg"
+                data-transition-preview="true"
+                title="重播本页切换效果"
+                onClick={previewTransition}
+              >
+                预览切换
+              </button>
+            </div>
             {animatedNodes.length === 0 ? (
               <div className="anim-pane-empty" data-anim-pane-empty="true">本页暂无动画（选中对象设置进场动画）</div>
             ) : (
@@ -876,6 +935,7 @@ export default function Inspector() {
           node={textNode}
           theme={theme}
           onStyle={(p) => patch({ style: { ...textNode.style, ...p } })}
+          onRuns={(runs) => patch({ runs })}
         />
       ) : null}
 

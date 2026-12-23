@@ -42,7 +42,6 @@ import type {
   TableCell,
   TableNode,
   TextNode,
-  TextRun,
   Theme,
 } from '../model/types';
 import {
@@ -54,6 +53,7 @@ import {
   mediaEmptyStyle,
   mediaVideoStyle,
   resolveColor,
+  runStyle,
   shapeClipPath,
   textBoxStyle,
   valignToFlex,
@@ -303,14 +303,6 @@ export const formatFontError = (err: unknown): string =>
  * alignToFlex / runsToText），这里按它的定义逐条复刻：只有 b / i / color 三个键，且 color 走
  * resolveColor。它不涉及任何排版数值，不存在漂移空间。
  */
-const runStyle = (run: TextRun, theme: Theme): CSSProperties => {
-  const style: CSSProperties = {};
-  if (run.b) style.fontWeight = 700;
-  if (run.i) style.fontStyle = 'italic';
-  if (run.color) style.color = resolveColor(run.color, theme);
-  return style;
-};
-
 /** 文本：三层盒子，与 NodeView.TextContent 一模一样（100% 定位层 → flex 对齐层 → 文本盒）。 */
 const renderText = (node: TextNode, theme: Theme): string => {
   const clipLayer: CSSProperties = {

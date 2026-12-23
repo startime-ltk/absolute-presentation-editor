@@ -299,11 +299,23 @@ export const textBoxStyle = (node: TextNode, theme: Theme = DEFAULT_THEME): CSSP
   };
 };
 
-const runStyle = (run: TextRun, theme: Theme): CSSProperties => {
+export const runStyle = (run: TextRun, theme: Theme): CSSProperties => {
   const style: CSSProperties = {};
   if (run.b) style.fontWeight = 700;
   if (run.i) style.fontStyle = 'italic';
-  if (run.color) style.color = resolveColor(run.color, theme);
+  // v3.19.0：渐变与描边优先于纯色（两者可叠加）
+  if (run.gradient) {
+    style.backgroundImage = `linear-gradient(90deg, ${resolveColor(run.gradient[0], theme)}, ${resolveColor(run.gradient[1], theme)})`;
+    style.WebkitBackgroundClip = 'text';
+    style.backgroundClip = 'text';
+    style.color = 'transparent';
+    style.WebkitTextFillColor = 'transparent';
+  } else if (run.color) {
+    style.color = resolveColor(run.color, theme);
+  }
+  if (run.stroke) {
+    style.WebkitTextStroke = `${run.strokeWidth ?? 1}px ${resolveColor(run.stroke, theme)}`;
+  }
   return style;
 };
 
