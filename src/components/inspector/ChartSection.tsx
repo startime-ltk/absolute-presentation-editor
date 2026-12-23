@@ -7,6 +7,7 @@
  */
 
 import type { ChartNode, Theme } from '../../model/types';
+import { useState } from 'react';
 import { NumField } from './NumField';
 
 export interface ChartSectionProps {
@@ -21,18 +22,38 @@ const TYPES: ReadonlyArray<{ key: ChartNode['chart']; label: string }> = [
   { key: 'pie', label: '饼图' },
 ];
 
-/** 每行「标签,数值」；没有逗号时整行当标签、值 0。坏数字降级为 0，不抛错。 */
+/** v3.16.0：CSV 单行拆分 —— 逗号或制表符（Excel 复制），支持双引号包裹与 "" 转义。 */
+const splitCsvLine = (line: string): string[] => {
+  const cells: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') { cur += '"'; i += 1; } else quoted = false;
+      } else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',' || ch === '\t') { cells.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  cells.push(cur);
+  return cells;
+};
+
+/** 每行「标签,数值」（也接受 Excel 的 Tab 分隔 / 带引号 CSV）；没有分隔符时整行当标签、值 0。坏数字降级为 0，不抛错。 */
 export const parseChartData = (text: string): ChartNode['data'] => {
   const rows: ChartNode['data'] = [];
   for (const line of text.split(/\r?\n/)) {
-    const at = line.lastIndexOf(',');
-    if (at < 0) {
+    if (line.trim().length === 0) continue;
+    const cells = splitCsvLine(line);
+    if (cells.length < 2) {
       const label = line.trim();
       if (label.length > 0) rows.push({ label, value: 0 });
       continue;
     }
-    const label = line.slice(0, at).trim();
-    const raw = Number(line.slice(at + 1).trim());
+    const label = cells[0].trim();
+    const raw = Number(cells[1].trim());
     rows.push({
       label,
       value: typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0,
@@ -48,6 +69,7 @@ const dataText = (node: ChartNode): string =>
 
 export default function ChartSection({ node, theme, onPatch }: ChartSectionProps) {
   const rows: ChartNode['data'] = Array.isArray(node.data) ? node.data : [];
+  const [csvText, setCsvText] = useState('');
   const commit = (next: ChartNode['data']) => onPatch({ data: next });
   const updateRow = (i: number, patch: Partial<{ label: string; value: number }>) =>
     commit(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)));
@@ -103,6 +125,27 @@ export default function ChartSection({ node, theme, onPatch }: ChartSectionProps
         />
       </div>
       <div className="insp-note">每行一条：标签,数值（例：A,30）</div>
+      {/* v3.16.0：CSV / Excel 批量粘贴导入 —— 整块文本一次解析进数据表 */}
+      <details className="anim-ext-details" data-chart-csv-import="true">
+        <summary className="insp-title">批量导入（CSV / Excel）</summary>
+        <textarea
+          className="chart-data-input"
+          data-chart-csv-input="true"
+          aria-label="批量导入图表数据（CSV / Excel 多行）"
+          placeholder={'标签,数值\nA,30\nB,20'}
+          spellCheck={false}
+          value={csvText}
+          onChange={(e) => setCsvText(e.target.value)}
+        />
+        <button
+          type="button"
+          className="anim-pane-clear"
+          data-chart-csv-apply="true"
+          onClick={() => { const next = parseChartData(csvText); if (next.length) commit(next); }}
+        >
+          导入到数据表
+        </button>
+      </details>
       <div className="field-row">
         <span className="field-label">数值</span>
         <div className="seg-row">

@@ -3,10 +3,14 @@
  *
  * 只读：compareSlides 现算，不写文档、不进撤销栈。点差异行 → 切到对应页。
  * Esc / × 关闭；开合状态由 App 本地 state 持有。
+ *
+ * v3.16.0：两文档对比 —— 选一个 .ape 文件，compareDocs 逐页对当前文档比对。
  */
 
-import { useEffect, useMemo, useState } from 'react';
-import { compareSlides } from '../model/compare';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { compareDocs, compareSlides } from '../model/compare';
+import { normalizeDoc } from '../model/serialize';
+import type { Doc } from '../model/types';
 import { useDocStore } from '../store/docStore';
 
 export interface ComparePanelProps {
@@ -27,6 +31,33 @@ export default function ComparePanel({ onClose }: ComparePanelProps) {
   // v3.15.0：默认 A=第 1 页、B=第 2 页（不足两页则同页）。
   const [aIdx, setAIdx] = useState(0);
   const [bIdx, setBIdx] = useState(slides.length > 1 ? 1 : 0);
+
+  // v3.16.0：外部 .ape 文档
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [otherDoc, setOtherDoc] = useState<Doc | null>(null);
+  const [otherName, setOtherName] = useState('');
+  const [otherErr, setOtherErr] = useState('');
+
+  const pickOther = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      if (parsed.format !== 'ape-project') throw new Error('不是 APE 项目文件（format 不匹配）');
+      const d = normalizeDoc(parsed.doc);
+      if (!d.slides.length) throw new Error('文档没有页');
+      setOtherDoc(d);
+      setOtherName(file.name);
+      setOtherErr('');
+    } catch (e) {
+      setOtherErr(e instanceof Error ? e.message : '读取失败');
+      setOtherDoc(null);
+    }
+  };
+
+  const docRows = useMemo(() => (otherDoc ? compareDocs(doc, otherDoc) : []), [doc, otherDoc]);
 
   // Esc 关闭（捕获阶段，先于放映 / 其他快捷键处理）。
   useEffect(() => {
@@ -114,6 +145,55 @@ export default function ComparePanel({ onClose }: ComparePanelProps) {
           ))}
         </div>
       )}
+
+      {/* v3.16.0：两文档对比 —— 选 .ape 文件 */}
+      <div className="compare-doc-row">
+        <button
+          type="button"
+          className="compare-doc-btn"
+          data-compare-file-btn="true"
+          onClick={() => fileRef.current?.click()}
+        >
+          选择 .ape 文件对比…
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".ape,application/json"
+          data-compare-file-input="true"
+          style={{ display: 'none' }}
+          onChange={pickOther}
+        />
+      </div>
+      {otherErr ? (
+        <div className="compare-empty" data-compare-doc-error="true">{otherErr}</div>
+      ) : null}
+      {otherDoc ? (
+        <>
+          <div className="compare-doc-name" data-compare-doc-name="true">
+            {otherName} · {otherDoc.slides.length} 页 vs 当前 {slides.length} 页
+          </div>
+          {docRows.length === 0 ? (
+            <div className="compare-empty" data-compare-doc-empty="true">两文档一致</div>
+          ) : (
+            <div className="compare-list" data-compare-doc-list="true">
+              {docRows.map((row, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="compare-row"
+                  data-compare-doc-row="true"
+                  onClick={() => setCurrentSlide(slides[Math.min(row.slideIndex, slides.length - 1)].id)}
+                >
+                  <span className="compare-badge" data-kind={row.kind}>{KIND_LABEL[row.kind] ?? row.kind}</span>
+                  <span className="compare-type">P{row.slideIndex + 1} {row.nodeType}</span>
+                  <span className="compare-text" title={row.text ?? ''}>{row.text ?? ''}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }

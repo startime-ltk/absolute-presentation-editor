@@ -62,6 +62,7 @@ export default function Inspector() {
   const unlinkBlockInstance = useDocStore((s) => s.unlinkBlockInstance);
   const [blockName, setBlockName] = useState('');
   const setThemePreset = useDocStore((s) => s.setThemePreset);
+  const patchTheme = useDocStore((s) => s.patchTheme);
   const setBox = useDocStore((s) => s.setBox);
   const updateNode = useDocStore((s) => s.updateNode);
   const replaceDoc = useDocStore((s) => s.replaceDoc);
@@ -405,6 +406,63 @@ export default function Inspector() {
               </button>
             ))}
           </div>
+          {/* v3.16.0：主题编辑器 —— 自定义色板 / 字体 / 字号档（折叠，不挤占上方预设的 e2e 点击位置） */}
+          <details className="anim-ext-details" data-theme-editor="true">
+            <summary className="insp-title">自定义主题</summary>
+            <div className="grid2">
+              {SWATCHES.map((item) => (
+                <div key={item.key} className="field-row">
+                  <span className="field-label">{item.label}</span>
+                  <input
+                    type="color"
+                    className="color-input"
+                    data-theme-color={item.key}
+                    aria-label={`主题${item.label}色`}
+                    value={resolvePanelColor(theme.colors[item.key], theme)}
+                    onChange={(e) => patchTheme({ colors: { [item.key]: e.target.value } })}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="field-row">
+              <span className="field-label">西文字体</span>
+              <input
+                type="text"
+                className="num-input"
+                data-theme-font-latin="true"
+                aria-label="西文字体"
+                value={theme.fonts.latin}
+                onChange={(e) => patchTheme({ fonts: { latin: e.target.value } })}
+              />
+            </div>
+            <div className="field-row">
+              <span className="field-label">中文字体</span>
+              <input
+                type="text"
+                className="num-input"
+                data-theme-font-cjk="true"
+                aria-label="中文字体"
+                value={theme.fonts.cjk}
+                onChange={(e) => patchTheme({ fonts: { cjk: e.target.value } })}
+              />
+            </div>
+            <div className="grid2">
+              {theme.scale.map((v, i) => (
+                <NumField
+                  key={i}
+                  label={`字档${i + 1}`}
+                  value={v}
+                  min={8}
+                  onCommit={(nv) => {
+                    const next = [...theme.scale] as Theme['scale'];
+                    next[i] = nv;
+                    patchTheme({ scale: next });
+                  }}
+                />
+              ))}
+            </div>
+            <div className="insp-note">色板 / 字体 / 字号档即时生效，一步撤销。</div>
+          </details>
           {/* v3.7.1：母版占位符样式（title/subtitle/body），套用版式时应用。
               放在主题按钮之后，不影响上方主题预设的 e2e 点击位置。 */}
           <details className="anim-ext-details" data-master-placeholders="true">

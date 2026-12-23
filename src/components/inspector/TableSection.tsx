@@ -10,6 +10,8 @@ import type { TableNode, Theme } from '../../model/types';
 import type { NodePatch, TableCellPatch, TableCellTarget } from '../../model/ops';
 import { tableOwnerIndex } from '../../model/ops';
 import type { CondOp } from '../../model/conditionalFormat';
+import { formulaRefs, shiftFormulaRefs } from '../../model/formula';
+import { useDocStore } from '../../store/docStore';
 import { useCellFocus } from '../TableCellEditor';
 import CellRangeBar, { useCellSelection } from './CellRangeBar';
 import { NumField, resolvePanelColor } from './NumField';
@@ -92,6 +94,18 @@ export default function TableSection({ node, theme, onPatch, onCells, onRow, onC
   const first = node.cells[0];
   const allSame = node.cells.every((c) => alignOf(c) === alignOf(first));
   const shownAlign = useCell && cell ? alignOf(cell) : allSame ? alignOf(first) : null;
+
+  /** v3.16.0：复制当前格的公式到相邻格（引用按位移改写）。 */
+  const copyFormula = (dr: number, dc: number): void => {
+    if (cellIndex < 0 || !cell?.formula) return;
+    const tr = row + dr;
+    const tc = col + dc;
+    if (tr < 0 || tr >= node.rows || tc < 0 || tc >= node.cols) return;
+    const targetIndex = tr * node.cols + tc;
+    const shifted = shiftFormulaRefs(cell.formula, dr, dc);
+    useDocStore.getState().setCellText(node.id, targetIndex, shifted);
+  };
+  const refName = (i: number): string => `${String.fromCharCode(65 + (i % node.cols))}${Math.floor(i / node.cols) + 1}`;
 
   return (
     <div className="insp-section">
@@ -298,6 +312,50 @@ export default function TableSection({ node, theme, onPatch, onCells, onRow, onC
           </button>
         </div>
         <div className="insp-note">数值变化后底纹自动实时更新（动态规则）。</div>
+      </details>
+      {/* v3.16.0：公式工具 —— 错误提示 / 引用着色列表 / 复制公式到相邻格 */}
+      <details className="anim-ext-details" data-formula-tools="true">
+        <summary className="insp-title">公式{cell?.formula ? ` · ${cell.formula}` : ''}</summary>
+        {cell?.formula ? (
+          <>
+            <div className="field-row">
+              <span className="field-label">公式</span>
+              <span className="mono" data-formula-text="true">{cell.formula}</span>
+            </div>
+            {cell.t === '#ERROR' || cell.t === '#CYCLE' ? (
+              <div className="insp-note" data-formula-error="true">
+                {cell.t === '#CYCLE'
+                  ? '循环引用（#CYCLE）：公式直接或间接引用了自己'
+                  : '公式错误（#ERROR）：检查语法、引用或除零'}
+              </div>
+            ) : (
+              <div className="insp-note" data-formula-ok="true">结果：{cell.t}</div>
+            )}
+            <div className="insp-note">
+              引用：{formulaRefs(cell.formula, node.cols).map(refName).join('、') || '—'}（画布上描边）
+            </div>
+            <div className="insp-btn-grid">
+              <button
+                type="button"
+                className="seg"
+                data-formula-copy-right="true"
+                onClick={() => copyFormula(0, 1)}
+              >
+                复制公式到右格
+              </button>
+              <button
+                type="button"
+                className="seg"
+                data-formula-copy-down="true"
+                onClick={() => copyFormula(1, 0)}
+              >
+                复制公式到下格
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="insp-note">当前格不是公式。在单元格里以 = 开头输入（例：=SUM(A1:A2)）。</div>
+        )}
       </details>
     </div>
   );

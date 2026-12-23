@@ -1501,3 +1501,12 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 
 - 用户确认：C:\APE\APE.exe 文件→导出 PDF（一键）正常（直接出保存对话框、内容正确）
 - README 真机验收待办 → 已确认；剩余未实测：移动端浏览器 + Firefox/Chrome/Safari（本机无环境）
+
+**七十八节 · v3.16.0 功能深度第四波（2026-12-23）**
+
+- #1 主题编辑器：docStore.patchTheme + Inspector 自定义主题折叠块（4 色板 / 2 字体 / 5 字档，一步撤销），W-69
+- #2 图表 CSV 批量导入：parseChartData 支持 Tab(Excel)/引号 CSV，ChartSection 批量导入块（textarea+导入），W-70
+- #3 表格公式 UI 补全：formulaRefs/shiftFormulaRefs + 引用着色（NodeView boxShadow + data-formula-ref）+ 错误提示（data-formula-error）+ 复制公式到右格/下格，W-71/72/73
+- #4 图片滤镜/边框/圆角预设：ImageNode filter/borderWidth/borderColor + NodeView/renderHTML 同步 + ImageSection 预设块，W-74
+- #5 两文档对比：compareDocs + ComparePanel .ape 文件选择（file input → normalizeDoc → 跨文档差异行），W-75
+- e2e 466/466 全绿，tsc 0 / electron tsc 0

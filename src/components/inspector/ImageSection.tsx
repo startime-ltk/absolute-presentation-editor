@@ -9,7 +9,7 @@
 import { useRef, useState } from 'react';
 import type { ImageNode, Theme } from '../../model/types';
 import type { NodePatch } from '../../model/ops';
-import { NumField } from './NumField';
+import { NumField, resolvePanelColor } from './NumField';
 import { fileToDataUrl } from '../../utils/image';
 import { forgetOriginalSrc } from '../../utils/crop';
 import ImageCropDialog from '../ImageCropDialog';
@@ -117,6 +117,73 @@ export default function ImageSection({ node, theme, onPatch }: ImageSectionProps
         <div className="grid2">
           <NumField label="透明度%" value={node.opacity === undefined ? 100 : Math.round(node.opacity * 100)} min={0} onCommit={(v) => onPatch({ opacity: Math.max(0, Math.min(100, v)) / 100 })} />
           <NumField label="圆角px" value={node.radius ?? 0} min={0} onCommit={(v) => onPatch({ radius: v })} />
+        </div>
+      </details>
+
+      {/* v3.16.0：图片滤镜 / 边框 / 圆角预设 */}
+      <details className="anim-ext-details" data-image-effects="true">
+        <summary className="insp-title">滤镜 / 边框 / 圆角预设</summary>
+        <div className="field-row">
+          <span className="field-label">滤镜</span>
+          <div className="seg-row">
+            {([
+              ['', '原图'], ['grayscale', '黑白'], ['sepia', '复古'],
+              ['invert', '反相'], ['brighten', '提亮'], ['contrast', '对比'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key || 'none'}
+                type="button"
+                className={(node.filter ?? '') === key ? 'seg seg--on' : 'seg'}
+                data-image-filter={key || 'none'}
+                onClick={() => onPatch({ filter: key === '' ? undefined : (key as ImageNode['filter']) })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="field-row">
+          <span className="field-label">边框</span>
+          <div className="seg-row">
+            {([0, 1, 3, 6] as const).map((w) => (
+              <button
+                key={w}
+                type="button"
+                className={(node.borderWidth ?? 0) === w ? 'seg seg--on' : 'seg'}
+                data-image-border={w}
+                onClick={() => onPatch({ borderWidth: w > 0 ? w : undefined })}
+              >
+                {w === 0 ? '无' : `${w}px`}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="field-row">
+          <span className="field-label">边框色</span>
+          <input
+            type="color"
+            className="color-input"
+            data-image-border-color="true"
+            aria-label="图片边框颜色"
+            value={resolvePanelColor(node.borderColor ?? '@accent', theme)}
+            onChange={(e) => onPatch({ borderColor: e.target.value })}
+          />
+        </div>
+        <div className="field-row">
+          <span className="field-label">圆角</span>
+          <div className="seg-row">
+            {([0, 8, 16, 999] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={(node.radius ?? 0) === r ? 'seg seg--on' : 'seg'}
+                data-image-radius={r}
+                onClick={() => onPatch({ radius: r })}
+              >
+                {r === 0 ? '方角' : r === 999 ? '全圆' : `${r}px`}
+              </button>
+            ))}
+          </div>
         </div>
       </details>
 

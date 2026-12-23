@@ -360,8 +360,16 @@ const renderShape = (node: ShapeNode, theme: Theme): string => {
   return `<div${styleAttr(style)}></div>`;
 };
 
-/** 图片：data URL 已经在文档里，直接内联；object-fit 与圆角跟节点走。 */
-const renderImage = (node: ImageNode): string => {
+/** 图片：data URL 已经在文档里，直接内联；object-fit、圆角、滤镜、边框跟节点走。 */
+const IMAGE_FILTER_CSS: Record<string, string> = {
+  grayscale: 'grayscale(1)',
+  sepia: 'sepia(0.8)',
+  invert: 'invert(1)',
+  brighten: 'brightness(1.25)',
+  contrast: 'contrast(1.4)',
+};
+
+const renderImage = (node: ImageNode, theme: Theme): string => {
   const style: CSSProperties = {
     position: 'absolute',
     left: 0,
@@ -372,6 +380,13 @@ const renderImage = (node: ImageNode): string => {
     borderRadius: node.radius === undefined ? 0 : node.radius,
     display: 'block',
   };
+  if (node.filter !== undefined && IMAGE_FILTER_CSS[node.filter] !== undefined) {
+    style.filter = IMAGE_FILTER_CSS[node.filter];
+  }
+  if (node.borderWidth !== undefined && node.borderWidth > 0) {
+    style.boxSizing = 'border-box';
+    style.border = `${node.borderWidth}px solid ${resolveColor(node.borderColor ?? '@accent', theme)}`;
+  }
   return `<img src="${escapeAttr(node.src)}" alt="" draggable="false"${styleAttr(style)}>`;
 };
 
@@ -532,7 +547,7 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
       content = renderShape(node, theme);
       break;
     case 'image':
-      content = renderImage(node);
+      content = renderImage(node, theme);
       break;
     case 'line':
       content = renderLine(node, theme);

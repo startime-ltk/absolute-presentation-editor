@@ -797,5 +797,124 @@ export async function runWpsDeep(c) {
     } else {
       check('W-68 导出 PPTX 含动态条件格式 tcPr solidFill', false);
     }
+
+    // ── 主题编辑器（v3.16.0）───────────────────────────────────────────────
+    await c.loadDoc(docOf([shape('TS1', 100, 100, 200, 120, '@accent')]));
+    await sleep(250);
+    await c.eval(`(() => { const d = document.querySelector('[data-theme-editor]'); if (d) d.open = true; return !!d })()`);
+    const hadThemeEditor = await c.eval(`!!document.querySelector('[data-theme-color="accent"]')`);
+    await c.eval(`(() => { const el = document.querySelector('[data-theme-color="accent"]'); if (!el) return false; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '#b83262'); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`);
+    await sleep(300);
+    const teDoc = await c.getDoc();
+    await c.eval(`(() => { const el = document.querySelector('[data-theme-font-latin]'); if (!el) return false; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, 'Georgia'); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`);
+    await sleep(300);
+    const teDoc2 = await c.getDoc();
+    check('W-69 主题编辑器 → 改强调色/西文字体落盘 doc.theme',
+      hadThemeEditor && teDoc.theme.colors.accent === '#b83262' && teDoc2.theme.fonts.latin === 'Georgia',
+      { hadThemeEditor, accent: teDoc.theme.colors.accent, latin: teDoc2.theme.fonts.latin });
+
+    // ── 图表 CSV 批量导入（v3.16.0）────────────────────────────────────────
+    const chCsv = { id: 'CHC', type: 'chart', box: { x: 100, y: 100, w: 400, h: 260 }, chart: 'bar', data: [{ label: 'A', value: 30 }] };
+    await c.loadDoc(docOf([chCsv]));
+    await sleep(250);
+    await c.clickSel('[data-node-id="CHC"]');
+    await sleep(200);
+    await c.eval(`(() => { const d = document.querySelector('[data-chart-csv-import]'); if (d) d.open = true; return !!d })()`);
+    await c.eval(`(() => {
+      const el = document.querySelector('[data-chart-csv-input]');
+      if (!el) return false;
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(el, '甲\\t10\\n乙\\t20\\n"丙,丁"\\t30');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-chart-csv-apply]').click()`);
+    await sleep(300);
+    const csvDoc = await c.getDoc();
+    const csvData = csvDoc.slides[0].nodes[0].data;
+    check('W-70 图表 CSV 批量导入 → Tab 分隔 + 引号 CSV 解析 3 行',
+      csvData.length === 3 && csvData[0].label === '甲' && csvData[0].value === 10 &&
+      csvData[1].label === '乙' && csvData[1].value === 20 &&
+      csvData[2].label === '丙,丁' && csvData[2].value === 30, csvData);
+
+    // ── 表格公式 UI 补全（v3.16.0）─────────────────────────────────────────
+    const tfm = tableNode('TFM', 100, 100, 360, 120);
+    tfm.cells[0] = { t: '10' };
+    tfm.cells[1] = { t: '20', formula: '=A1*2' };
+    tfm.cells[3] = { t: '15' };
+    await c.loadDoc(docOf([tfm]));
+    await sleep(250);
+    const fcell1 = await c.eval(`(() => { const el = document.querySelector('.canvas-page [data-cell-index="1"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    if (fcell1) { await c.clickAt(fcell1.x, fcell1.y); await sleep(250); }
+    const refCount = await c.eval(`document.querySelectorAll('.canvas-page [data-formula-ref="true"]').length`);
+    await c.eval(`(() => { const d = document.querySelector('[data-formula-tools]'); if (d) d.open = true; return !!d })()`);
+    const ftext = await c.eval(`document.querySelector('[data-formula-text]') ? document.querySelector('[data-formula-text]').textContent : null`);
+    check('W-71 公式引用着色 → 选区焦点格为公式时引用的格被描边',
+      refCount === 1 && ftext === '=A1*2', { refCount, ftext });
+    await c.eval(`document.querySelector('[data-formula-copy-down]').click()`);
+    await sleep(300);
+    const tfmDoc = await c.getDoc();
+    check('W-72 复制公式到下格 → 引用按位移改写 =A2*2 且值 30',
+      tfmDoc.slides[0].nodes[0].cells[4].formula === '=A2*2' && tfmDoc.slides[0].nodes[0].cells[4].t === '30',
+      tfmDoc.slides[0].nodes[0].cells[4]);
+
+    const tfe = tableNode('TFE', 100, 100, 360, 120);
+    tfe.cells[0] = { t: '10' };
+    tfe.cells[1] = { t: '#ERROR', formula: '=A1/0' };
+    await c.loadDoc(docOf([tfe]));
+    await sleep(250);
+    const ecell = await c.eval(`(() => { const el = document.querySelector('.canvas-page [data-cell-index="1"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    if (ecell) { await c.clickAt(ecell.x, ecell.y); await sleep(250); }
+    await c.eval(`(() => { const d = document.querySelector('[data-formula-tools]'); if (d) d.open = true; return !!d })()`);
+    const ferr = await c.eval(`document.querySelector('[data-formula-error]') ? document.querySelector('[data-formula-error]').textContent : null`);
+    check('W-73 公式错误提示 → #ERROR 时显示错误提示', !!ferr && ferr.includes('#ERROR'), ferr);
+
+    // ── 图片滤镜 / 边框 / 圆角预设（v3.16.0）──────────────────────────────
+    const imgFx = { id: 'IFX', type: 'image', box: { x: 100, y: 100, w: 300, h: 200 }, src: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAiIGhlaWdodD0iMTAiLz4=', fit: 'cover' };
+    await c.loadDoc(docOf([imgFx]));
+    await sleep(300);
+    const ifxPos = await centerOf(c, 'IFX');
+    await c.clickAt(ifxPos.x, ifxPos.y);
+    await sleep(250);
+    await c.eval(`(()=>{const d=document.querySelector('[data-image-effects]');if(d)d.open=true})()`);
+    await c.eval(`document.querySelector('[data-image-filter="grayscale"]').click()`);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-image-border="3"]').click()`);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-image-radius="16"]').click()`);
+    await sleep(300);
+    const ifxDoc = await c.getDoc();
+    const ifxNode = ifxDoc.slides[0].nodes[0];
+    const ifxHtml = await c.exportHtml('[data-export="true"]');
+    check('W-74 图片滤镜/边框/圆角预设 → 落盘 + 导出含 filter/border',
+      ifxNode.filter === 'grayscale' && ifxNode.borderWidth === 3 && ifxNode.radius === 16 &&
+      ifxHtml.includes('grayscale(1)') && ifxHtml.includes('border:3px solid'),
+      { filter: ifxNode.filter, borderWidth: ifxNode.borderWidth, radius: ifxNode.radius });
+
+    // ── 两文档对比（v3.16.0）───────────────────────────────────────────────
+    const cdA = docOfSlides([
+      slide('CDA', [textNode('CDA1', 100, 100, 300, 80, '第一页文本 v1')]),
+      slide('CDB', [textNode('CDB1', 100, 100, 300, 80, '第二页文本')]),
+    ]);
+    await c.loadDoc(cdA);
+    await sleep(250);
+    const otherDoc = docOfSlides([
+      slide('CDX', [textNode('CDX1', 100, 100, 300, 80, '第一页文本 v2')]),
+      slide('CDY', [textNode('CDY1', 100, 100, 300, 80, '第二页文本'), textNode('CDY2', 400, 100, 200, 60, '新增段落')]),
+    ]);
+    const apeFile = path.join(os.tmpdir(), 'ape-compare-test.ape');
+    fs.writeFileSync(apeFile, JSON.stringify({ format: 'ape-project', version: 1, doc: otherDoc }, null, 2), 'utf8');
+    await c.clickSel('[data-compare-btn="true"]');
+    await sleep(200);
+    await c.setFileInput('[data-compare-file-input]', apeFile);
+    await sleep(500);
+    const cdv = await c.eval(`({
+      rows: document.querySelectorAll('[data-compare-doc-row]').length,
+      name: document.querySelector('[data-compare-doc-name]') ? document.querySelector('[data-compare-doc-name]').textContent : null,
+    })`);
+    check('W-75 两文档对比 → 读 .ape 文件并列出跨文档差异', cdv.rows >= 2 && !!cdv.name, cdv);
+    await c.key('Escape', 'Escape', 27);
+    await sleep(150);
   });
 }

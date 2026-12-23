@@ -22,7 +22,7 @@
  */
 
 import { create } from 'zustand';
-import type { Box, Doc, ID, Node, Slide } from '../model/types';
+import type { Box, Doc, ID, Node, Slide, Theme } from '../model/types';
 import { evalCellFormula } from '../model/formula';
 import { normalizeDoc } from '../model/serialize';
 import type { AlignMode, BatchStylePatch, CellRange, LayerMove, NodeMove, NodePatch, StyleSnapshot, TableCellPatch, TableCellTarget, TextMatch, ZMove } from '../model/ops';
@@ -292,6 +292,8 @@ export interface DocStore extends SlideHost {
   batchStyle: (ids: ID[], patch: BatchStylePatch) => void;
   /** GAP2B-P4：套用主题预设（改 theme.colors + fonts，走 applyDoc 一步撤销）。 */
   setThemePreset: (id: string) => boolean;
+  /** v3.16.0：主题编辑器 —— 局部修改 doc.theme（颜色 / 字体 / 字号档），一步撤销。 */
+  patchTheme: (patch: { colors?: Partial<Theme['colors']>; fonts?: Partial<Theme['fonts']>; scale?: Theme['scale'] }) => void;
   /** 设置单个节点的盒子（属性面板 / 缩放手柄）。 */
   setBox: (id: ID, box: Box) => void;
   /** v3.11.6：画布拖放占位符 → 写母版 box + 全页同角色占位符联动（一步撤销）。 */
@@ -618,6 +620,27 @@ const findNodeAnywhere = (doc: Doc, id: ID): Node | undefined => {
         meta: { ...state.doc.meta, modified: new Date().toISOString() },
       });
       return true;
+    },
+
+    patchTheme: (patch) => {
+      const state = get();
+      const cur = state.doc.theme;
+      const nextTheme = {
+        ...cur,
+        colors: patch.colors ? { ...cur.colors, ...patch.colors } : cur.colors,
+        fonts: patch.fonts ? { ...cur.fonts, ...patch.fonts } : cur.fonts,
+        scale: patch.scale ? ([...patch.scale] as Theme['scale']) : cur.scale,
+      };
+      const same =
+        JSON.stringify(cur.colors) === JSON.stringify(nextTheme.colors) &&
+        JSON.stringify(cur.fonts) === JSON.stringify(nextTheme.fonts) &&
+        JSON.stringify(cur.scale) === JSON.stringify(nextTheme.scale);
+      if (same) return;
+      applyDoc({
+        ...state.doc,
+        theme: nextTheme,
+        meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      });
     },
 
     moveMany: (moves) => {

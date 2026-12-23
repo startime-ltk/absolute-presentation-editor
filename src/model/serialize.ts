@@ -128,6 +128,7 @@ const SHAPES = [
   'roundRect', 'roundTriangle', 'donut', 'lightning', 'heart',
 ] as const;
 const FITS = ['cover', 'contain'] as const;
+const IMAGE_FILTERS = ['grayscale', 'sepia', 'invert', 'brighten', 'contrast'] as const;
 const CHART_TYPES = ['bar', 'line', 'pie', 'column', 'barH', 'area', 'donut'] as const;
 const MEDIA_KINDS = ['video', 'audio'] as const;
 const ANIMS = [
@@ -382,6 +383,12 @@ const normalizeNode = (raw: unknown): Node | null => {
       };
       const radius = finiteNum(raw.radius);
       if (radius !== undefined) node.radius = Math.max(0, radius);
+      // v3.16.0：滤镜预设 + 边框
+      const filt = oneOfOptional(raw.filter, IMAGE_FILTERS);
+      if (filt !== undefined) node.filter = filt;
+      const bw = finiteNum(raw.borderWidth);
+      if (bw !== undefined && bw > 0) node.borderWidth = Math.min(99, bw);
+      if (typeof raw.borderColor === 'string' && raw.borderColor.length > 0) node.borderColor = raw.borderColor;
       return node;
     }
     case 'shape': {

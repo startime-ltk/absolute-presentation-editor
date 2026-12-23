@@ -30,6 +30,7 @@ import type {
 import { DEFAULT_THEME } from '../model/factory';
 import { cellRangeOf, normalizeCellRange, tableCellGrid } from '../model/ops';
 import { resolveCellFill } from '../model/conditionalFormat';
+import { formulaRefs } from '../model/formula';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 形状库（GAP1A）：shape 字面量 → CSS clip-path
@@ -890,7 +891,16 @@ function ShapeContent({ node, theme }: { node: ShapeNode; theme: Theme }) {
   return <div data-shape={node.shape} style={style} />;
 }
 
-function ImageContent({ node }: { node: ImageNode }) {
+/** v3.16.0：图片滤镜预设 → CSS filter 值。 */
+const IMAGE_FILTER_CSS: Record<string, string> = {
+  grayscale: 'grayscale(1)',
+  sepia: 'sepia(0.8)',
+  invert: 'invert(1)',
+  brighten: 'brightness(1.25)',
+  contrast: 'contrast(1.4)',
+};
+
+function ImageContent({ node, theme }: { node: ImageNode; theme: Theme }) {
   const style: CSSProperties = {
     position: 'absolute',
     left: 0,
@@ -901,6 +911,13 @@ function ImageContent({ node }: { node: ImageNode }) {
     borderRadius: node.radius === undefined ? 0 : node.radius,
     display: 'block',
   };
+  if (node.filter !== undefined && IMAGE_FILTER_CSS[node.filter] !== undefined) {
+    style.filter = IMAGE_FILTER_CSS[node.filter];
+  }
+  if (node.borderWidth !== undefined && node.borderWidth > 0) {
+    style.boxSizing = 'border-box';
+    style.border = `${node.borderWidth}px solid ${resolveColor(node.borderColor ?? '@accent', theme)}`;
+  }
   return <img src={node.src} alt="" draggable={false} style={style} />;
 }
 
@@ -1069,6 +1086,14 @@ function TableContent({
   const colWidths = node.colWidths.slice(0, node.cols);
   const rowHeights = node.rowHeights.slice(0, node.rows);
 
+  /** v3.16.0：引用着色 —— 选区焦点格是公式时，标出它引用的格子。 */
+  const formulaRefSet = (() => {
+    if (range === null) return null;
+    const focusCell = node.cells[range.focus];
+    if (!focusCell || !focusCell.formula) return null;
+    return new Set(formulaRefs(focusCell.formula, node.cols));
+  })();
+
   /**
    * 列宽的有效像素：**必须复刻改造前 flex 版的收缩行为**，否则 B10 不是逐像素一致。
    *
@@ -1125,6 +1150,7 @@ function TableContent({
             key={slot.index}
             className="ape-cell"
             data-cell-index={slot.index}
+            data-formula-ref={formulaRefSet !== null && formulaRefSet.has(slot.index) ? 'true' : undefined}
             style={{
               gridColumn: `span ${slot.colspan}`,
               gridRow: `span ${slot.rowspan}`,
@@ -1145,6 +1171,7 @@ function TableContent({
               })(),
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
+              boxShadow: formulaRefSet !== null && formulaRefSet.has(slot.index) ? `inset 0 0 0 2px ${theme.colors.accent}` : undefined,
               borderRight: borderWidth > 0 && slot.c + slot.colspan < node.cols ? line : 'none',
               borderBottom: borderWidth > 0 && slot.r + slot.rowspan < node.rows ? line : 'none',
             }}
@@ -1384,7 +1411,7 @@ function renderContent(
     case 'shape':
       return <ShapeContent node={node} theme={theme} />;
     case 'image':
-      return <ImageContent node={node} />;
+      return <ImageContent node={node} theme={theme} />;
     case 'line':
       return <LineContent node={node} theme={theme} />;
     case 'chart':

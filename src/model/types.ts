@@ -73,11 +73,18 @@ export interface TextNode extends BaseNode {
   };
 }
 
+export type ImageFilter = 'grayscale' | 'sepia' | 'invert' | 'brighten' | 'contrast';
+
 export interface ImageNode extends BaseNode {
   type: 'image';
   src: string;                       // data URL 或 http URL
   fit: 'cover' | 'contain';
   radius?: number;
+  /** v3.16.0：滤镜预设（CSS filter）。 */
+  filter?: ImageFilter;
+  /** v3.16.0：边框（px 宽 + 颜色）。 */
+  borderWidth?: number;
+  borderColor?: string;
 }
 
 export interface ShapeNode extends BaseNode {

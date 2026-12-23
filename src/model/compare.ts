@@ -6,7 +6,7 @@
  * 输出行带真实页下标（点击差异行 → 跳到对应页）。
  */
 
-import type { Node, Slide } from './types';
+import type { Doc, Node, Slide } from './types';
 
 export type CompareKind = 'changed' | 'added' | 'removed';
 
@@ -47,6 +47,16 @@ export const compareSlides = (
     } else if (na) {
       rows.push({ kind: 'removed', slideIndex: aIdx, nodeIndex: i, nodeType: na.type, text: textOf(na) });
     }
+  }
+  return rows;
+};
+
+/** v3.16.0：两文档对比 —— 按页下标逐页 compareSlides，汇总成一份差异列表。 */
+export const compareDocs = (a: Doc, b: Doc): CompareRow[] => {
+  const rows: CompareRow[] = [];
+  const max = Math.max(a.slides.length, b.slides.length);
+  for (let i = 0; i < max; i += 1) {
+    rows.push(...compareSlides(a.slides[i], b.slides[i], i, i));
   }
   return rows;
 };
