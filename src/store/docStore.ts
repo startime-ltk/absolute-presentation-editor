@@ -24,6 +24,7 @@
 import { create } from 'zustand';
 import type { Box, Doc, ID, Node, Slide } from '../model/types';
 import { evalCellFormula } from '../model/formula';
+import { normalizeDoc } from '../model/serialize';
 import type { AlignMode, BatchStylePatch, CellRange, LayerMove, NodeMove, NodePatch, StyleSnapshot, TableCellPatch, TableCellTarget, TextMatch, ZMove } from '../model/ops';
 import {
   addNode,
@@ -138,7 +139,10 @@ const HISTORY_PERSIST_LIMIT = 8;
 const HISTORY_BYTES_LIMIT = 1_500_000;
 
 const docFingerprint = (doc: Doc): string => {
-  const s = JSON.stringify(doc);
+  // v3.15.1：两侧都按 normalizeDoc 的规范形算指纹 ——
+  // persistHistory 存的是内存文档，restoreHistory 拿到的是 loadDoc 归一化后的文档，
+  // 直接对原始 JSON 算会因键序/默认值差异导致刷新后指纹不匹配、历史被丢弃。
+  const s = JSON.stringify(normalizeDoc(doc));
   let h = 2166136261;
   for (let i = 0; i < s.length; i += 1) {
     h ^= s.charCodeAt(i);

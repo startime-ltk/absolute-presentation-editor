@@ -1490,3 +1490,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 结论：当前 DSH 会话沙箱无法启动 Electron GUI（非代码问题）。CUA 表象「派发成功但无进程」与 DSH 注入 `ELECTRON_RUN_AS_NODE=1` 有关（见 scripts/verify-desktop.mjs 头部注释），清掉后仍起不来 → 沙箱环境限制。
 - 替代核验（已完成）：C:\APE\resources\app.asar 静态检查 = 3.15.0，含 ape:exportPdf / ape.history.v1 / condRules / ape-trans-morph / data-compare-panel / clipboardData 字节。
 - 遗留：文件→导出 PDF（一键）与重开文档后 Ctrl+Z 恢复，需用户本机 C:\APE\APE.exe 手点确认（README「真机验收待办」）。
+
+**七十六节 · v3.15.1 撤销历史持久化指纹修复（2026-12-23）**
+
+- 真 bug：persistHistory 存的内存文档指纹 vs 刷新后 restoreHistory 拿的 loadDoc 归一化文档指纹不一致 → 指纹校验恒失败、历史被丢弃（诊断：hist fp ud6eqg ≠ doc fp 1qcrp0g，刷新后撤销按钮回 disabled:true）
+- 修复：docFingerprint 两侧统一对 normalizeDoc(doc) 规范形计算
+- 验证：history-v2.mjs（按钮路径）与 history-persist.mjs（Ctrl+Z 按键路径）双 PASS：编辑→刷新→撤销按钮可用→撤销回 1 节点
