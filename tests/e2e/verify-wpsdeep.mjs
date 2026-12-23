@@ -777,5 +777,25 @@ export async function runWpsDeep(c) {
       rtRuns.some((r) => r.t === '斜体' && r.i === true) &&
       rtRuns.some((r) => r.t === '彩色' && r.color === '#be3262'),
       { joined, runs: rtRuns });
+
+    // ── 动态条件格式导出一致性（v3.15.0）─────────────────────────────────
+    const cfExp = tableNode('CFX', 100, 100, 360, 120);
+    cfExp.cells[0] = { t: '10' };
+    cfExp.cells[1] = { t: '20' };
+    cfExp.cells[2] = { t: '30' };
+    cfExp.condRules = [{ id: 'cr-x', op: 'gt', value: 15, fill: '#e6f4f7' }];
+    await c.loadDoc(docOf([cfExp]));
+    await sleep(300);
+    const cfHtml = await c.exportHtml('[data-export="true"]');
+    check('W-67 导出 HTML 含动态条件格式底纹（命中单元格实时上色）',
+      (cfHtml || '').toLowerCase().includes('e6f4f7'), null);
+    const cfZip = await capturePptx();
+    if (cfZip) {
+      const cxml = cfZip.toString('utf8');
+      check('W-68 导出 PPTX 含动态条件格式 tcPr solidFill',
+        cxml.includes('<a:tcPr><a:solidFill>') && cxml.includes('E6F4F7'), null);
+    } else {
+      check('W-68 导出 PPTX 含动态条件格式 tcPr solidFill', false);
+    }
   });
 }
