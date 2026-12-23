@@ -722,5 +722,60 @@ export async function runWpsDeep(c) {
     const pathHtml = await c.exportHtml('[data-export="true"]');
     check('W-63 路径动画 pathLine → 落盘且导出 HTML 含 keyframes',
       pathDoc.slides[0].nodes[0].anim === 'pathLine' && pathHtml.includes('ape-anim-pathLine'), null);
+
+    // ── 平滑 Morph 切换（v3.15.0）────────────────────────────────────────
+    await c.loadDoc(docOf([textNode('MT1', 100, 100, 300, 80, '第一页')]));
+    await sleep(200);
+    await c.eval(`(()=>{const d=document.querySelector('[data-transition-ext-section]');if(d)d.open=true})()`);
+    await sleep(120);
+    const morphBtn = await c.eval(`!!document.querySelector('[data-transition-ext="morph"]')`);
+    await c.eval(`document.querySelector('[data-transition-ext="morph"]').click()`);
+    await sleep(250);
+    const morphDoc = await c.getDoc();
+    check('W-64 平滑 Morph 切换 → 按钮存在且 transition 落盘',
+      morphBtn && morphDoc.slides[0].transition === 'morph', { morphBtn, transition: morphDoc.slides[0].transition });
+
+    // ── 审阅对比面板（v3.15.0）───────────────────────────────────────────
+    await c.loadDoc(docOfSlides([
+      slide('CA', [textNode('CA1', 100, 100, 300, 80, '第一页内容 A'), shape('CAS', 400, 100, 100, 100, '@accent')]),
+      slide('CB', [textNode('CB1', 100, 100, 300, 80, '第二页内容 B')]),
+    ]));
+    await sleep(250);
+    await c.clickSel('[data-compare-btn="true"]');
+    await sleep(250);
+    const cmp = await c.eval(`({
+      open: !!document.querySelector('[data-compare-panel="true"]'),
+      rows: document.querySelectorAll('[data-compare-row]').length,
+      kinds: Array.from(document.querySelectorAll('[data-compare-row] [data-kind]')).map((e) => e.getAttribute('data-kind')),
+    })`);
+    check('W-65 审阅对比 → 面板打开且差异行列出变更/删除',
+      cmp.open && cmp.rows >= 2 && cmp.kinds.includes('changed') && cmp.kinds.includes('removed'), cmp);
+    await c.key('Escape', 'Escape', 27);
+    await sleep(150);
+
+    // ── 富文本粘贴（v3.15.0）─────────────────────────────────────────────
+    await c.loadDoc(docOf([textNode('RT', 100, 100, 500, 80, '原有文本')]));
+    await sleep(250);
+    const rtCenter = await c.eval(`(() => { const el = document.querySelector('[data-node-id="RT"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`);
+    if (rtCenter) await c.dblclickAt(rtCenter.x, rtCenter.y);
+    await sleep(250);
+    const evt = await c.eval(`(() => {
+      const el = document.querySelector('[data-text-editor="true"] [contenteditable]');
+      if (!el) return false;
+      const ev = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'clipboardData', { value: { getData: (fmt) => fmt === 'text/html' ? '<b>粗体</b><i>斜体</i><span style="color:rgb(190,50,98)">彩色</span>' : '粗体斜体彩色' } });
+      el.dispatchEvent(ev);
+      return true;
+    })()`);
+    await sleep(300);
+    const rtDoc = await c.getDoc();
+    const rtRuns = rtDoc.slides[0].nodes.find((n) => n.id === 'RT').runs;
+    const joined = rtRuns.map((r) => r.t).join('');
+    check('W-66 富文本粘贴 → 保留粗体/斜体/颜色 runs',
+      evt && joined === '粗体斜体彩色' &&
+      rtRuns.some((r) => r.t === '粗体' && r.b === true) &&
+      rtRuns.some((r) => r.t === '斜体' && r.i === true) &&
+      rtRuns.some((r) => r.t === '彩色' && r.color === '#be3262'),
+      { joined, runs: rtRuns });
   });
 }

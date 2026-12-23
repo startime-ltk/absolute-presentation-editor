@@ -10,6 +10,7 @@ import Present from './components/Present';
 import SlideSorter from './components/SlideSorter';
 import SpellcheckPanel from './components/SpellcheckPanel';
 import CommentsPanel from './components/CommentsPanel';
+import ComparePanel from './components/ComparePanel';
 import ShortcutHelpDialog from './components/ShortcutHelpDialog';
 import { flushSave, useDocStore } from './store/docStore';
 import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
@@ -71,6 +72,8 @@ export default function App() {
   const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
   const [showComments, setShowComments] = useState(false);
+  /** v3.15.0：审阅对比（两页文本与结构差异）。 */
+  const [showCompare, setShowCompare] = useState(false);
   /** 视图模式：normal（普通）/ sorter（幻灯片浏览）/ reading（阅读）。 */
   const [viewMode, setViewMode] = useState<'normal' | 'sorter' | 'reading'>('normal');
   const closeSpellcheck = useCallback(() => setShowSpellcheck(false), []);
@@ -260,6 +263,16 @@ export default function App() {
         <button
           type="button"
           className="ape-status-btn"
+          data-compare-btn="true"
+          onClick={() => setShowCompare((v) => !v)}
+          title="页面对比：两页文本与结构差异"
+        >
+          对比
+        </button>
+        <span className="ape-status-dot">·</span>
+        <button
+          type="button"
+          className="ape-status-btn"
           data-toggle-dark-ui="true"
           onClick={toggleDarkUi}
           title="切换编辑器界面暗色主题（不影响文档内容）"
@@ -294,6 +307,7 @@ export default function App() {
       {showSpellcheck ? <SpellcheckPanel onClose={closeSpellcheck} /> : null}
       {showShortcutHelp ? <ShortcutHelpDialog onClose={closeShortcutHelp} /> : null}
       {showComments ? <CommentsPanel /> : null}
+      {showCompare ? <ComparePanel onClose={() => setShowCompare(false)} /> : null}
       {presentHTML === null ? null : <Present html={presentHTML} startIndex={presentStart} onClose={closePresent} />}
     </div>
   );

@@ -1476,3 +1476,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - NodeView / renderHTML / PPTX tableXml 三处统一走 resolveCellFill（命中第一条规则优先）
 - TableSection 条件格式 UI 改为「新增/删除动态规则」
 - e2e 454/454（W-59 适配动态规则断言）
+
+**七十四节 · v3.15.0 Morph 切换 + 审阅对比 + 富文本粘贴（2026-12-23）**
+
+- Morph 平滑切换：transition 契约加 'morph'，Inspector 更多切换 9 个（含平滑），导出 CSS keyframes ape-trans-morph（缩放+模糊插值）
+- 审阅对比：src/model/compare.ts compareSlides（按节点下标 diff，changed/added/removed），ComparePanel 固定浮层（A/B 页下拉 + 差异列表 + 点击跳页），App 状态栏「对比」按钮
+- 富文本粘贴：TextEditor onPaste 拦截，parseHtmlRuns 解析 text/html 保留粗体/斜体/颜色（rgb→hex），无 HTML 时回退纯文本切行
+- e2e 457/457（W-64..66：morph 落盘 / 对比面板行 / 粘贴保留样式）

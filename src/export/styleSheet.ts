@@ -341,6 +341,12 @@ export const SLIDE_TRANSITION_CSS = `
 .ape-slide[data-transition="blur"].ape-transit { animation: ape-trans-blur 440ms ease both; }
 .ape-slide[data-transition="split"].ape-transit { animation: ape-trans-split 520ms ease both; }
 .ape-slide[data-transition="dissolve"].ape-transit { animation: ape-trans-dissolve 520ms ease both; }
+/* v3.15.0：平滑（Morph）切换 —— 缩放 + 柔和虚化的连续插值观感 */
+@keyframes ape-trans-morph {
+  from { opacity: 0; transform: scale(0.92); filter: blur(3px); }
+  to { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+.ape-slide[data-transition="morph"].ape-transit { animation: ape-trans-morph 480ms ease both; }
 `;
 
 /**

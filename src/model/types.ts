@@ -176,7 +176,7 @@ export interface Slide {
   bg?: string | null;
   notes?: string;  // GAP3：演讲者备注（可选，旧文档没有该字段照常打开）
   transition?: 'fade' | 'slide'
-    | 'wipe' | 'zoom' | 'flip' | 'cube' | 'rotate' | 'blur' | 'split' | 'dissolve';   // v3.5 扩展
+    | 'wipe' | 'zoom' | 'flip' | 'cube' | 'rotate' | 'blur' | 'split' | 'dissolve' | 'morph';   // v3.5 扩展 + v3.15.0 morph
   section?: string;                // GAP2C：幻灯片段名（可选；相邻同 section 即一节）
   rehearsalMs?: number;            // GAP3B：排练计时（该页排练耗时，毫秒；可选，只有正数才落盘）
   comments?: SlideComment[];       // GAP3D：批注 / 评论（可选；旧文档没有该字段照常打开）

@@ -1977,6 +1977,51 @@ html[data-ui-theme='dark'] .comment-item,
 html[data-ui-theme='dark'] .comments-input,
 html[data-ui-theme='dark'] .comment-del { background: var(--paper-2); }
 
+/* ── v3.15.0：审阅对比面板（照批注面板同骨架）──────────────────────────────── */
+.compare-panel {
+  position: fixed;
+  right: 252px;
+  bottom: 34px;
+  z-index: 9550;
+  width: 380px;
+  padding: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  user-select: none;
+}
+.compare-panel-head { display: flex; align-items: center; justify-content: space-between; }
+.compare-panel-title { color: var(--ink-2); font-size: 11px; letter-spacing: 0.4px; }
+.compare-close {
+  flex: 0 0 auto; width: 18px; height: 18px; padding: 0;
+  border: 1px solid var(--line-2); border-radius: 2px;
+  background: #fff; color: var(--ink-2); font-size: 12px; line-height: 1; cursor: pointer;
+}
+.compare-picker { display: flex; align-items: center; gap: 5px; }
+.compare-picker .num-input { flex: 1 1 0; min-width: 0; }
+.compare-vs { color: var(--ink-3); font-size: 11px; flex: 0 0 auto; }
+.compare-list { display: flex; flex-direction: column; gap: 4px; max-height: 52vh; overflow-y: auto; }
+.compare-empty { color: var(--ink-3); font-size: 11px; padding: 6px 0; }
+.compare-row {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  padding: 5px 6px; border: 1px solid var(--line); border-radius: 3px;
+  background: #fff; font-size: 12px; text-align: left; cursor: pointer;
+}
+.compare-row:hover { border-color: var(--accent); }
+.compare-badge {
+  flex: 0 0 auto; padding: 1px 5px; border-radius: 2px;
+  font-size: 10px; color: #fff;
+}
+.compare-badge[data-kind='changed'] { background: #b83262; }
+.compare-badge[data-kind='added'] { background: #2f7d32; }
+.compare-badge[data-kind='removed'] { background: #a16207; }
+.compare-type { flex: 0 0 auto; color: var(--ink-2); font-size: 10.5px; }
+.compare-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+
 /* ── DARK 全覆盖：所有面板 / 菜单 / 对话框（v3.1.1）──────────────────────────
    用属性选择器覆盖 [class*='-panel'] 一族，避免逐个面板漏项；
    文档内容（canvas-page / thumb-stage）不匹配，保持原样。 */

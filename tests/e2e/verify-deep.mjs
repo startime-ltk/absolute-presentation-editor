@@ -50,7 +50,7 @@ export async function runDeep(c) {
     await c.loadDoc(docOf([shape('S1', 120, 220, 300, 200)]));
     await sleep(300);
     const transCount = await c.eval(`document.querySelectorAll('[data-transition-ext]').length`);
-    check('DEEP-5 页面态 → 更多切换 8 个', transCount === 8, { transCount });
+    check('DEEP-5 页面态 → 更多切换 9 个（含平滑 morph）', transCount === 9, { transCount });
     check('DEEP-6 原切换 3 按钮仍在',
       (await c.eval(`document.querySelectorAll('[data-slide-transition]').length`)) === 3);
     await c.eval(`(()=>{const d=document.querySelector('[data-transition-ext-section]');if(d)d.open=true})()`);

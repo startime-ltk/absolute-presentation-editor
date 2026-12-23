@@ -137,7 +137,7 @@ const ANIMS = [
   'fadeOut', 'flyOut', 'shrinkOut', 'wipeOut',
   'pathLine', 'pathArc',
 ] as const;
-const TRANSITIONS = ['fade', 'slide', 'wipe', 'zoom', 'flip', 'cube', 'rotate', 'blur', 'split', 'dissolve'] as const;
+const TRANSITIONS = ['fade', 'slide', 'wipe', 'zoom', 'flip', 'cube', 'rotate', 'blur', 'split', 'dissolve', 'morph'] as const;
 
 const clamp01 = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
 

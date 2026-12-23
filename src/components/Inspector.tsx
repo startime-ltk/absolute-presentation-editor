@@ -94,7 +94,7 @@ export default function Inspector() {
    * GAP1C：当前页切换效果。Slide.transition 没有 store action → replaceDoc 整文档替换（一步撤销）。
    * 必须定义在 if (!single) early return 之前：页面态按钮的 onClick 闭包会引用它（否则 TDZ ReferenceError）。
    */
-  const setSlideTransition = (value: 'none' | 'fade' | 'slide' | 'wipe' | 'zoom' | 'flip' | 'cube' | 'rotate' | 'blur' | 'split' | 'dissolve'): void => {
+  const setSlideTransition = (value: 'none' | 'fade' | 'slide' | 'wipe' | 'zoom' | 'flip' | 'cube' | 'rotate' | 'blur' | 'split' | 'dissolve' | 'morph'): void => {
     const state = useDocStore.getState();
     const current = state.doc.slides.find((s) => s.id === state.currentSlideId);
     if (!current) return;
@@ -303,7 +303,7 @@ export default function Inspector() {
           <div className="seg-row">
             {([
               ['wipe', '擦除'], ['zoom', '缩放'], ['flip', '翻转'], ['cube', '立方'],
-              ['rotate', '旋转'], ['blur', '模糊'], ['split', '分割'], ['dissolve', '溶解'],
+              ['rotate', '旋转'], ['blur', '模糊'], ['split', '分割'], ['dissolve', '溶解'], ['morph', '平滑'],
             ] as const).map(([id, label]) => (
               <button
                 key={id}
