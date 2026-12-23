@@ -1483,3 +1483,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 审阅对比：src/model/compare.ts compareSlides（按节点下标 diff，changed/added/removed），ComparePanel 固定浮层（A/B 页下拉 + 差异列表 + 点击跳页），App 状态栏「对比」按钮
 - 富文本粘贴：TextEditor onPaste 拦截，parseHtmlRuns 解析 text/html 保留粗体/斜体/颜色（rgb→hex），无 HTML 时回退纯文本切行
 - e2e 457/457（W-64..66：morph 落盘 / 对比面板行 / 粘贴保留样式）
+
+**七十五节 · 桌面壳验收结论（2026-12-23）**
+
+- 连续多轮尝试启动桌面壳均失败：CUA 启动 C:\APE\APE.exe 派发成功但无窗口；前台诊断 Electron 主进程 8s 内静默退出（stdout/stderr 全空）；项目自带 `npm run verify:desktop`（startApp 已清 ELECTRON_RUN_AS_NODE、用项目自带 electron.exe）同样「Electron 页面 target 未在 30s 内出现」。
+- 结论：当前 DSH 会话沙箱无法启动 Electron GUI（非代码问题）。CUA 表象「派发成功但无进程」与 DSH 注入 `ELECTRON_RUN_AS_NODE=1` 有关（见 scripts/verify-desktop.mjs 头部注释），清掉后仍起不来 → 沙箱环境限制。
+- 替代核验（已完成）：C:\APE\resources\app.asar 静态检查 = 3.15.0，含 ape:exportPdf / ape.history.v1 / condRules / ape-trans-morph / data-compare-panel / clipboardData 字节。
+- 遗留：文件→导出 PDF（一键）与重开文档后 Ctrl+Z 恢复，需用户本机 C:\APE\APE.exe 手点确认（README「真机验收待办」）。
