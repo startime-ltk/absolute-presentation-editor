@@ -936,7 +936,7 @@ function ImageContent({ node, theme }: { node: ImageNode; theme: Theme }) {
     style.boxSizing = 'border-box';
     style.border = `${node.borderWidth}px solid ${resolveColor(node.borderColor ?? '@accent', theme)}`;
   }
-  return <img src={node.src} alt="" draggable={false} style={style} />;
+  return <img src={node.src} alt={node.alt ?? ''} draggable={false} style={style} />;
 }
 
 /** 图表内容：chartLayout 的唯一消费者（编辑器侧）。导出侧序列化同一份 parts。 */
@@ -1486,6 +1486,7 @@ export default function NodeView({
       data-node-type={node.type}
       data-anim={anim}
       data-anim-trigger={node.animTrigger}
+      aria-label={node.alt}
       className={anim ? 'ape-anim' : undefined}
       style={rootStyle}
     >

@@ -63,6 +63,8 @@ export default function Inspector() {
   const [blockName, setBlockName] = useState('');
   const setThemePreset = useDocStore((s) => s.setThemePreset);
   const patchTheme = useDocStore((s) => s.patchTheme);
+  const setPageSize = useDocStore((s) => s.setPageSize);
+  const [pageScale, setPageScale] = useState(false);
   const setBox = useDocStore((s) => s.setBox);
   const updateNode = useDocStore((s) => s.updateNode);
   const replaceDoc = useDocStore((s) => s.replaceDoc);
@@ -299,6 +301,36 @@ export default function Inspector() {
           </div>
           {selectedIds.length > 1 ? <div className="insp-note">已选中 {selectedIds.length} 个对象</div> : null}
         </div>
+        {/* v3.18.0：画布尺寸可编辑 + 预设 + 按比例缩放元素 */}
+        <details className="insp-section anim-ext-details" data-page-size="true">
+          <summary className="insp-title">画布尺寸 · {page.w}×{page.h}</summary>
+          <div className="grid2">
+            <NumField label="宽" value={page.w} min={1} dataName="page-w" onCommit={(v) => setPageSize(v, page.h, pageScale)} />
+            <NumField label="高" value={page.h} min={1} dataName="page-h" onCommit={(v) => setPageSize(page.w, v, pageScale)} />
+          </div>
+          <div className="seg-row">
+            {([['16:9', 1280, 720], ['4:3', 1024, 768], ['16:10', 1280, 800], ['A4横', 1123, 794]] as const).map(([label, w, h]) => (
+              <button
+                key={label}
+                type="button"
+                className={page.w === w && page.h === h ? 'seg seg--on' : 'seg'}
+                data-page-size-preset={label}
+                onClick={() => setPageSize(w, h, pageScale)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="field">
+            <span className="field-label">缩放元素</span>
+            <input
+              type="checkbox"
+              data-page-scale-elements="true"
+              checked={pageScale}
+              onChange={(e) => setPageScale(e.target.checked)}
+            />
+          </label>
+        </details>
         {/* GAP1C：当前页的切换效果（三选一，走 replaceDoc 一步撤销）。 */}
         <div className="insp-section">
           <div className="insp-title">切换效果</div>
@@ -709,6 +741,22 @@ export default function Inspector() {
             重命名
           </button>
         </div>
+        {/* v3.18.0：替代文本（无障碍 aria-label）—— 放进已有折叠块，不占面板高度 */}
+        <div className="field-row">
+          <span className="field-label">替代文本</span>
+          <input
+            className="num-input"
+            data-node-alt="true"
+            type="text"
+            aria-label="替代文本"
+            placeholder="给图片 / 形状等一个文字描述"
+            value={single.alt ?? ''}
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              patch({ alt: v.length > 0 ? v : undefined });
+            }}
+          />
+        </div>
       </details>
 
       {/* v3.17.0：对象效果 —— 阴影预设 */}
@@ -822,6 +870,7 @@ export default function Inspector() {
         />
       </div>
 
+      {/* v3.18.0：替代文本（无障碍 aria-label）已在「图层操作」折叠块内 */}
       {textNode ? (
         <TextSection
           node={textNode}

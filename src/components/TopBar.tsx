@@ -184,6 +184,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
   const mediaBtnRef = useRef<HTMLButtonElement | null>(null);
   /** GAP1E：版式模板（母版轻量替代）下拉面板。同 smartPanel，fixed + 视口坐标。 */
   const [layoutPanel, setLayoutPanel] = useState(false);
+  const [layoutAll, setLayoutAll] = useState(false);
   const [layoutPos, setLayoutPos] = useState<{ left: number; top: number } | null>(null);
   const layoutBtnRef = useRef<HTMLButtonElement | null>(null);
   /** 导出结果提示（实际体积）。空 = 不显示。 */
@@ -462,7 +463,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
    * 走 replaceDoc 整文档替换 → applyDoc 记历史 → 一步 Ctrl+Z 可回退。
    * 不弹 window.confirm（阻塞会卡住 e2e）；替换这件事已经写进按钮的 title。
    */
-  const applyLayout = (layout: LayoutKind) => {
+  const applyLayout = (layout: LayoutKind, all = false) => {
     const state = useDocStore.getState();
     const slide = state.doc.slides.find((s) => s.id === state.currentSlideId);
     if (!slide) return;
@@ -492,7 +493,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
       return withBox;
     });
     const slides = state.doc.slides.map((s) =>
-      s.id === slide.id ? { ...s, nodes: marked, layout } : s,
+      all || s.id === slide.id ? { ...s, nodes: marked, layout } : s,
     );
     replaceDoc({
       ...state.doc,
@@ -502,6 +503,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
     setCurrentSlide(slide.id);
     select(null);
     setLayoutPanel(false);
+    setLayoutAll(false);
   };
 
   const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1247,6 +1249,15 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
             }
           >
             <div className="layout-panel-title">版式模板 · {LAYOUT_KINDS.length} 种</div>
+            {/* v3.18.0：套用到所有页开关（默认只改当前页） */}
+            <button
+              type="button"
+              className={layoutAll ? 'seg seg--on' : 'seg'}
+              data-layout-all="true"
+              onClick={() => setLayoutAll((v) => !v)}
+            >
+              {layoutAll ? '✓ 套用到所有页' : '套用到所有页'}
+            </button>
             {LAYOUT_KINDS.map((spec) => (
               <button
                 key={spec.id}
@@ -1254,7 +1265,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
                 className="layout-menu-item"
                 role="menuitem"
                 data-layout={spec.id}
-                onClick={() => applyLayout(spec.id)}
+                onClick={() => applyLayout(spec.id, layoutAll)}
               >
                 <span className="layout-menu-label">{spec.label}</span>
                 <span className="layout-menu-hint">{spec.hint}</span>

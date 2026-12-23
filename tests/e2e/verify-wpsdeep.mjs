@@ -977,5 +977,53 @@ export async function runWpsDeep(c) {
     check('W-80 文本框内边距 → padding 落盘 + 样式生效',
       padDoc.slides[0].nodes[0].style.padding === 12 && padVal !== null && padVal.includes('12px'),
       { padding: padDoc.slides[0].nodes[0].style.padding, padVal });
+
+    // ── 功能深度第六波（v3.18.0）──────────────────────────────────────────
+    await c.loadDoc(docOf([shape('PS1', 100, 100, 300, 200, '@accent')]));
+    await sleep(250);
+    await c.eval(`(()=>{const d=document.querySelector('[data-page-size]');if(d)d.open=true;return !!d})()`);
+    await c.eval(`document.querySelector('[data-page-size-preset="4:3"]').click()`);
+    await sleep(300);
+    const pgDoc1 = await c.getDoc();
+    check('W-81 画布尺寸预设 → page 1024×768，元素不缩放',
+      pgDoc1.page.w === 1024 && pgDoc1.page.h === 768 && pgDoc1.slides[0].nodes[0].box.w === 300,
+      { page: pgDoc1.page, w: pgDoc1.slides[0].nodes[0].box.w });
+    await c.eval(`(() => { const el = document.querySelector('[data-page-scale-elements]'); if (!el) return false; el.click(); return true })()`);
+    await c.eval(`document.querySelector('[data-page-size-preset="16:9"]').click()`);
+    await sleep(300);
+    const pgDoc2 = await c.getDoc();
+    check('W-82 画布尺寸 + 缩放元素 → 1280×720 且节点 box 按比例缩放',
+      pgDoc2.page.w === 1280 && pgDoc2.page.h === 720 &&
+      pgDoc2.slides[0].nodes[0].box.x === 125 && pgDoc2.slides[0].nodes[0].box.w === 375,
+      pgDoc2.slides[0].nodes[0].box);
+
+    await c.loadDoc(docOf([shape('AL1', 100, 100, 200, 120, '@accent')]));
+    await sleep(250);
+    const alPos = await centerOf(c, 'AL1');
+    await c.clickAt(alPos.x, alPos.y);
+    await sleep(200);
+    await c.eval(`(()=>{const d=document.querySelector('[data-node-actions-section]');if(d)d.open=true;return !!d})()`);
+    await c.eval(`(() => { const el = document.querySelector('[data-node-alt]'); if (!el) return false; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, '红色方块'); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`);
+    await sleep(250);
+    const alDoc = await c.getDoc();
+    const alAria = await c.eval(`document.querySelector('[data-node-id="AL1"]').getAttribute('aria-label')`);
+    const alHtml = await c.exportHtml('[data-export="true"]');
+    check('W-83 对象 alt 文本 → alt 落盘 + aria-label + 导出含 aria-label',
+      alDoc.slides[0].nodes[0].alt === '红色方块' && alAria === '红色方块' && alHtml.includes('aria-label="红色方块"'),
+      { alt: alDoc.slides[0].nodes[0].alt, alAria });
+
+    await c.loadDoc(docOfSlides([slide('LA', [textNode('LA1', 100, 100, 300, 80, '页一')]), slide('LB', [textNode('LB1', 100, 100, 300, 80, '页二')])]));
+    await sleep(250);
+    await c.clickSel('[data-layout-trigger="true"]');
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-layout-all="true"]').click()`);
+    await sleep(100);
+    await c.eval(`document.querySelector('[data-layout="cover"]').click()`);
+    await sleep(400);
+    const allDoc = await c.getDoc();
+    check('W-84 版式套用到所有页 → 两页 layout 均为 cover',
+      allDoc.slides[0].layout === 'cover' && allDoc.slides[1].layout === 'cover' &&
+      allDoc.slides[1].nodes.length === allDoc.slides[0].nodes.length && allDoc.slides[0].nodes.length > 0,
+      { a: allDoc.slides[0].layout, b: allDoc.slides[1].layout });
   });
 }

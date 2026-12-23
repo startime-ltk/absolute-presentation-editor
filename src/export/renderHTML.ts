@@ -396,7 +396,7 @@ const renderImage = (node: ImageNode, theme: Theme): string => {
     style.boxSizing = 'border-box';
     style.border = `${node.borderWidth}px solid ${resolveColor(node.borderColor ?? '@accent', theme)}`;
   }
-  return `<img src="${escapeAttr(node.src)}" alt="" draggable="false"${styleAttr(style)}>`;
+  return `<img src="${escapeAttr(node.src)}" alt="${escapeAttr(node.alt ?? '')}" draggable="false"${styleAttr(style)}>`;
 };
 
 /** 线条：绝对定位的细长盒 + rotate；箭头由样式表里的 ::after 画，颜色与尺寸走 CSS 变量。 */
@@ -604,11 +604,13 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
   // GAP3C：超链接。在节点内容上盖一个整块透明 <a>，点击即跳转（导出的放映版/静态版都可点）。
   const link = typeof node.link === 'string' ? node.link.trim() : '';
   const linkAttr = link.length > 0 ? ` data-link="${escapeAttr(link)}"` : '';
+  // v3.18.0：替代文本（无障碍）
+  const altAttr = typeof node.alt === 'string' && node.alt.length > 0 ? ` aria-label="${escapeAttr(node.alt)}"` : '';
   const linkHtml =
     link.length > 0
       ? `<a class="ape-link" href="${escapeAttr(link)}" target="_blank" rel="noopener noreferrer" style="position:absolute;left:0;top:0;width:100%;height:100%;display:block"></a>`
       : '';
-  return `<div data-node-type="${node.type}"${animAttr}${linkAttr}${styleAttr(rootStyle)}>${content}${linkHtml}</div>`;
+  return `<div data-node-type="${node.type}"${animAttr}${linkAttr}${altAttr}${styleAttr(rootStyle)}>${content}${linkHtml}</div>`;
 };
 
 /** 一页：position: relative 的容器（.ape-slide），内部节点全部绝对定位。 */

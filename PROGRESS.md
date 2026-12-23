@@ -1525,3 +1525,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #4 文本框自动适应：TextStyle.autofit → textBoxStyle 按字数/面积缩字号（下限 6）；TextSection data-text-autofit，W-79
 - #5 文本框内边距：TextStyle.padding → textBoxStyle padding；NumField dataName='text-padding'，W-80
 - e2e 471/471 全绿；tsc 0 / electron tsc 0
+
+**八十一节 · v3.18.0 功能深度第六波（2026-12-23）**
+
+- #1 画布尺寸可编辑：docStore.setPageSize(w,h,scaleElements) + Inspector 画布尺寸 details（宽/高 NumField data-numfield=page-w/page-h + 16:9 / 4:3 / 16:10 / A4横 预设 + 缩放元素 checkbox）→ 改尺寸一步撤销，scale=true 时 node box / 字号（min(sx,sy)）/ table 列宽行高按比例；W-81/82
+- #2 对象 alt 文本：BaseNode.alt → NodeView aria-label + img alt + renderHTML aria-label / alt；Inspector「图层操作」折叠块内 data-node-alt 输入；W-83
+- #3 版式套用到所有页：TopBar layout 面板 data-layout-all 开关 + applyLayout(layout, all)；W-84
+- e2e 475/475 全绿；tsc 0 / electron tsc 0

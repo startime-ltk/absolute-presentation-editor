@@ -238,6 +238,7 @@ interface BaseFields {
   name?: string;
   opacity?: number;
   shadow?: 'sm' | 'md' | 'lg';
+  alt?: string;
   anim?: 'fadeIn' | 'slideUp' | 'zoomIn'
     | 'flyIn' | 'wipeIn' | 'bounceIn' | 'spinIn' | 'dropIn'
     | 'pulse' | 'shake' | 'grow' | 'bounce'
@@ -272,6 +273,7 @@ const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields 
   if (opacity !== undefined) out.opacity = clamp01(opacity);
   const shadow = oneOfOptional(src.shadow, ['sm', 'md', 'lg'] as const);
   if (shadow !== undefined) out.shadow = shadow;
+  if (typeof src.alt === 'string' && src.alt.trim().length > 0) out.alt = src.alt.trim().slice(0, 200);
   // GAP1C：进场动画是可选字段，非法值当没写；旧节点没有该字段保持 undefined。
   const anim = oneOfOptional(src.anim, ANIMS);
   if (anim !== undefined) out.anim = anim;

@@ -340,6 +340,8 @@ export interface DocStore extends SlideHost {
   duplicateSlide: (id: ID) => void;
   /** 改文档标题（空标题视为取消，不写入）。进撤销栈。 */
   setTitle: (title: string) => void;
+  /** v3.18.0：改画布尺寸（page.w/h）。scaleElements=true 时节点 box / 字号 / 表格列宽按比例缩放。 */
+  setPageSize: (w: number, h: number, scaleElements?: boolean) => void;
   /**
    * 套用内置模板：**替换当前页**的节点（不是新建页），一步撤销。
    * 返回 false = 模板 id 不存在（调用方据此报错，不静默改成空页）。
@@ -913,6 +915,46 @@ const findNodeAnywhere = (doc: Doc, id: ID): Node | undefined => {
         },
         state.currentSlideId,
       );
+    },
+
+    setPageSize: (w, h, scaleElements = false) => {
+      const state = get();
+      const nw = Math.max(1, Math.round(w));
+      const nh = Math.max(1, Math.round(h));
+      if (nw === state.doc.page.w && nh === state.doc.page.h) return;
+      const sx = nw / state.doc.page.w;
+      const sy = nh / state.doc.page.h;
+      const slides = scaleElements
+        ? state.doc.slides.map((s) => ({
+            ...s,
+            nodes: s.nodes.map((n) => {
+              const box = {
+                x: Math.round(n.box.x * sx),
+                y: Math.round(n.box.y * sy),
+                w: Math.max(1, Math.round(n.box.w * sx)),
+                h: Math.max(1, Math.round(n.box.h * sy)),
+              };
+              if (n.type === 'text') {
+                return { ...n, box, style: { ...n.style, size: Math.max(1, Math.round(n.style.size * Math.min(sx, sy))) } };
+              }
+              if (n.type === 'table') {
+                return {
+                  ...n,
+                  box,
+                  colWidths: n.colWidths.map((v) => Math.max(1, Math.round(v * sx))),
+                  rowHeights: n.rowHeights.map((v) => Math.max(1, Math.round(v * sy))),
+                };
+              }
+              return { ...n, box };
+            }),
+          }))
+        : state.doc.slides;
+      applyDoc({
+        ...state.doc,
+        page: { w: nw, h: nh },
+        slides,
+        meta: { ...state.doc.meta, modified: new Date().toISOString() },
+      });
     },
 
 

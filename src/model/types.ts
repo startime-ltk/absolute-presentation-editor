@@ -29,6 +29,8 @@ export interface BaseNode {
   opacity?: number;
   /** v3.17.0：对象阴影预设（sm/md/lg）。 */
   shadow?: 'sm' | 'md' | 'lg';
+  /** v3.18.0：替代文本（无障碍 aria-label）。 */
+  alt?: string;
   /**
    * 进场 / 强调 / 退出动画（可选，默认无）。
    * 原有 3 种（fadeIn/slideUp/zoomIn）保持兼容；v3.5 按演示需求扩展为三类共 16 种。
