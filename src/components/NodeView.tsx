@@ -183,6 +183,18 @@ export const NODE_ANIM_CSS = `
   from { clip-path: inset(0 0 0 0); }
   to { clip-path: inset(0 0 0 100%); }
 }
+/* v3.14.2：路径动画（直线 / 弧线） */
+@keyframes ape-anim-pathLine {
+  0% { opacity: 0; transform: translate(-120px, 0); }
+  20% { opacity: 1; }
+  100% { opacity: 1; transform: translate(0, 0); }
+}
+@keyframes ape-anim-pathArc {
+  0% { opacity: 0; transform: translate(-100px, 80px); }
+  20% { opacity: 1; }
+  50% { transform: translate(-40px, -24px); }
+  100% { opacity: 1; transform: translate(0, 0); }
+}
 .ape-anim[data-anim="flyIn"] { animation: ape-anim-flyIn 480ms ease both; }
 .ape-anim[data-anim="wipeIn"] { animation: ape-anim-wipeIn 520ms ease both; }
 .ape-anim[data-anim="bounceIn"] { animation: ape-anim-bounceIn 620ms ease both; }
@@ -196,6 +208,8 @@ export const NODE_ANIM_CSS = `
 .ape-anim[data-anim="flyOut"] { animation: ape-anim-flyOut 480ms ease both; }
 .ape-anim[data-anim="shrinkOut"] { animation: ape-anim-shrinkOut 480ms ease both; }
 .ape-anim[data-anim="wipeOut"] { animation: ape-anim-wipeOut 520ms ease both; }
+.ape-anim[data-anim="pathLine"] { animation: ape-anim-pathLine 720ms ease-in-out both; }
+.ape-anim[data-anim="pathArc"] { animation: ape-anim-pathArc 820ms ease-in-out both; }
 `;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -335,6 +349,79 @@ const chartPalette = (accent: string, muted: string, n: number): string[] => {
   });
 };
 
+/** v3.14.2：线性趋势线（最小二乘），输出一条旋转细线 part。 */
+const addTrendline = (
+  push: (role: string, style: CSSProperties, text?: string) => void,
+  values: number[], plotX: number, baseY: number, plotH: number,
+  scaleMax: number, slot: number, color: string,
+): void => {
+  const n = values.length;
+  if (n < 2) return;
+  let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (let i = 0; i < n; i += 1) {
+    sx += i; sy += values[i]; sxx += i * i; sxy += i * values[i];
+  }
+  const den = n * sxx - sx * sx;
+  const b = den === 0 ? 0 : (n * sxy - sx * sy) / den;
+  const a = (sy - b * sx) / n;
+  const x0 = plotX + slot * 0.5;
+  const x1 = plotX + slot * (n - 0.5);
+  const y0 = baseY - (a / scaleMax) * plotH;
+  const y1 = baseY - ((a + b * (n - 1)) / scaleMax) * plotH;
+  const dx = x1 - x0, dy = y1 - y0;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  push('trendline', {
+    position: 'absolute', left: x0, top: y0 - 1,
+    width: Math.max(len, 0.01), height: 2,
+    background: color, opacity: 0.75, transformOrigin: '0 50%',
+    transform: `rotate(${angle}deg)`, pointerEvents: 'none',
+  });
+};
+
+/** v3.14.2：组合图次坐标轴系列（按自身最大值独立缩放的折线）。 */
+const addSecondaryLine = (
+  push: (role: string, style: CSSProperties, text?: string) => void,
+  data: Array<{ label: string; value: number }>,
+  plotX: number, plotW: number, baseY: number, plotH: number,
+  color: string, fs: number,
+): void => {
+  const vals = data.map((d) => chartValue(d ? d.value : 0));
+  const n = vals.length;
+  if (n < 2) return;
+  let secMax = 0;
+  for (const v of vals) if (v > secMax) secMax = v;
+  if (secMax <= 0) secMax = 1;
+  const slot = plotW / n;
+  const px: number[] = [];
+  const py: number[] = [];
+  for (let i = 0; i < n; i += 1) {
+    px.push(plotX + slot * (i + 0.5));
+    py.push(baseY - (vals[i] / secMax) * plotH);
+  }
+  for (let i = 0; i + 1 < n; i += 1) {
+    const dx = px[i + 1] - px[i], dy = py[i + 1] - py[i];
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    push('secondary-segment', {
+      position: 'absolute', left: px[i], top: py[i] - 1,
+      width: Math.max(len, 0.01), height: 2, background: color,
+      transformOrigin: '0 50%', transform: `rotate(${angle}deg)`, pointerEvents: 'none',
+    });
+  }
+  for (let i = 0; i < n; i += 1) {
+    push('secondary-point', {
+      position: 'absolute', left: px[i] - 3, top: py[i] - 3,
+      width: 6, height: 6, borderRadius: '50%', background: color, boxSizing: 'border-box',
+    });
+  }
+  push('secondary-axis', {
+    position: 'absolute', left: plotX + plotW - 48, top: CHART_PAD, width: 48,
+    height: fs * 1.4, fontSize: fs, color, textAlign: 'right', whiteSpace: 'nowrap',
+    pointerEvents: 'none',
+  }, chartNum(secMax));
+};
+
 /**
  * 图表布局：根据 box 尺寸算所有图形位置。空数据 / 单值 / 非有限数值全部容错。
  * 输出的每个 part 都是「绝对定位 div + 可选纯文本」，NodeView 与 renderHTML 共用。
@@ -436,6 +523,10 @@ export const chartLayout = (node: ChartNode, theme: Theme): ChartLayout => {
           },
           text: chartNum(v),
         });
+      }
+      if (node.trendline) addTrendline(push, values, plotX, baseY, plotH, scaleMax, slot, textColor);
+      if (node.secondaryData && node.secondaryData.length > 0) {
+        addSecondaryLine(push, node.secondaryData, plotX, plotW, baseY, plotH, chartPalette(accent, muted, 2)[1], fs);
       }
     }
     return { parts };
@@ -559,6 +650,10 @@ export const chartLayout = (node: ChartNode, theme: Theme): ChartLayout => {
           },
           text: chartNum(values[i]),
         });
+      }
+      if (node.trendline) addTrendline(push, values, plotX, baseY, plotH, scaleMax, slot, textColor);
+      if (node.secondaryData && node.secondaryData.length > 0) {
+        addSecondaryLine(push, node.secondaryData, plotX, plotW, baseY, plotH, chartPalette(accent, muted, 2)[1], fs);
       }
     }
     return { parts };

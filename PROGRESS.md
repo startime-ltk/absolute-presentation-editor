@@ -1461,3 +1461,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 导入器：ImportResult.skipped 给出 OLE / 外部 SmartArt 缺失 / 无缓存图表的具体提示，UI notice 展示
 - 表格条件格式：数值条件（大于/大于等于/小于/小于等于/等于）→ 命中单元格底纹
 - e2e 450/450（W-57..59）
+
+**七十二节 · v3.14.2 功能深度继续（2026-12-23）**
+
+- 图表趋势线：最小二乘线性趋势线，ChartNode.trendline 契约 + chartLayout 共用渲染（编辑器/HTML）+ PPTX `<c:trendline>`
+- 组合图与次坐标轴：ChartNode.secondaryData，次折线按自身最大值独立缩放、右侧次轴标签；PPTX 输出 lineChart + 右侧 valAx
+- 路径动画：pathLine / pathArc（直线 / 弧线），NODE_ANIM_CSS 共用，PPTX 预设映射
+- 文档账：BACKLOG 复用块引用同步划掉，README 真机验收版本号更新
+- e2e 454/454（W-60..63）

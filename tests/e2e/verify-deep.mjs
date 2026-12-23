@@ -32,7 +32,7 @@ export async function runDeep(c) {
     await sleep(250);
 
     const animOptCount = await c.eval(`document.querySelectorAll('[data-anim-ext]').length`);
-    check('DEEP-1 选中文本 → 更多动画 13 个（进入5/强调4/退出4）', animOptCount === 13, { animOptCount });
+    check('DEEP-1 选中文本 → 更多动画 15 个（进入7/强调4/退出4）', animOptCount === 15, { animOptCount });
     check('DEEP-2 原进场动画 4 按钮仍在（none/fadeIn/slideUp/zoomIn）',
       (await c.eval(`JSON.stringify(Array.from(document.querySelectorAll('[data-node-anim]')).map(e=>e.getAttribute('data-node-anim')))`))
         === JSON.stringify(['none', 'fadeIn', 'slideUp', 'zoomIn']));

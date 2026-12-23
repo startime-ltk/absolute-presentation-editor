@@ -380,6 +380,14 @@ const buildChartPartXml = (node: ChartNode, doc: Doc): string => {
   );
   const accent = colorHex(doc.theme.colors.accent, doc);
   const catCount = data.length;
+  const trendlineXml = node.trendline
+    ? `<c:trendline><c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="${colorHex(doc.theme.colors.text, doc)}"/></a:solidFill></a:ln></c:spPr>` +
+      `<c:trendlineType val="linear"/></c:trendline>`
+    : '';
+  const secData = (Array.isArray(node.secondaryData) ? node.secondaryData : []).filter(
+    (d) => d && typeof d.value === 'number' && Number.isFinite(d.value),
+  );
+  const combo = kind !== 'pieChart' && secData.length > 0;
   const catBlock = `<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$${catCount + 1}</c:f>` +
     `<c:strCache><c:ptCount val="${catCount}"/>` +
     data.map((d, i) => `<c:pt idx="${i}"><c:v>${esc(typeof d.label === 'string' ? d.label : '')}</c:v></c:pt>`).join('') +
@@ -392,17 +400,35 @@ const buildChartPartXml = (node: ChartNode, doc: Doc): string => {
     `<c:tx><c:strRef><c:f>Sheet1!$B$1</c:f><c:strCache><c:ptCount val="1"/>` +
     `<c:pt idx="0"><c:v>${esc(doc.meta.title || '数据')}</c:v></c:pt></c:strCache></c:strRef></c:tx>` +
     `<c:spPr><a:solidFill><a:srgbClr val="${accent}"/></a:solidFill></c:spPr>` +
-    catBlock + valBlock + `</c:ser>`;
+    catBlock + valBlock + trendlineXml + `</c:ser>`;
+  const secValBlock = `<c:val><c:numRef><c:f>Sheet1!$C$2:$C$${secData.length + 1}</c:f>` +
+    `<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${secData.length}"/>` +
+    secData.map((d, i) => `<c:pt idx="${i}"><c:v>${d.value}</c:v></c:pt>`).join('') +
+    `</c:numCache></c:numRef></c:val>`;
+  const secSer = `<c:ser><c:idx val="1"/><c:order val="1"/>` +
+    `<c:tx><c:strRef><c:f>Sheet1!$C$1</c:f><c:strCache><c:ptCount val="1"/>` +
+    `<c:pt idx="0"><c:v>次坐标轴</c:v></c:pt></c:strCache></c:strRef></c:tx>` +
+    `<c:spPr><a:ln w="25400"><a:solidFill><a:srgbClr val="B83262"/></a:solidFill></a:ln></c:spPr>` +
+    catBlock + secValBlock + `</c:ser>`;
+  const secPlot = combo
+    ? `<c:lineChart><c:grouping val="standard"/>${secSer}<c:axId val="333333333"/><c:axId val="444444444"/></c:lineChart>`
+    : '';
   const plot = kind === 'barChart'
-    ? `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>${ser}<c:axId val="111111111"/><c:axId val="222222222"/></c:barChart>`
+    ? `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>${ser}<c:axId val="111111111"/><c:axId val="222222222"/></c:barChart>` + secPlot
     : kind === 'lineChart'
-      ? `<c:lineChart><c:grouping val="standard"/>${ser}<c:axId val="111111111"/><c:axId val="222222222"/></c:lineChart>`
+      ? `<c:lineChart><c:grouping val="standard"/>${ser}<c:axId val="111111111"/><c:axId val="222222222"/></c:lineChart>` + secPlot
       : `<c:pieChart><c:varyColors val="0"/>${ser}</c:pieChart>`;
   const axes = kind === 'pieChart' ? '' :
     `<c:catAx><c:axId val="111111111"/><c:scaling><c:orientation val="minMax"/></c:scaling>` +
     `<c:axPos val="b"/><c:crossAx val="222222222"/></c:catAx>` +
     `<c:valAx><c:axId val="222222222"/><c:scaling><c:orientation val="minMax"/></c:scaling>` +
-    `<c:axPos val="l"/><c:crossAx val="111111111"/></c:valAx>`;
+    `<c:axPos val="l"/><c:crossAx val="111111111"/></c:valAx>` +
+    (combo
+      ? `<c:catAx><c:axId val="333333333"/><c:scaling><c:orientation val="minMax"/></c:scaling>` +
+        `<c:axPos val="b"/><c:delete val="1"/><c:crossAx val="444444444"/></c:catAx>` +
+        `<c:valAx><c:axId val="444444444"/><c:scaling><c:orientation val="minMax"/></c:scaling>` +
+        `<c:axPos val="r"/><c:crossAx val="333333333"/></c:valAx>`
+      : '');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" ` +
     `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ` +
@@ -778,11 +804,13 @@ const ANIM_PRESET: Record<string, number> = {
   fadeIn: 10, slideUp: 2, zoomIn: 23, flyIn: 2, wipeIn: 22, bounceIn: 26, spinIn: 18, dropIn: 47,
   pulse: 6, shake: 5, grow: 9, bounce: 26,
   fadeOut: 10, flyOut: 2, shrinkOut: 23, wipeOut: 22,
+  pathLine: 2, pathArc: 26,
 };
 const ANIM_CLASS: Record<string, 'entr' | 'emph' | 'exit'> = {
   fadeIn: 'entr', slideUp: 'entr', zoomIn: 'entr', flyIn: 'entr', wipeIn: 'entr', bounceIn: 'entr', spinIn: 'entr', dropIn: 'entr',
   pulse: 'emph', shake: 'emph', grow: 'emph', bounce: 'emph',
   fadeOut: 'exit', flyOut: 'exit', shrinkOut: 'exit', wipeOut: 'exit',
+  pathLine: 'entr', pathArc: 'entr',
 };
 
 const slideTimingXml = (ctx: SlideCtx): string => {

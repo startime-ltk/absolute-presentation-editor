@@ -34,7 +34,8 @@ export interface BaseNode {
   anim?: 'fadeIn' | 'slideUp' | 'zoomIn'
     | 'flyIn' | 'wipeIn' | 'bounceIn' | 'spinIn' | 'dropIn'
     | 'pulse' | 'shake' | 'grow' | 'bounce'
-    | 'fadeOut' | 'flyOut' | 'shrinkOut' | 'wipeOut';
+    | 'fadeOut' | 'flyOut' | 'shrinkOut' | 'wipeOut'
+    | 'pathLine' | 'pathArc';
   /** v3.6：动画时间参数（全部可选，旧节点无这些字段时走默认） */
   animDuration?: number;  // 毫秒，默认 420
   animDelay?: number;     // 毫秒，默认 0
@@ -138,6 +139,10 @@ export interface ChartNode extends BaseNode {
   color?: string;                       // 主色，可主题引用（默认 '@accent'）
   showValues?: boolean;                 // 柱顶显示数值
   fontSize?: number;                    // 标签字号，默认 12
+  /** v3.14.2：线性趋势线（最小二乘，主系列）。 */
+  trendline?: boolean;
+  /** v3.14.2：次坐标轴系列（组合图）。 */
+  secondaryData?: Array<{ label: string; value: number }>;
 }
 
 export interface MediaNode extends BaseNode {

@@ -656,5 +656,57 @@ export async function runWpsDeep(c) {
     check('W-59 条件格式 >15 → 仅命中单元格上底纹',
       !cfCells[0].fill && cfCells[1].fill === '#e6f4f7' && cfCells[2].fill === '#e6f4f7',
       cfCells.map((c) => c.fill ?? null));
+
+    // ── 功能深度：图表趋势线 / 组合图次轴 / 路径动画（v3.14.2）──────────
+    const anChart = {
+      id: 'ANCH', type: 'chart', box: { x: 100, y: 100, w: 400, h: 260 }, chart: 'bar',
+      data: [{ label: 'A', value: 10 }, { label: 'B', value: 20 }, { label: 'C', value: 30 }],
+    };
+    await c.loadDoc(docOf([anChart]));
+    await sleep(250);
+    await c.clickSel('[data-node-id="ANCH"]');
+    await sleep(150);
+    await c.eval(`(() => { const d = document.querySelector('[data-chart-analysis]'); if (d) d.open = true; return !!d })()`);
+    await c.eval(`document.querySelector('[data-chart-trendline]').click()`);
+    await sleep(250);
+    const trendInfo = await c.eval(`({
+      count: document.querySelectorAll('[data-chart-role="trendline"]').length,
+      html: document.documentElement.innerHTML.includes('ape-anim'),
+    })`);
+    const trendDoc = await c.getDoc();
+    check('W-60 趋势线开关 → 画布出现 trendline part 且落盘', trendDoc.slides[0].nodes[0].trendline === true && trendInfo.count >= 1, trendInfo);
+
+    await c.eval(`document.querySelector('[data-chart-combo]').click()`);
+    await sleep(250);
+    const comboInfo = await c.eval(`({
+      segs: document.querySelectorAll('[data-chart-role="secondary-segment"]').length,
+      axis: document.querySelectorAll('[data-chart-role="secondary-axis"]').length,
+    })`);
+    const comboDoc = await c.getDoc();
+    check('W-61 组合图次轴 → 次折线 + 次轴标签 + 数据落盘',
+      !!comboDoc.slides[0].nodes[0].secondaryData && comboDoc.slides[0].nodes[0].secondaryData.length === 3 &&
+      comboInfo.segs >= 2 && comboInfo.axis >= 1, comboInfo);
+
+    const comboZip = await capturePptx();
+    if (comboZip) {
+      const cxml = comboZip.toString('utf8');
+      check('W-62 PPTX 导出含 c:trendline 与右侧次坐标轴',
+        cxml.includes('<c:trendline>') && cxml.includes('<c:axPos val="r"/>'), null);
+    } else {
+      check('W-62 PPTX 导出含 c:trendline 与右侧次坐标轴', false);
+    }
+
+    await c.loadDoc(docOf([textNode('PN', 100, 100, 300, 80, '路径动画')]));
+    await sleep(200);
+    await c.clickSel('[data-node-id="PN"]');
+    await sleep(150);
+    await c.eval(`(() => { const d = document.querySelector('[data-anim-ext-section]'); if (d) d.open = true; return true })()`);
+    await sleep(120);
+    await c.eval(`document.querySelector('[data-anim-ext="pathLine"]').click()`);
+    await sleep(250);
+    const pathDoc = await c.getDoc();
+    const pathHtml = await c.exportHtml('[data-export="true"]');
+    check('W-63 路径动画 pathLine → 落盘且导出 HTML 含 keyframes',
+      pathDoc.slides[0].nodes[0].anim === 'pathLine' && pathHtml.includes('ape-anim-pathLine'), null);
   });
 }

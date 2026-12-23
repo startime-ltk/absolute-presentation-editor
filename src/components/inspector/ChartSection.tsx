@@ -165,6 +165,61 @@ export default function ChartSection({ node, theme, onPatch }: ChartSectionProps
           </button>
         </div>
       </details>
+      {/* v3.14.2：趋势线 / 组合图次坐标轴 */}
+      <details className="anim-ext-details" data-chart-analysis="true">
+        <summary className="insp-title">趋势线 / 组合图</summary>
+        <div className="field-row">
+          <span className="field-label">趋势线</span>
+          <div className="seg-row">
+            <button
+              type="button"
+              className={node.trendline ? 'seg seg--on' : 'seg'}
+              data-chart-trendline="true"
+              onClick={() => onPatch({ trendline: !node.trendline })}
+            >
+              {node.trendline ? '显示' : '隐藏'}
+            </button>
+          </div>
+        </div>
+        <div className="field-row">
+          <span className="field-label">次轴</span>
+          <div className="seg-row">
+            <button
+              type="button"
+              className={node.secondaryData ? 'seg seg--on' : 'seg'}
+              data-chart-combo="true"
+              onClick={() => onPatch({
+                secondaryData: node.secondaryData
+                  ? undefined
+                  : rows.map((r, i) => ({ label: r.label, value: Math.round(r.value * 0.4) + 10 + i })),
+              })}
+            >
+              {node.secondaryData ? '启用' : '关闭'}
+            </button>
+          </div>
+        </div>
+        {node.secondaryData && node.secondaryData.length > 0 ? (
+          <div className="field-row" style={{ alignItems: 'flex-start' }}>
+            <span className="field-label" style={{ paddingTop: 4 }}>次轴值</span>
+            <textarea
+              className="chart-data-input"
+              data-chart-secondary-values="true"
+              aria-label="次坐标轴数值（逗号分隔）"
+              spellCheck={false}
+              value={node.secondaryData.map((d) => d.value).join(',')}
+              onChange={(e) => {
+                const nums = e.target.value.split(/[,，\n]/).map((s) => Number(s.trim()));
+                onPatch({
+                  secondaryData: node.secondaryData!.map((d, i) => ({
+                    label: d.label,
+                    value: Number.isFinite(nums[i]) ? Math.max(0, nums[i]) : 0,
+                  })),
+                });
+              }}
+            />
+          </div>
+        ) : null}
+      </details>
     </div>
   );
 }

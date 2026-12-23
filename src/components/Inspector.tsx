@@ -672,7 +672,7 @@ export default function Inspector() {
       <details className="insp-section anim-ext-details" data-anim-ext-section="true">
         <summary className="insp-title">更多动画（进入 / 强调 / 退出）</summary>
         {([
-          { cat: '进入', items: [['flyIn', '飞入'], ['wipeIn', '擦除'], ['bounceIn', '弹跳'], ['spinIn', '旋转'], ['dropIn', '落下']] },
+          { cat: '进入', items: [['flyIn', '飞入'], ['wipeIn', '擦除'], ['bounceIn', '弹跳'], ['spinIn', '旋转'], ['dropIn', '落下'], ['pathLine', '直线路径'], ['pathArc', '弧线路径']] },
           { cat: '强调', items: [['pulse', '脉冲'], ['shake', '摇摆'], ['grow', '放大'], ['bounce', '跳动']] },
           { cat: '退出', items: [['fadeOut', '淡出'], ['flyOut', '飞出'], ['shrinkOut', '缩小'], ['wipeOut', '擦除']] },
         ] as const).map((group) => (

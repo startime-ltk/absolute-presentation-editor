@@ -135,6 +135,7 @@ const ANIMS = [
   'flyIn', 'wipeIn', 'bounceIn', 'spinIn', 'dropIn',
   'pulse', 'shake', 'grow', 'bounce',
   'fadeOut', 'flyOut', 'shrinkOut', 'wipeOut',
+  'pathLine', 'pathArc',
 ] as const;
 const TRANSITIONS = ['fade', 'slide', 'wipe', 'zoom', 'flip', 'cube', 'rotate', 'blur', 'split', 'dissolve'] as const;
 
@@ -238,7 +239,8 @@ interface BaseFields {
   anim?: 'fadeIn' | 'slideUp' | 'zoomIn'
     | 'flyIn' | 'wipeIn' | 'bounceIn' | 'spinIn' | 'dropIn'
     | 'pulse' | 'shake' | 'grow' | 'bounce'
-    | 'fadeOut' | 'flyOut' | 'shrinkOut' | 'wipeOut';
+    | 'fadeOut' | 'flyOut' | 'shrinkOut' | 'wipeOut'
+    | 'pathLine' | 'pathArc';
   link?: string;
   placeholder?: string;
   blockId?: string;
@@ -456,6 +458,12 @@ const normalizeNode = (raw: unknown): Node | null => {
       if (typeof raw.color === 'string' && raw.color.length > 0) node.color = raw.color;
       const showValues = bool(raw.showValues);
       if (showValues !== undefined) node.showValues = showValues;
+      const trendline = bool(raw.trendline);
+      if (trendline !== undefined) node.trendline = trendline;
+      if (Array.isArray(raw.secondaryData)) {
+        const sec = normalizeChartData(raw.secondaryData);
+        if (sec.length > 0) node.secondaryData = sec;
+      }
       return node;
     }
     case 'media': {
