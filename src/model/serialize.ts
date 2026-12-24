@@ -592,6 +592,11 @@ const normalizeSlide = (raw: unknown): Slide | null => {
   };
   if (typeof raw.bg === 'string') slide.bg = raw.bg;
   else if (raw.bg === null) slide.bg = null;
+  // v3.26.0：背景渐变 / 背景图片
+  if (Array.isArray(raw.bgGradient) && raw.bgGradient.length === 2 && typeof raw.bgGradient[0] === 'string' && typeof raw.bgGradient[1] === 'string') {
+    slide.bgGradient = [raw.bgGradient[0], raw.bgGradient[1]];
+  }
+  if (typeof raw.bgImage === 'string' && raw.bgImage.length > 0) slide.bgImage = raw.bgImage;
   // GAP3-P1：备注是可选字段，只有非空字符串才写入（旧文档没有 notes → 保持 undefined）。
   if (typeof raw.notes === 'string' && raw.notes.length > 0) slide.notes = raw.notes;
   // GAP1C：页切换效果可选；非法值当没写。

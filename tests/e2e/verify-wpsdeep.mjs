@@ -1720,5 +1720,24 @@ export async function runWpsDeep(c) {
     await sleep(800);
     const szAfter = (await c.getDoc()).slides[0].nodes[0].src.length;
     check('W-123 图片压缩 → src 变小（canvas 重编码）', szAfter < szBefore, { szBefore, szAfter });
+
+    const bgDoc = docOf([textNode('BGT', 100, 100, 300, 80, '背景')]);
+    bgDoc.slides[0].bgGradient = ['#ff0000', '#0000ff'];
+    await c.loadDoc(bgDoc);
+    await sleep(250);
+    const bgc = await c.eval(`(() => { const el = document.querySelector('.canvas-page'); return el ? getComputedStyle(el).backgroundImage : null; })()`);
+    const bgh = await c.exportHtml('[data-export="true"]');
+    check('W-124 页面背景渐变 → canvas-page 与导出都用 linear-gradient', !!bgc && bgc.includes('linear-gradient') && bgh.includes('linear-gradient(135deg'), bgc);
+    await c.eval(`document.querySelector('[data-bg-grad-apply="true"]').click()`);
+    await sleep(250);
+    const bgAfter = await c.getDoc();
+    check('W-124b 页面背景 UI 应用渐变 → bgGradient 落盘', JSON.stringify(bgAfter.slides[0].bgGradient) === JSON.stringify(['#0e7490', '#e6f4f7']), bgAfter.slides[0].bgGradient);
+
+    const bgImgDoc = docOf([textNode('BGI', 100, 100, 300, 80, '图片背景')]);
+    bgImgDoc.slides[0].bgImage = bigSrc;
+    await c.loadDoc(bgImgDoc);
+    await sleep(250);
+    const bgi = await c.eval(`(() => { const el = document.querySelector('.canvas-page'); return el ? getComputedStyle(el).backgroundImage : null; })()`);
+    check('W-124c 页面背景图片 → background-image 用 url()', !!bgi && bgi.includes('url('), (bgi || '').slice(0, 60));
   });
 }

@@ -70,6 +70,7 @@ import {
   masterWatermarkTextStyle,
 } from './styleSheet';
 import type { PrintOptions } from './styleSheet';
+import { slideBgCss } from '../utils/slideBg';
 
 /**
  * 打印选项（S13-P2）。类型定义在 styleSheet（那里也要用），这里再导出一次，
@@ -607,7 +608,7 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
 
 /** 一页：position: relative 的容器（.ape-slide），内部节点全部绝对定位。 */
 const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOptions, total: number, pageLabel?: string): string => {
-  const background = slide.bg ? resolveColor(slide.bg, doc.theme) : doc.theme.colors.bg;
+  const background = slideBgCss(slide, doc.theme);
   const nodes = slide.nodes
     .map((node, nodeIndex) => renderNode(node, doc.theme, nodeIndex))
     .filter((html) => html.length > 0)

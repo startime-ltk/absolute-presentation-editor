@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import type { ID } from '../model/types';
+import { slideBgCss } from '../utils/slideBg';
 import { captureStyle } from '../model/ops';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
@@ -231,7 +232,7 @@ export default function Canvas() {
   const editingTable =
     cellNode && cellNode.type === 'table' && cellFocus !== null && cellFocus.editing ? cellNode : undefined;
 
-  const pageBackground = slide && slide.bg ? resolveColor(slide.bg, theme) : theme.colors.bg;
+  const pageBackground = slideBgCss(slide, theme);
 
   const scrollStyle: CSSProperties = {
     position: 'relative',

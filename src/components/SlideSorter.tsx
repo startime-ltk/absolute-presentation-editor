@@ -8,6 +8,7 @@
 import { useDocStore } from '../store/docStore';
 import type { CSSProperties } from 'react';
 import { ThumbNode } from './Thumbnails';
+import { slideBgCss } from '../utils/slideBg';
 
 interface SlideSorterProps {
   /** 切回普通视图。 */
@@ -71,7 +72,7 @@ export default function SlideSorter({ onBack }: SlideSorterProps) {
                 className="sorter-stage"
                 style={{
                   ...cardStyle,
-                  background: slide.bg ? slide.bg : theme.colors.bg,
+                  background: slideBgCss(slide, theme),
                 }}
               >
                 {slide.nodes.map((node) => (

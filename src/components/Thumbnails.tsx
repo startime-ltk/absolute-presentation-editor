@@ -3,6 +3,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { Node, Slide, Theme } from '../model/types';
 import { useDocStore } from '../store/docStore';
 import { shapeClipPath } from './NodeView';
+import { slideBgCss } from '../utils/slideBg';
 
 /** 缩略图内容区宽度（左侧栏 112px 减去两侧内边距）。 */
 const THUMB_W = 100;
@@ -170,7 +171,7 @@ const Thumb = memo(function Thumb({
             width: pageW,
             height: pageH,
             transform: `scale(${scale})`,
-            background: slide.bg ? resolveColor(slide.bg, theme) : theme.colors.bg,
+            background: slideBgCss(slide, theme),
           }}
         >
           {slide.nodes.map((node) => (

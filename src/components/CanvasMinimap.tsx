@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import { ThumbNode } from './Thumbnails';
+import { slideBgCss } from '../utils/slideBg';
 
 interface Viewport {
   /** 视口在文档坐标中的矩形。 */
@@ -96,7 +97,7 @@ export default function CanvasMinimap() {
             height: page.h,
             transform: `scale(${scale})`,
             transformOrigin: 'top left',
-            background: slide.bg ? slide.bg : theme.colors.bg,
+            background: slideBgCss(slide, theme),
           }}
         >
           {slide.nodes.map((node) => (

@@ -198,6 +198,10 @@ export interface Slide {
   id: ID;
   nodes: Node[];   // 扁平列表，子节点用 parentId 指向父节点
   bg?: string | null;
+  /** v3.26.0：背景渐变（两色，linear-gradient 135deg）覆盖 bg 纯色。 */
+  bgGradient?: [string, string];
+  /** v3.26.0：背景图片（data URL 或 http URL，cover 铺满）。 */
+  bgImage?: string;
   notes?: string;  // GAP3：演讲者备注（可选，旧文档没有该字段照常打开）
   transition?: 'fade' | 'slide'
     | 'wipe' | 'zoom' | 'flip' | 'cube' | 'rotate' | 'blur' | 'split' | 'dissolve' | 'morph';   // v3.5 扩展 + v3.15.0 morph

@@ -16,6 +16,7 @@ import { THEME_PRESETS } from '../model/factory';
 import { SLIDE_TRANSITION_CSS } from '../export/styleSheet';
 import { renderDocHTML } from '../export/renderHTML';
 import { listFontsUsed, replaceFontFamily } from '../utils/fontReplace';
+import { fileToDataUrl } from '../utils/image';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import AlignBar from './inspector/AlignBar';
@@ -92,6 +93,8 @@ export default function Inspector() {
   const [customShowPages, setCustomShowPages] = useState('');
   const [fontFrom, setFontFrom] = useState('');
   const [fontTo, setFontTo] = useState('');
+  const [bgGradA, setBgGradA] = useState('#0e7490');
+  const [bgGradB, setBgGradB] = useState('#e6f4f7');
   const setBox = useDocStore((s) => s.setBox);
   const updateNode = useDocStore((s) => s.updateNode);
   const replaceDoc = useDocStore((s) => s.replaceDoc);
@@ -256,7 +259,21 @@ export default function Inspector() {
     setCurrentSlide(current.id);
   };
 
-  /** v3.24.0：自定义放映 —— 整文档替换（一步撤销），保存后恢复当前页。 */
+  /** v3.26.0：改当前页背景（渐变 / 图片），整文档替换一步撤销。 */
+  const setSlideBg = (patch: { bgGradient?: [string, string] | undefined; bgImage?: string | undefined }): void => {
+    const st = useDocStore.getState();
+    const current = st.doc.slides.find((s) => s.id === st.currentSlideId);
+    if (!current) return;
+    const next: Slide = { ...current };
+    if (patch.bgGradient === undefined) delete next.bgGradient;
+    else next.bgGradient = patch.bgGradient;
+    if (patch.bgImage === undefined) delete next.bgImage;
+    else next.bgImage = patch.bgImage;
+    replaceDoc({ ...st.doc, slides: st.doc.slides.map((s) => (s.id === current.id ? next : s)), meta: { ...st.doc.meta, modified: new Date().toISOString() } });
+    setCurrentSlide(current.id);
+  };
+
+  /** v3.26.0：自定义放映 —— 整文档替换（一步撤销），保存后恢复当前页。 */
   const setCustomShows = (list: CustomShow[]): void => {
     const st = useDocStore.getState();
     const cur = st.doc.slides.find((s) => s.id === st.currentSlideId);
@@ -790,6 +807,36 @@ export default function Inspector() {
           {/* v3.24.0：更多工具（字体替换 / 文档统计 / 自定义放映）—— 收在一个折叠 details 里，不占页面态高度 */}
           <details className="insp-section anim-ext-details" data-more-tools="true">
             <summary className="insp-title">更多工具</summary>
+          {/* v3.26.0：页面背景填充 */}
+          <details className="anim-ext-details" data-bg-fill="true">
+            <summary className="insp-title">页面背景</summary>
+            <div className="field-row">
+              <span className="field-label">渐变</span>
+              <input type="color" className="color-input" data-bg-grad-a="true" value={bgGradA} onChange={(e) => setBgGradA(e.target.value)} />
+              <input type="color" className="color-input" data-bg-grad-b="true" value={bgGradB} onChange={(e) => setBgGradB(e.target.value)} />
+              <button type="button" className="anim-pane-clear" data-bg-grad-apply="true" onClick={() => setSlideBg({ bgGradient: [bgGradA, bgGradB] })}>
+                应用渐变
+              </button>
+            </div>
+            <div className="field-row">
+              <span className="field-label">图片</span>
+              <input
+                type="file"
+                className="num-input"
+                data-bg-image-input="true"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!f) return;
+                  void fileToDataUrl(f).then((im) => setSlideBg({ bgImage: im.src })).catch(() => undefined);
+                }}
+              />
+            </div>
+            <button type="button" className="anim-pane-clear" data-bg-clear="true" onClick={() => setSlideBg({ bgGradient: undefined, bgImage: undefined })}>
+              清除背景
+            </button>
+          </details>
           {/* v3.24.0：字体替换 */}
           <details className="insp-section anim-ext-details" data-font-replace="true">
             <summary className="insp-title">字体替换 · {fontUsages.length}</summary>

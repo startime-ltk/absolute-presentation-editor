@@ -1620,3 +1620,8 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 白屏：放映 B 三态循环 黑屏→白屏→恢复 + .ape-whiteout CSS；W-122
 - 图片压缩：ImageSection「压缩」canvas 重编码（最长边1600 / JPEG .6，变轻才替换）；W-123
 - e2e 515/515 全绿；tsc 0 / electron tsc 0
+
+**九十二节 · v3.26.1 功能缺口清欠 第二批（2026-12-24）**
+
+- 页面背景填充：Slide.bgGradient（两色 linear-gradient 135deg）· Slide.bgImage（cover）· slideBgCss 统一解析接 Canvas/Thumbnails/SlideSorter/CanvasMinimap/renderHTML；serialize 归一；Inspector「更多工具→页面背景」UI（渐变/图片/清除）；W-124/124b/124c
+- e2e 518/518 全绿；tsc 0 / electron tsc 0
