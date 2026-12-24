@@ -1604,3 +1604,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 备注页打印 · 长备注超出页面被裁（scrollHeight 890 > 720）：notesPageFontSize 按文本量自动缩字号（20→9，可 fit 计算）；W-117
 - 备注错位（当页播放起始页）已 v3.25.0 的 startIndex 修复（本轮复验 W-110）
 - e2e 509/509 全绿；tsc 0 / electron tsc 0
+
+**九十节 · v3.25.2 备注修复（续）（2026-12-24）**
+
+- 演讲者视图「下一页预览」页码 1 / 1 → 用 deck.pageLabel 覆盖为真实页号（`${activeIndex + 2} / ${slides.length}`，W-118）
+- 备注页 A4 纸张：原来固定用 doc.page.w/h（1280×720）在 A4 1122×794 上横向溢出 → npW/npH 按 pageSize 取 A4 值（W-117 改 A4 复验 w=1123、sh=ch=794、fs=17）
+- 复核：PPTX 备注 round-trip 边界（空行/缩进/特殊字符 <&>" / tab / 2000 字长文）完全一致，无 bug
+- e2e 510/510 全绿；tsc 0 / electron tsc 0

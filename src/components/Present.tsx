@@ -406,8 +406,9 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
   const nextSlide = slides[activeIndex + 1];
   const nextHtml = useMemo(() => {
     if ((!speaker && !speakerWindowOpen) || !nextSlide) return '';
-    return renderDocHTML({ ...doc, slides: [nextSlide] });
-  }, [speaker, speakerWindowOpen, nextSlide, doc]);
+    // v3.25.2：下一页预览是单页 doc（total=1）→ 页码会变成 1 / 1；用 pageLabel 改回真实页号
+    return renderDocHTML({ ...doc, slides: [nextSlide] }, undefined, { pageLabel: `${activeIndex + 2} / ${slides.length}` });
+  }, [speaker, speakerWindowOpen, nextSlide, doc, activeIndex, slides.length]);
 
   /* ── GAP3B：当前页排练耗时 / 全程用时（elapsedMs 每 500ms 触发重算） ──── */
   const recordedRehearsalMs = slides[activeIndex]?.rehearsalMs ?? 0;

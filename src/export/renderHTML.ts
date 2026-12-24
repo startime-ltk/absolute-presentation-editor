@@ -606,7 +606,7 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
 };
 
 /** 一页：position: relative 的容器（.ape-slide），内部节点全部绝对定位。 */
-const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOptions, total: number): string => {
+const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOptions, total: number, pageLabel?: string): string => {
   const background = slide.bg ? resolveColor(slide.bg, doc.theme) : doc.theme.colors.bg;
   const nodes = slide.nodes
     .map((node, nodeIndex) => renderNode(node, doc.theme, nodeIndex))
@@ -622,8 +622,10 @@ const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOption
    */
   const stage = `<div class="ape-slide-stage">${nodes}</div>`;
   // 页码：只在选项开启时产出；屏幕上 display:none，打印时才显形（任务书第 10 节）。
+  // v3.25.2：pageLabel 供「下一页预览」这类摘页渲染覆盖页码文本（默认仍是 index+1 / total）。
+  const pageLabelText = pageLabel ?? `${index + 1} / ${total}`;
   const pageNo = options.pageNumbers
-    ? `<div class="ape-page-no">${index + 1} / ${total}</div>`
+    ? `<div class="ape-page-no">${pageLabelText}</div>`
     : '';
   /**
    * GAP1F：文档级母版（页脚 / 页码 / 水印），所有页都带。
@@ -654,7 +656,7 @@ const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOption
       masterChromeHtml += `<div data-master-el="date" style="position:absolute;right:24px;top:14px;font-size:12px;color:${muted};pointer-events:none;z-index:5">${escapeHtml(master.dateText)}</div>`;
     }
     if (master.pageNumber === true) {
-      masterChromeHtml += `<div data-master-el="page-number"${styleAttr(masterPageNumberStyle(muted))}>${index + 1} / ${total}</div>`;
+      masterChromeHtml += `<div data-master-el="page-number"${styleAttr(masterPageNumberStyle(muted))}>${pageLabelText}</div>`;
     }
   }
   // GAP1C：页切换效果（可选，默认没有 data-transition → 走 .ape-slide.is-active 的默认淡入）。
@@ -733,12 +735,12 @@ const PRINT_BUTTON_MARKUP =
  * 同步函数：字体 CSS 取的是「当前已拉到的」（embeddedFontCss()）。
  * 需要「保证带字体」的调用方（顶栏的导出）先 `await loadFontFaceCss()` 再调本函数。
  */
-export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OPTIONS, deck: { loop?: boolean; auto?: boolean; startIndex?: number } = {}): string => {
+export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OPTIONS, deck: { loop?: boolean; auto?: boolean; startIndex?: number; pageLabel?: string } = {}): string => {
   const title = doc.meta.title.trim().length > 0 ? doc.meta.title.trim() : '未命名';
   const total = doc.slides.length;
   const slides =
     doc.slides.length > 0
-      ? doc.slides.map((slide, i) => renderSlide(slide, doc, i, options, total))
+      ? doc.slides.map((slide, i) => renderSlide(slide, doc, i, options, total, deck.pageLabel))
       : [renderSlide({ id: 'empty', nodes: [], bg: null }, doc, 0, options, 1)];
   const pageStyle: CSSProperties = { width: doc.page.w, height: doc.page.h };
   // v3.23.0：打印附备注页（每页后跟一页备注文本）
@@ -754,13 +756,16 @@ export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OP
     }
     return 9;
   };
+  // v3.25.2：备注页的纸面尺寸 — A4 横向时用 A4 的 1122.52×793.7（否则 1280 宽会横向溢出版心）
+  const npW = options.pageSize === 'a4l' ? 1122.52 : doc.page.w;
+  const npH = options.pageSize === 'a4l' ? 793.7 : doc.page.h;
   const notesPages =
     options.notesPage === true
       ? doc.slides
           .map((slide, i) => {
             const notesText = slide.notes ?? '';
-            const fs = notesPageFontSize(notesText, doc.page.w, doc.page.h);
-            return `\n<section class="ape-notes-page" data-notes-page="${i}" style="page-break-before:always;break-before:page;box-sizing:border-box;width:${doc.page.w}px;height:${doc.page.h}px;padding:48px 64px;font-size:${fs}px;line-height:1.6;overflow:hidden"><div style="font-size:16px;color:#666;margin-bottom:12px">第 ${i + 1} 页 · 演讲者备注</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(notesText) || '（无备注）'}</div></section>`;
+            const fs = notesPageFontSize(notesText, npW, npH);
+            return `\n<section class="ape-notes-page" data-notes-page="${i}" style="page-break-before:always;break-before:page;box-sizing:border-box;width:${npW}px;height:${npH}px;padding:48px 64px;font-size:${fs}px;line-height:1.6;overflow:hidden"><div style="font-size:16px;color:#666;margin-bottom:12px">第 ${i + 1} 页 · 演讲者备注</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(notesText) || '（无备注）'}</div></section>`;
           })
           .join('')
       : '';

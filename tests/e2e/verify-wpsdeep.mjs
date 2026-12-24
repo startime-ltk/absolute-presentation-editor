@@ -1628,6 +1628,7 @@ export async function runWpsDeep(c) {
     sndDoc.slides[0].notes = '第一页的备注';
     sndDoc.slides[1].notes = Array.from({ length: 24 }, (_, i) => `第 ${i + 1} 条很长的备注文本，用来测试演讲者视图的备注区会不会超出文本框或把下一页预览挤掉。`).join('\n');
     sndDoc.slides[2].notes = '第三页的备注';
+    sndDoc.master = { pageNumber: true };
     await c.loadDoc(sndDoc);
     await sleep(250);
     await c.clickSel('[data-thumb-index="1"]');
@@ -1639,6 +1640,8 @@ export async function runWpsDeep(c) {
     const sn1 = await c.eval(`(() => { const a = document.querySelector('[data-speaker-notes]'); const p = document.querySelector('[data-speaker-pos]'); const nb = document.querySelector('.speaker-next-block'); const r = a ? a.getBoundingClientRect() : null; const nr = nb ? nb.getBoundingClientRect() : null; return { pos: p ? p.textContent.replace(/\\s+/g, ' ').trim() : '', has: a ? a.textContent.includes('第 1 条很长的备注文本') : false, h: r ? Math.round(r.height) : 0, sh: a ? a.scrollHeight : 0, ch: a ? a.clientHeight : 0, nt: nr ? Math.round(nr.top) : 0, vh: window.innerHeight }; })()`);
     check('W-116 演讲者视图备注对页 + 长备注限高滚动（不再挤掉下一页预览）',
       sn1.pos.includes('2 / 3') && sn1.has && sn1.h <= 300 && sn1.sh > sn1.ch && sn1.nt < sn1.vh, sn1);
+    const snNext = await c.eval(`(() => { const f = document.querySelector('[data-speaker-next]'); if (!f || !f.contentDocument) return null; const t = f.contentDocument.querySelector('[data-master-el="page-number"]'); return t ? t.textContent.trim() : null; })()`);
+    check('W-118 演讲者视图下一页预览的页码 = 3 / 3（不是单页 1 / 1）', snNext === '3 / 3', snNext);
     await c.key('s', 'KeyS', 83);
     await sleep(200);
     await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
@@ -1646,6 +1649,7 @@ export async function runWpsDeep(c) {
 
     await c.clickSel('[data-print-open="true"]');
     await sleep(200);
+    await c.eval(`document.querySelector('[data-print-paper="a4l"]').click()`);
     await c.eval(`document.querySelector('[data-print-notes="on"]').click()`);
     await sleep(200);
     await c.eval(`(() => { window.__printFrames = []; window.__printObs = new MutationObserver((muts) => { for (const mu of muts) for (const n of mu.addedNodes) { if (n && n.tagName === 'IFRAME' && n.hasAttribute('data-ape-print-frame')) { window.__printFrames.push(n); try { n.contentWindow.print = () => {}; } catch (e) {} } } }); window.__printObs.observe(document.body, { childList: true }); return true; })()`);
@@ -1653,10 +1657,10 @@ export async function runWpsDeep(c) {
     let npInfo = null;
     for (let i = 0; i < 60 && !npInfo; i += 1) {
       await sleep(200);
-      npInfo = await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (!f || !f.contentDocument) return null; const d = f.contentDocument; const ns = Array.from(d.querySelectorAll('.ape-notes-page')); if (!ns.length) return null; const e = ns[1] || ns[0]; return { n: ns.length, sh: e.scrollHeight, ch: e.clientHeight, fs: parseFloat(getComputedStyle(e).fontSize) }; })()`);
+      npInfo = await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (!f || !f.contentDocument) return null; const d = f.contentDocument; const ns = Array.from(d.querySelectorAll('.ape-notes-page')); if (!ns.length) return null; const e = ns[1] || ns[0]; return { n: ns.length, sh: e.scrollHeight, ch: e.clientHeight, fs: parseFloat(getComputedStyle(e).fontSize), w: Math.round(e.getBoundingClientRect().width) }; })()`);
     }
     check('W-117 备注页打印长备注 → 自动缩字号，不再超出页面（scrollHeight === clientHeight）',
-      !!npInfo && npInfo.n === 3 && npInfo.sh === npInfo.ch && npInfo.fs < 20, npInfo);
+      !!npInfo && npInfo.n === 3 && npInfo.sh === npInfo.ch && npInfo.fs < 20 && npInfo.w === 1123, npInfo);
     await sleep(500);
     await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (f && f.contentWindow) f.contentWindow.dispatchEvent(new Event('afterprint')); return true; })()`);
     await sleep(250);
