@@ -293,6 +293,9 @@ export const textBoxStyle = (node: TextNode, theme: Theme = DEFAULT_THEME): CSSP
     boxSizing: 'border-box',
     border: 'none',
     overflow: 'hidden',
+    // v3.26.0：文字分栏（>=2 生效；CSS column-count）
+    columnCount: style.columns !== undefined && style.columns >= 2 ? style.columns : undefined,
+    columnGap: style.columns !== undefined && style.columns >= 2 ? 16 : undefined,
   };
 };
 

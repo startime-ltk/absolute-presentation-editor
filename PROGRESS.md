@@ -1611,3 +1611,12 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 备注页 A4 纸张：原来固定用 doc.page.w/h（1280×720）在 A4 1122×794 上横向溢出 → npW/npH 按 pageSize 取 A4 值（W-117 改 A4 复验 w=1123、sh=ch=794、fs=17）
 - 复核：PPTX 备注 round-trip 边界（空行/缩进/特殊字符 <&>" / tab / 2000 字长文）完全一致，无 bug
 - e2e 510/510 全绿；tsc 0 / electron tsc 0
+
+**九十一节 · v3.26.0 功能缺口清欠 第一批（2026-12-24）**
+
+- 幻灯片编号设置：DocMaster.pageNumberStart/pageNumberFormat（number/numberTotal/pageOf）→ renderHTML + Canvas 同口径；母版视图控件；W-119
+- 日期时间自动：DocMaster.dateAuto → 渲染当天日期（renderHTML + Canvas）；W-120
+- 文字分栏：TextStyle.columns（CSS column-count）+ TextSection「分栏」NumField；W-121
+- 白屏：放映 B 三态循环 黑屏→白屏→恢复 + .ape-whiteout CSS；W-122
+- 图片压缩：ImageSection「压缩」canvas 重编码（最长边1600 / JPEG .6，变轻才替换）；W-123
+- e2e 515/515 全绿；tsc 0 / electron tsc 0

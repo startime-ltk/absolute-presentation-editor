@@ -341,6 +341,9 @@ const normalizeTextStyle = (raw: unknown): TextNode['style'] => {
   if (autofit !== undefined) style.autofit = autofit;
   const padding = finiteNum(src.padding);
   if (padding !== undefined) style.padding = Math.max(0, padding);
+  // v3.26.0：文字分栏
+  const columns = finiteNum(src.columns);
+  if (columns !== undefined && columns >= 2) style.columns = Math.min(6, Math.round(columns));
   return style;
 };
 
@@ -652,6 +655,13 @@ const normalizeMaster = (raw: unknown): DocMaster | undefined => {
   if (typeof src.dateText === 'string' && src.dateText.length > 0) master.dateText = src.dateText;
   const pageNumber = bool(src.pageNumber);
   if (pageNumber !== undefined) master.pageNumber = pageNumber;
+  const pnStart = finiteNum(src.pageNumberStart);
+  if (pnStart !== undefined) master.pageNumberStart = Math.max(0, Math.round(pnStart));
+  if (src.pageNumberFormat === 'number' || src.pageNumberFormat === 'numberTotal' || src.pageNumberFormat === 'pageOf') {
+    master.pageNumberFormat = src.pageNumberFormat;
+  }
+  const dateAuto = bool(src.dateAuto);
+  if (dateAuto !== undefined) master.dateAuto = dateAuto;
   if (typeof src.watermark === 'string' && src.watermark.length > 0) master.watermark = src.watermark;
   // v3.7.1：占位符样式覆盖（按角色，键白名单 title/subtitle/body）。
   if (isObj(src.placeholders)) {

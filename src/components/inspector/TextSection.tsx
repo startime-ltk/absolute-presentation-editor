@@ -142,6 +142,9 @@ export default function TextSection({ node, theme, onStyle, onRuns }: TextSectio
       <div className="grid2">
         <NumField label="内边距" value={node.style.padding ?? 0} min={0} dataName="text-padding" onCommit={(v) => onStyle({ padding: v })} />
       </div>
+      <div className="grid2">
+        <NumField label="分栏" value={node.style.columns ?? 1} min={1} dataName="text-columns" onCommit={(v) => onStyle({ columns: v >= 2 ? Math.min(6, Math.round(v)) : undefined })} />
+      </div>
 
       {/* v3.19.0：文字效果 —— 渐变 / 描边（折叠，不占面板高度） */}
       <details className="anim-ext-details" data-text-effects="true">

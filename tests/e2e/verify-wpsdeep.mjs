@@ -1664,5 +1664,61 @@ export async function runWpsDeep(c) {
     await sleep(500);
     await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (f && f.contentWindow) f.contentWindow.dispatchEvent(new Event('afterprint')); return true; })()`);
     await sleep(250);
+
+    // ── v3.26.0 功能缺口清欠 第一批 ─────────────────────────────────────
+    const pnDoc = docOfSlides([
+      slide('PN0', [textNode('PNT0', 100, 100, 300, 80, '一')]),
+      slide('PN1', [textNode('PNT1', 100, 100, 300, 80, '二')]),
+      slide('PN2', [textNode('PNT2', 100, 100, 300, 80, '三')]),
+    ]);
+    pnDoc.master = { pageNumber: true, pageNumberStart: 5, pageNumberFormat: 'pageOf' };
+    await c.loadDoc(pnDoc);
+    await sleep(250);
+    const pn1 = await c.eval(`(() => { const e = document.querySelector('[data-master-el="page-number"]'); return e ? e.textContent.trim() : null; })()`);
+    check('W-119 幻灯片编号设置 → 起始 5 + pageOf 格式（第 5 页 / 共 3 页）', pn1 === '第 5 页 / 共 3 页', pn1);
+
+    const daDoc = docOf([textNode('DAT', 100, 100, 300, 80, '日期')]);
+    daDoc.master = { dateAuto: true };
+    await c.loadDoc(daDoc);
+    await sleep(250);
+    const da1 = await c.eval(`(() => { const e = document.querySelector('[data-master-el="date"]'); return e ? e.textContent.trim() : null; })()`);
+    check('W-120 日期时间自动 → 渲染当天日期', !!da1 && /\d{4}/.test(da1) && da1.length >= 8, da1);
+
+    const colDoc = docOf([textNode('COL', 100, 100, 400, 200, '分栏文字分栏文字分栏文字')]);
+    colDoc.slides[0].nodes[0].style.columns = 2;
+    await c.loadDoc(colDoc);
+    await sleep(250);
+    const col1 = await c.eval(`(() => { const els = Array.from(document.querySelectorAll('[data-node-id="COL"] *')); const e = els.find((x) => getComputedStyle(x).columnCount === '2'); return e ? getComputedStyle(e).columnCount : null; })()`);
+    check('W-121 文字分栏 → columnCount = 2', col1 === '2', col1);
+
+    await c.loadDoc(docOf([textNode('WHT', 100, 100, 300, 80, '白屏')]));
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-ape-present="true"]').click()`);
+    await sleep(800);
+    await c.eval(`(() => { const f = document.querySelector('.ape-present-frame'); const d = f.contentDocument; d.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true })); return true; })()`);
+    await sleep(200);
+    const wht1 = await c.eval(`document.querySelector('.ape-present-frame').contentDocument.body.className`);
+    await c.eval(`(() => { const f = document.querySelector('.ape-present-frame'); f.contentDocument.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true })); return true; })()`);
+    await sleep(200);
+    const wht2 = await c.eval(`document.querySelector('.ape-present-frame').contentDocument.body.className`);
+    await c.eval(`(() => { const f = document.querySelector('.ape-present-frame'); f.contentDocument.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true })); return true; })()`);
+    await sleep(200);
+    const wht3 = await c.eval(`document.querySelector('.ape-present-frame').contentDocument.body.className`);
+    check('W-122 放映 B 三态循环 → 黑屏 → 白屏 → 恢复', wht1.includes('ape-blackout') && wht2.includes('ape-whiteout') && !wht3.includes('ape-whiteout') && !wht3.includes('ape-blackout'), { wht1, wht2, wht3 });
+    await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(250);
+
+    const bigSrc = await c.eval(`(() => { const cv = document.createElement('canvas'); cv.width = 400; cv.height = 300; const g = cv.getContext('2d'); const id = g.createImageData(400, 300); for (let i = 0; i < id.data.length; i += 4) { id.data[i] = Math.random() * 255; id.data[i + 1] = Math.random() * 255; id.data[i + 2] = Math.random() * 255; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); return cv.toDataURL('image/png'); })()`);
+    const imgDoc2 = docOf([{ id: 'IMGC', type: 'image', box: { x: 100, y: 100, w: 400, h: 300 }, src: bigSrc, fit: 'contain' }]);
+    await c.loadDoc(imgDoc2);
+    await sleep(250);
+    const imgc = await centerOf(c, 'IMGC');
+    await c.clickAt(imgc.x, imgc.y);
+    await sleep(250);
+    const szBefore = (await c.getDoc()).slides[0].nodes[0].src.length;
+    await c.eval(`document.querySelector('[data-image-compress="true"]').click()`);
+    await sleep(800);
+    const szAfter = (await c.getDoc()).slides[0].nodes[0].src.length;
+    check('W-123 图片压缩 → src 变小（canvas 重编码）', szAfter < szBefore, { szBefore, szAfter });
   });
 }

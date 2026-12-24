@@ -390,6 +390,9 @@ body {
 /* v3.23.0：放映中按 B 黑屏 */
 body.ape-blackout { background: #000 !important; }
 body.ape-blackout #ape-deck, body.ape-blackout .ape-hud { visibility: hidden !important; }
+/* v3.26.0：再按 B → 白屏 */
+body.ape-whiteout { background: #fff !important; }
+body.ape-whiteout #ape-deck, body.ape-whiteout .ape-hud { visibility: hidden !important; }
 #ape-deck {
   position: relative;
   flex: 0 0 auto;

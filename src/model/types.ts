@@ -83,6 +83,8 @@ export interface TextNode extends BaseNode {
     autofit?: boolean;
     /** v3.17.0：文本框内边距（像素）。 */
     padding?: number;
+    /** v3.26.0：文字分栏（>=2 生效，CSS column-count）。 */
+    columns?: number;
   };
 }
 
@@ -266,6 +268,11 @@ export interface DocMaster {
   /** v3.24.0：日期时间文本（每页右上） */
   dateText?: string;
   pageNumber?: boolean; // 显示页码（右下 "n / N"）
+  /** v3.26.0：页码起始编号（默认 1）与格式。 */
+  pageNumberStart?: number;
+  pageNumberFormat?: 'number' | 'numberTotal' | 'pageOf';
+  /** v3.26.0：日期时间自动（当天日期，覆盖 dateText）。 */
+  dateAuto?: boolean;
   watermark?: string;   // 水印文字（居中斜向、半透明）
   /** v3.7.1：占位符样式覆盖（按角色 title/subtitle/body），套用版式时应用。 */
   placeholders?: Record<string, {

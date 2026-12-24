@@ -221,10 +221,17 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
       toggleFull();
       return;
     }
-    /* v3.23.0：放映中按 B = 黑屏（再按恢复） */
+    /* v3.23.0：放映中按 B = 黑屏。v3.26.0：再按 → 白屏 → 再按 → 恢复（三态循环） */
     if (key === 'b' || key === 'B') {
       event.preventDefault();
-      document.body.classList.toggle('ape-blackout');
+      if (document.body.classList.contains('ape-blackout')) {
+        document.body.classList.remove('ape-blackout');
+        document.body.classList.add('ape-whiteout');
+      } else if (document.body.classList.contains('ape-whiteout')) {
+        document.body.classList.remove('ape-whiteout');
+      } else {
+        document.body.classList.add('ape-blackout');
+      }
       return;
     }
     if (key === 'Escape') {

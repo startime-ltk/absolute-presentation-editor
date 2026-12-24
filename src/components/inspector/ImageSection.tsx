@@ -63,6 +63,35 @@ export default function ImageSection({ node, theme, onPatch }: ImageSectionProps
     onPatch({ src: result.src, box: result.box });
   };
 
+  /** v3.26.0：压缩图片 —— canvas 重编码（最长边≤1600，JPEG 0.6）；只有变轻了才替换。 */
+  const compress = async () => {
+    if (svg) return;
+    setBusy(true);
+    try {
+      const img = new Image();
+      img.src = node.src;
+      await img.decode();
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * k));
+      const h = Math.max(1, Math.round(img.height * k));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, w, h);
+      const out = canvas.toDataURL('image/jpeg', 0.6);
+      if (out.length < node.src.length) {
+        forgetOriginalSrc(node.id);
+        onPatch({ src: out });
+      }
+    } catch {
+      /* 压缩失败：保持原图 */
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="insp-section">
       <div className="insp-title">图片</div>
@@ -91,6 +120,16 @@ export default function ImageSection({ node, theme, onPatch }: ImageSectionProps
           onClick={() => setCroppingId(node.id)}
         >
           裁剪
+        </button>
+        <button
+          type="button"
+          className="seg"
+          data-image-compress="true"
+          disabled={svg || busy}
+          title="重编码压缩（最长边 1600 / JPEG 60%）"
+          onClick={() => void compress()}
+        >
+          压缩
         </button>
         <input
           ref={fileRef}

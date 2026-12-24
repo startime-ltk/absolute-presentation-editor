@@ -655,8 +655,17 @@ const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOption
     if (typeof master.dateText === 'string' && master.dateText.length > 0) {
       masterChromeHtml += `<div data-master-el="date" style="position:absolute;right:24px;top:14px;font-size:12px;color:${muted};pointer-events:none;z-index:5">${escapeHtml(master.dateText)}</div>`;
     }
+    if (master.dateAuto === true) {
+      // v3.26.0：日期时间自动 —— 渲染当天日期（不写回文档，导出时按当日取）
+      const autoDate = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+      masterChromeHtml += `<div data-master-el="date" data-date-auto="true" style="position:absolute;right:24px;top:14px;font-size:12px;color:${muted};pointer-events:none;z-index:5">${escapeHtml(autoDate)}</div>`;
+    }
     if (master.pageNumber === true) {
-      masterChromeHtml += `<div data-master-el="page-number"${styleAttr(masterPageNumberStyle(muted))}>${pageLabelText}</div>`;
+      // v3.26.0：起始编号 + 格式（number: 5 / numberTotal: 5 / 3 / pageOf: 第 5 页 / 共 3 页）
+      const pn = (master.pageNumberStart ?? 1) + index;
+      const pnFmt = master.pageNumberFormat ?? 'numberTotal';
+      const pnText = pageLabel ?? (pnFmt === 'number' ? `${pn}` : pnFmt === 'pageOf' ? `第 ${pn} 页 / 共 ${total} 页` : `${pn} / ${total}`);
+      masterChromeHtml += `<div data-master-el="page-number"${styleAttr(masterPageNumberStyle(muted))}>${pnText}</div>`;
     }
   }
   // GAP1C：页切换效果（可选，默认没有 data-transition → 走 .ape-slide.is-active 的默认淡入）。

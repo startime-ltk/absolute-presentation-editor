@@ -931,6 +931,27 @@ export default function Inspector() {
                   <input type="checkbox" data-master-view-pagenumber="true" checked={master?.pageNumber === true} onChange={(e) => setMasterField({ pageNumber: e.target.checked })} />
                 </label>
                 <div className="field-row">
+                  <span className="field-label">起始编号</span>
+                  <input type="number" className="num-input" data-master-view-pn-start="true" min={0} value={master?.pageNumberStart ?? 1} onChange={(e) => setMasterField({ pageNumberStart: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
+                </div>
+                <div className="seg-row">
+                  {([['number', '纯数字'], ['numberTotal', '数字 / 总数'], ['pageOf', '第 N 页 / 共 M 页']] as const).map(([f, lb]) => (
+                    <button
+                      key={f}
+                      type="button"
+                      className={(master?.pageNumberFormat ?? 'numberTotal') === f ? 'seg seg--on' : 'seg'}
+                      data-master-view-pn-format={f}
+                      onClick={() => setMasterField({ pageNumberFormat: f })}
+                    >
+                      {lb}
+                    </button>
+                  ))}
+                </div>
+                <label className="field">
+                  <span className="field-label">日期自动（当天）</span>
+                  <input type="checkbox" data-master-view-dateauto="true" checked={master?.dateAuto === true} onChange={(e) => setMasterField({ dateAuto: e.target.checked })} />
+                </label>
+                <div className="field-row">
                   <span className="field-label">水印</span>
                   <input type="text" className="num-input" data-master-view-watermark="true" value={master?.watermark ?? ''} onChange={(e) => setMasterField({ watermark: e.target.value })} />
                 </div>

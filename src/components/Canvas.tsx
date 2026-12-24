@@ -127,6 +127,15 @@ export default function Canvas() {
   const masterSlideIndex = doc.slides.findIndex((s) => s.id === slide?.id);
   const masterSlideNo = masterSlideIndex >= 0 ? masterSlideIndex + 1 : 1;
   const masterSlideTotal = doc.slides.length;
+  // v3.26.0：母版页码的起始编号 + 格式（与 renderHTML 同口径）
+  const masterPageLabel = (() => {
+    const pn = (master?.pageNumberStart ?? 1) + (masterSlideNo - 1);
+    const fmt = master?.pageNumberFormat ?? 'numberTotal';
+    return fmt === 'number' ? `${pn}` : fmt === 'pageOf' ? `第 ${pn} 页 / 共 ${masterSlideTotal} 页` : `${pn} / ${masterSlideTotal}`;
+  })();
+  const masterDateText = master?.dateAuto
+    ? new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+    : (master?.dateText ?? '');
 
   /**
    * GAP2B-P1：标尺常量与刻度。刻度值是**逻辑坐标**（1280×720），每 100px 一格；
@@ -412,9 +421,9 @@ export default function Canvas() {
               {master.header}
             </div>
           ) : null}
-          {master && master.dateText ? (
+          {master && masterDateText ? (
             <div data-master-el="date" style={{ position: 'absolute', right: 24, top: 14, fontSize: 12, color: masterMuted, pointerEvents: 'none', zIndex: overlayZ + 2 }}>
-              {master.dateText}
+              {masterDateText}
             </div>
           ) : null}
           {master && master.footer ? (
@@ -424,7 +433,7 @@ export default function Canvas() {
           ) : null}
           {master && master.pageNumber ? (
             <div data-master-el="page-number" style={masterPageNumberStyle(masterMuted)}>
-              {masterSlideNo} / {masterSlideTotal}
+              {masterPageLabel}
             </div>
           ) : null}
 
