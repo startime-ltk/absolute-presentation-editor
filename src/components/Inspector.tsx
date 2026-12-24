@@ -66,6 +66,8 @@ export default function Inspector() {
   const setThemePreset = useDocStore((s) => s.setThemePreset);
   const patchTheme = useDocStore((s) => s.patchTheme);
   const setPageSize = useDocStore((s) => s.setPageSize);
+  const cardPreset = useUiStore((s) => s.cardPreset);
+  const setCardPreset = useUiStore((s) => s.setCardPreset);
   const [pageScale, setPageScale] = useState(false);
   const [miniReplay, setMiniReplay] = useState(0);
   const setBox = useDocStore((s) => s.setBox);
@@ -431,6 +433,19 @@ export default function Inspector() {
           <summary className="insp-title">版式</summary>
           <div className="insp-note" data-layout-name="true">
             {slide?.layout ?? '未套用版式'} · 占位符 {slide?.nodes.filter((n) => n.placeholder).length ?? 0} 个
+          </div>
+          <div className="seg-row" data-card-preset-row="true">
+            {([['title', '标题卡'], ['quote', '引用卡'], ['data', '数据卡']] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={cardPreset === id ? 'seg seg--on' : 'seg'}
+                data-card-preset={id}
+                onClick={() => setCardPreset(id)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
           {/* v3.17.0：隐藏幻灯片（放映时跳过）—— 折叠块内，不挤走主题预设 */}
           <div className="seg-row">

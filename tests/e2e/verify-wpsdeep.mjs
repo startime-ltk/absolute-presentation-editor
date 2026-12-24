@@ -20,6 +20,57 @@ const centerOf = (c, id) => c.eval(`(() => {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 })()`);
 
+/** v3.21.0：构造一个最小 PPTX（stored ZIP）含 p:oleObj 嵌入对象，供 OLE 导入还原测试。 */
+function makeOlePptx() {
+  const crcTable = (() => {
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i += 1) {
+      let n = i;
+      for (let k = 0; k < 8; k += 1) n = (n & 1) ? (0xedb88320 ^ (n >>> 1)) : (n >>> 1);
+      t[i] = n >>> 0;
+    }
+    return t;
+  })();
+  const crc32 = (buf) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const entries = [
+    ['[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>'],
+    ['ppt/presentation.xml', '<?xml version="1.0"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>'],
+    ['ppt/_rels/presentation.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>'],
+    ['ppt/slides/slide1.xml', '<?xml version="1.0"?><p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="嵌入工作表"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="914400" y="914400"/><a:ext cx="3657600" cy="1828800"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><p:oleObj name="Worksheet" progId="Excel.Sheet.12" r:id="rId2"/></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld></p:sld>'],
+    ['ppt/slides/_rels/slide1.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="../embeddings/oleObject1.bin"/></Relationships>'],
+    ['ppt/embeddings/oleObject1.bin', 'OLE-DUMMY'],
+  ].map(([n, s]) => [n, Buffer.from(s, 'utf8')]);
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const [name, data] of entries) {
+    const nb = Buffer.from(name, 'utf8');
+    const crc = crc32(data);
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4);
+    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(data.length, 22);
+    lh.writeUInt16LE(nb.length, 26);
+    locals.push(lh, nb, data);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6);
+    ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(data.length, 24);
+    ch.writeUInt16LE(nb.length, 28); ch.writeUInt32LE(offset, 42);
+    centrals.push(ch, nb);
+    offset += lh.length + nb.length + data.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8); eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cd.length, 12); eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, eocd]);
+}
+
 export async function runWpsDeep(c) {
   await suite('WPSDEEP 深度扩展', async () => {
     // ── 富文本 ───────────────────────────────────────────────────────────
@@ -1157,5 +1208,73 @@ export async function runWpsDeep(c) {
       tx.parentId === grp.id && tx.runs[0].t === '卡片内容' &&
       grp.children.length === 2,
       { len: cn.length, grp: grp && grp.children, bg: bg && { shape: bg.shape, fill: bg.fill }, tx: tx && tx.runs });
+
+    // ── 功能深度第九波（v3.21.0）──────────────────────────────────────────
+    const oleTmp = path.join(os.tmpdir(), `ape-ole-${process.pid}.pptx`);
+    fs.writeFileSync(oleTmp, makeOlePptx());
+    await c.loadDoc(docOf([]));
+    await sleep(200);
+    await c.setFileInput('[data-pptx-file-input="true"]', oleTmp);
+    await sleep(900);
+    const oleDoc = await c.getDoc();
+    const oleGrp = oleDoc.slides[0].nodes.find((n) => n.type === 'group');
+    const oleTxt = oleDoc.slides[0].nodes.find((n) => n.type === 'text');
+    check('W-91 OLE 导入还原 → 生成可见卡片组合与标签（不再静默跳过）',
+      !!oleGrp && oleGrp.children.length === 2 && !!oleTxt &&
+      oleTxt.runs[0].t.includes('Worksheet') && oleTxt.runs[0].t.includes('Excel.Sheet.12'),
+      { grp: oleGrp && oleGrp.children, label: oleTxt && oleTxt.runs });
+
+    const exDoc = docOfSlides([slide('EX1', [textNode('EXT', 100, 100, 300, 80, '正文')])]);
+    exDoc.slides[0].comments = [
+      { id: 'e-1', text: '主批注', resolved: true, replies: [{ id: 'e-r', text: '已回复' }] },
+      { id: 'e-2', text: '未解决批注', resolved: false },
+    ];
+    await c.loadDoc(exDoc);
+    await sleep(250);
+    await c.clickSel('[data-toggle-comments="true"]');
+    await sleep(200);
+    await c.eval(`(() => {
+      window.__mdBlob = null;
+      if (!window.__mdPatched) { window.__mdPatched = true; const orig = URL.createObjectURL; URL.createObjectURL = function (b) { window.__mdBlob = b; return orig.call(URL, b); }; }
+      return true;
+    })()`);
+    await c.eval(`document.querySelector('[data-comment-export="true"]').click()`);
+    await sleep(300);
+    const md = await c.eval(`(async () => {
+      if (!window.__mdBlob) return null;
+      return await window.__mdBlob.text();
+    })()`);
+    check('W-92 批注导出清单 → Markdown 含已解决标记、回复与全部批注',
+      !!md && md.includes('# S15 E2E · 批注清单') && md.includes('- [x] 主批注') &&
+      md.includes('↳ 已回复') && md.includes('- [ ] 未解决批注'), md);
+    await c.clickSel('[data-toggle-comments="true"]');
+    await sleep(150);
+
+    await c.loadDoc(docOf([textNode('PR', 100, 100, 300, 80, '原文')]));
+    await sleep(250);
+    await c.eval(`(()=>{const d=document.querySelector('[data-layout-info]');if(d)d.open=true;return !!d})()`);
+    await c.eval(`document.querySelector('[data-card-preset="quote"]').click()`);
+    await sleep(150);
+    const prPos = await centerOf(c, 'PR');
+    await c.dblclickAt(prPos.x, prPos.y);
+    await sleep(200);
+    await c.eval(`(() => {
+      const el = document.querySelector('[data-text-editor="true"] [contenteditable]');
+      if (!el) return false;
+      const dt = new DataTransfer(); dt.setData('text/plain', '引用卡');
+      const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'ctrlKey', { value: true });
+      Object.defineProperty(ev, 'shiftKey', { value: true });
+      el.dispatchEvent(ev);
+      return true;
+    })()`);
+    await sleep(300);
+    const prDoc = await c.getDoc();
+    const prShape = prDoc.slides[0].nodes.find((n) => n.type === 'shape');
+    const prText = prDoc.slides[0].nodes.find((n) => n.type === 'text' && n.id !== 'PR');
+    check('W-93 卡片粘贴样式预设 → 引用卡采用专属底色与斜体',
+      !!prShape && prShape.fill === '#fff7ed' && !!prText &&
+      prText.style.italic === true && prText.runs[0].t === '引用卡',
+      { fill: prShape && prShape.fill, style: prText && prText.style });
   });
 }

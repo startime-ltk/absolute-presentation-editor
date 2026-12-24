@@ -9,6 +9,7 @@
  */
 import { useState } from 'react';
 import { useDocStore } from '../store/docStore';
+import { commentsToMarkdown } from '../export/comments';
 import type { Slide, SlideComment } from '../model/types';
 
 const newCommentId = (): string =>
@@ -75,10 +76,32 @@ export default function CommentsPanel() {
     setReplyingId(null);
   };
 
+  const exportList = (): void => {
+    const md = commentsToMarkdown(useDocStore.getState().doc);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(useDocStore.getState().doc.meta.title || 'APE').replace(/[\\/:*?"<>|]/g, '_')}-批注清单.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return (
     <div className="comments-panel" data-comments-panel="true" role="dialog" aria-label="当前幻灯片批注">
       <div className="comments-head">
         <span className="comments-title">批注 · 当前幻灯片</span>
+        <button
+          type="button"
+          className="comment-mini"
+          data-comment-export="true"
+          title="导出整份文档的批注清单（Markdown）"
+          onClick={exportList}
+        >
+          导出清单
+        </button>
         <span className="comments-hint" data-comments-count="true">
           {visible.length} / {comments.length} 条
         </span>

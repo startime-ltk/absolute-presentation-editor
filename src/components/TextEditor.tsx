@@ -118,6 +118,7 @@ export default function TextEditor({ node, theme }: TextEditorProps) {
   const pasteCard = useDocStore((state) => state.pasteCard);
   const stopEdit = useUiStore((state) => state.stopEdit);
   const select = useUiStore((state) => state.select);
+  const cardPreset = useUiStore((state) => state.cardPreset);
 
   // 只在挂载时写一次内容，并把光标落到末尾。之后 React 不再碰这个节点的文本。
   useEffect(() => {
@@ -173,7 +174,7 @@ export default function TextEditor({ node, theme }: TextEditorProps) {
     // React 的 ClipboardEvent 类型未声明修饰键，运行时由原生事件提供。
     const mod = event.nativeEvent as unknown as { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean };
     if ((mod.ctrlKey || mod.metaKey) && mod.shiftKey) {
-      const gid = pasteCard(runs, node.box);
+      const gid = pasteCard(runs, node.box, cardPreset);
       stopEdit();
       if (gid) select(gid);
       return;

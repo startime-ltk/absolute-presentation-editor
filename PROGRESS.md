@@ -1546,3 +1546,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #2 切换效果缩略图预览：TransitionMiniPreview（160×90 mini 画布按当前页节点比例缩略，注入 SLIDE_TRANSITION_CSS 映射 .trans-mini-slide，换切换或点击即重播，不写文档），W-89
 - #3 卡片粘贴：docStore.pasteCard 一步插入圆角矩形底 + 文本框 + 编组；TextEditor onPaste 在 Ctrl+Shift+V 时触发（React ClipboardEvent 类型未声明修饰键，走 nativeEvent 断言），W-90
 - e2e 481/481 全绿；tsc 0 / electron tsc 0
+
+**八十四节 · v3.21.0 功能深度第九波（2026-12-24）**
+
+- #1 OLE 对象导入还原：import/pptx.ts parseOle —— p:oleObj 还原为「卡片组合」（有 a:blip 预览图则用 ImageNode 作底，否则圆角矩形；叠加 name · progId 标签），不再静默跳过；e2e 用最小 stored-ZIP PPTX 样本验证，W-91
+- #2 批注导出清单：src/export/comments.ts commentsToMarkdown（全文档所有页汇总，- [x]/[ ] + ↳ 回复）+ CommentsPanel 导出按钮，W-92
+- #3 卡片粘贴样式预设：uiStore.cardPreset（title/quote/data）+ docStore.pasteCard(preset) + Inspector 折叠块 data-card-preset 按钮；引用卡 #fff7ed 斜体 / 数据卡 #eef6ff 右对齐 / 标题卡 #e6f4f7 居中加粗，W-93
+- e2e 484/484 全绿；tsc 0 / electron tsc 0

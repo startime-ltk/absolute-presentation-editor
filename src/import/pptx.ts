@@ -15,7 +15,7 @@
  * 本文件只产出 Doc 数据，不碰 store、不碰 DOM 事件；XML 解析用浏览器内置 DOMParser。
  */
 import type { Doc, GroupNode, ID, ImageNode, LineNode, Node, ChartNode, MediaNode, ShapeNode, Slide, TableCell, TableNode, TextNode } from '../model/types';
-import { createDoc, createTheme, DEFAULT_PAGE } from '../model/factory';
+import { createDoc, createTheme, DEFAULT_PAGE, createShapeNode, createTextNode, createTextStyle, createImageNode } from '../model/factory';
 import { unzip, entryByName, entryText } from '../utils/unzip';
 import type { UnzippedEntry } from '../utils/unzip';
 import { META_PREFIX, OOXML_TO_APE_SHAPE, PX_TO_EMU } from '../export/pptx';
@@ -564,6 +564,38 @@ const parseDiagram = (
 interface IdGen { value: number }
 const makeUid = (g: IdGen) => () => `imp-n-${g.value++}`;
 
+/**
+ * v3.21.0：OLE 嵌入对象（p:oleObj）还原。
+ * 不做二进制格式解析（OLE / Excel / Word 各有私有格式），而是还原成可见的
+ * 「卡片组合」：优先用 p:pic/a:blip 的预览图作底，否则用圆角矩形；
+ * 叠加一行标签「name · progId」。原来只跳过并计数，现在内容可见、可选中、可编辑。
+ */
+const parseOle = (frame: Element, xf: Element, ctx: ImportCtx, uid: () => string): Node[] | null => {
+  const ole = desc(frame, 'oleObj');
+  if (!ole) return null;
+  const box = readXfrm(xf).box;
+  const name = attr(ole, 'name') || 'OLE 嵌入对象';
+  const progId = attr(ole, 'progId');
+  const rid = attrNs(ole, NS.r, 'id');
+  const blip = desc(ole, 'blip');
+  const preview = blip ? mediaDataUrl(ctx, attrNs(blip, NS.r, 'embed')) : null;
+  const gid = uid();
+  const bg: Node = preview
+    ? { ...createImageNode(box, preview, 'contain'), id: uid(), parentId: gid }
+    : { ...createShapeNode(box, 'roundRect'), id: uid(), parentId: gid, fill: '#e6f4f7', radius: 8 };
+  const label = progId ? `${name} · ${progId}` : name;
+  const text: TextNode = {
+    ...createTextNode({ x: box.x + 6, y: box.y + Math.max(4, box.h - 28), w: Math.max(1, box.w - 12), h: 24 }),
+    id: uid(),
+    parentId: gid,
+    runs: [{ t: label }],
+    style: { ...createTextStyle(), size: 12, bold: true, valign: 'bottom' },
+  };
+  const group: GroupNode = { id: gid, type: 'group', box, children: [bg.id, text.id] };
+  void rid;
+  return [bg, text, group];
+};
+
 const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId: string | null): Node[] => {
   const out: Node[] = [];
   const top = firstKid(spTree, 'grpSpPr');
@@ -652,12 +684,18 @@ const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId:
           const chart = parseChart(child, gfXf, ctx, uid);
           if (chart) push(chart);
           else {
-            const reason = desc(child, 'oleObj') ? 'OLE 嵌入对象'
-              : desc(child, 'relIds') ? '外部 SmartArt（数据缺失）'
-              : desc(child, 'chart') ? '无缓存图表'
-              : '复杂嵌入对象';
-            ctx.unknown.value += 1;
-            ctx.skipped.push(`第 ${ctx.slideNo} 页 ${reason}`);
+            // v3.21.0：OLE 还原为可见卡片组合（不再静默跳过）
+            const ole = parseOle(child, gfXf, ctx, uid);
+            if (ole) {
+              for (const n of ole) push(n);
+            } else {
+              const reason = desc(child, 'oleObj') ? 'OLE 嵌入对象'
+                : desc(child, 'relIds') ? '外部 SmartArt（数据缺失）'
+                : desc(child, 'chart') ? '无缓存图表'
+                : '复杂嵌入对象';
+              ctx.unknown.value += 1;
+              ctx.skipped.push(`第 ${ctx.slideNo} 页 ${reason}`);
+            }
           }
         }
       } else ctx.unknown.value += 1;

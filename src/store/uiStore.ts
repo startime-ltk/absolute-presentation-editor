@@ -34,6 +34,8 @@ const uniq = (ids: ID[]): ID[] => {
   return out;
 };
 
+export type CardPreset = 'title' | 'quote' | 'data';
+
 export interface UiStore {
   /** 当前选中的节点 id（画布上的选择集）。 */
   selectedIds: ID[];
@@ -57,6 +59,8 @@ export interface UiStore {
   showFind: boolean;
   /** DARK：编辑器 UI 是否用暗色主题（纯视图状态，不进文档，刷新恢复亮色）。 */
   darkUi: boolean;
+  /** v3.21.0：卡片粘贴（Ctrl+Shift+V）的样式预设。 */
+  cardPreset: CardPreset;
 
   /** 单选；传 null 清空选择。 */
   select: (id: ID | null) => void;
@@ -88,6 +92,8 @@ export interface UiStore {
   toggleFind: () => void;
   /** DARK：切换编辑器 UI 暗色主题。 */
   toggleDarkUi: () => void;
+  /** v3.21.0：设置卡片粘贴样式预设。 */
+  setCardPreset: (p: CardPreset) => void;
 }
 
 export const useUiStore = create<UiStore>()((set, get) => ({
@@ -103,6 +109,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   showRuler: false,
   showFind: false,
   darkUi: false,
+  cardPreset: 'title',
 
   select: (id) => {
     const selectedIds = id === null ? [] : [id];
@@ -167,4 +174,6 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   toggleFind: () => set({ showFind: !get().showFind }),
 
   toggleDarkUi: () => set({ darkUi: !get().darkUi }),
+
+  setCardPreset: (p) => set({ cardPreset: p }),
 }));
