@@ -1380,7 +1380,7 @@ body {
 .speaker-pos { color: #b8b2a8; font-size: 12px; font-variant-numeric: tabular-nums; }
 .speaker-block { display: flex; flex-direction: column; gap: 5px; min-height: 0; }
 .speaker-label { color: #b8b2a8; font-size: 11px; letter-spacing: 0.06em; }
-.speaker-notes { white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
+.speaker-notes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; max-height: 32vh; overflow-y: auto; padding: 8px 10px; border: 1px solid #3b3733; border-radius: 4px; background: #14130f; }
 .speaker-next-block { flex: 1 1 auto; }
 .speaker-next-frame { width: 100%; height: 240px; border: 1px solid #3b3733; background: #14130f; pointer-events: none; }
 .speaker-next-empty { color: #b8b2a8; font-size: 12px; }

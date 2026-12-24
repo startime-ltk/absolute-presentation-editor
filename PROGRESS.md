@@ -1597,3 +1597,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 修 #7 母版视图 Esc 关闭；W-115；分节折叠集合在改名/删节后自动剔除过期名
 - 美术 polish：交互微过渡（.tb-btn/.seg 等 transition .12s）、canvas-page 轻投影、summary hover/cursor、ape-topbar 下沿阴影
 - e2e 507/507 全绿；tsc 0 / electron tsc 0
+
+**八十九节 · v3.25.1 备注修复（2026-12-24）**
+
+- 演讲者视图 · 备注区无边界（长备注 1075px 挤掉下一页预览）：.speaker-notes 加 max-height:32vh + overflow-y:auto + 边框底；speaker window 的 notes 同样 max-height:32vh + overflow:auto；W-116
+- 备注页打印 · 长备注超出页面被裁（scrollHeight 890 > 720）：notesPageFontSize 按文本量自动缩字号（20→9，可 fit 计算）；W-117
+- 备注错位（当页播放起始页）已 v3.25.0 的 startIndex 修复（本轮复验 W-110）
+- e2e 509/509 全绿；tsc 0 / electron tsc 0

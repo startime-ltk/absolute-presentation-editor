@@ -128,7 +128,7 @@ const SPEAKER_WINDOW_SKELETON = `
   <div data-speaker-window-rehearsal="true" style="color:#b8b2a8;font-size:12px"></div>
   <div style="display:flex;flex-direction:column;gap:5px">
     <div style="color:#b8b2a8;font-size:11px;letter-spacing:.06em">备注</div>
-    <div data-speaker-window-notes="true" style="white-space:pre-wrap;font-size:14px;line-height:1.6"></div>
+    <div data-speaker-window-notes="true" style="white-space:pre-wrap;font-size:14px;line-height:1.6;max-height:32vh;overflow:auto;padding:8px 10px;border:1px solid #3b3733;border-radius:4px;background:#14130f"></div>
   </div>
   <div style="flex:1 1 auto;display:flex;flex-direction:column;gap:5px">
     <div style="color:#b8b2a8;font-size:11px;letter-spacing:.06em">下一页预览</div>

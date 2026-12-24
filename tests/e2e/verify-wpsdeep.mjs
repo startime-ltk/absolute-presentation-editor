@@ -1366,6 +1366,7 @@ export async function runWpsDeep(c) {
       hsf = await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (!f || !f.contentDocument) return null; const d = f.contentDocument; return { pages: d.querySelectorAll('.ape-handout-page').length, cells: d.querySelectorAll('.ape-handout-cell').length, title: d.title }; })()`);
     }
     check('W-97 打印讲义 → 5 页按 6 张/页组成 1 张 A4 讲义', !!hsf && hsf.pages === 1 && hsf.cells === 5 && hsf.title.includes('讲义 6 张/页'), hsf);
+    await sleep(500); // 等 printHTML 的 afterprint 监听挂好，再手动派发（否则 printing 标志不复位）
     await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (f && f.contentWindow) f.contentWindow.dispatchEvent(new Event('afterprint')); return true; })()`);
     await sleep(300);
 
@@ -1381,6 +1382,7 @@ export async function runWpsDeep(c) {
       nsf = await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (!f || !f.contentDocument) return null; const d = f.contentDocument; return { notes: d.querySelectorAll('.ape-notes-page').length, text: d.body ? d.body.textContent.includes('备注1') : false }; })()`);
     }
     check('W-98 打印附备注页 → 每页后备注页出现（5 页 5 张）', !!nsf && nsf.notes === 5 && nsf.text, nsf);
+    await sleep(500);
     await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (f && f.contentWindow) f.contentWindow.dispatchEvent(new Event('afterprint')); return true; })()`);
     await sleep(300);
 
@@ -1616,5 +1618,47 @@ export async function runWpsDeep(c) {
     await sleep(200);
     const mveClosed = await c.eval(`!document.querySelector('[data-master-view="true"]')`);
     check('W-115 母版视图 Esc 可关闭', mveClosed, mveClosed);
+
+    // ── v3.25.1 备注修复（2026-12-24）────────────────────────────────────
+    const sndDoc = docOfSlides([
+      slide('SN0', [textNode('SNT0', 100, 100, 500, 80, '第一页')]),
+      slide('SN1', [textNode('SNT1', 100, 100, 500, 80, '第二页')]),
+      slide('SN2', [textNode('SNT2', 100, 100, 500, 80, '第三页')]),
+    ]);
+    sndDoc.slides[0].notes = '第一页的备注';
+    sndDoc.slides[1].notes = Array.from({ length: 24 }, (_, i) => `第 ${i + 1} 条很长的备注文本，用来测试演讲者视图的备注区会不会超出文本框或把下一页预览挤掉。`).join('\n');
+    sndDoc.slides[2].notes = '第三页的备注';
+    await c.loadDoc(sndDoc);
+    await sleep(250);
+    await c.clickSel('[data-thumb-index="1"]');
+    await sleep(250);
+    await c.clickSel('[data-ape-present-current="true"]');
+    await sleep(800);
+    await c.key('s', 'KeyS', 83);
+    await sleep(400);
+    const sn1 = await c.eval(`(() => { const a = document.querySelector('[data-speaker-notes]'); const p = document.querySelector('[data-speaker-pos]'); const nb = document.querySelector('.speaker-next-block'); const r = a ? a.getBoundingClientRect() : null; const nr = nb ? nb.getBoundingClientRect() : null; return { pos: p ? p.textContent.replace(/\\s+/g, ' ').trim() : '', has: a ? a.textContent.includes('第 1 条很长的备注文本') : false, h: r ? Math.round(r.height) : 0, sh: a ? a.scrollHeight : 0, ch: a ? a.clientHeight : 0, nt: nr ? Math.round(nr.top) : 0, vh: window.innerHeight }; })()`);
+    check('W-116 演讲者视图备注对页 + 长备注限高滚动（不再挤掉下一页预览）',
+      sn1.pos.includes('2 / 3') && sn1.has && sn1.h <= 300 && sn1.sh > sn1.ch && sn1.nt < sn1.vh, sn1);
+    await c.key('s', 'KeyS', 83);
+    await sleep(200);
+    await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(250);
+
+    await c.clickSel('[data-print-open="true"]');
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-print-notes="on"]').click()`);
+    await sleep(200);
+    await c.eval(`(() => { window.__printFrames = []; window.__printObs = new MutationObserver((muts) => { for (const mu of muts) for (const n of mu.addedNodes) { if (n && n.tagName === 'IFRAME' && n.hasAttribute('data-ape-print-frame')) { window.__printFrames.push(n); try { n.contentWindow.print = () => {}; } catch (e) {} } } }); window.__printObs.observe(document.body, { childList: true }); return true; })()`);
+    await c.eval(`document.querySelector('[data-print-start="true"]').click()`);
+    let npInfo = null;
+    for (let i = 0; i < 60 && !npInfo; i += 1) {
+      await sleep(200);
+      npInfo = await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (!f || !f.contentDocument) return null; const d = f.contentDocument; const ns = Array.from(d.querySelectorAll('.ape-notes-page')); if (!ns.length) return null; const e = ns[1] || ns[0]; return { n: ns.length, sh: e.scrollHeight, ch: e.clientHeight, fs: parseFloat(getComputedStyle(e).fontSize) }; })()`);
+    }
+    check('W-117 备注页打印长备注 → 自动缩字号，不再超出页面（scrollHeight === clientHeight）',
+      !!npInfo && npInfo.n === 3 && npInfo.sh === npInfo.ch && npInfo.fs < 20, npInfo);
+    await sleep(500);
+    await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (f && f.contentWindow) f.contentWindow.dispatchEvent(new Event('afterprint')); return true; })()`);
+    await sleep(250);
   });
 }

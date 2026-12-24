@@ -742,13 +742,26 @@ export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OP
       : [renderSlide({ id: 'empty', nodes: [], bg: null }, doc, 0, options, 1)];
   const pageStyle: CSSProperties = { width: doc.page.w, height: doc.page.h };
   // v3.23.0：打印附备注页（每页后跟一页备注文本）
+  // v3.25.0：按文本量自动缩字号（长备注不再被 overflow:hidden 裁掉）
+  const notesPageFontSize = (text: string, w: number, h: number): number => {
+    const availW = Math.max(120, w - 128);
+    const availH = Math.max(120, h - 96 - 30);
+    for (let fs = 20; fs >= 9; fs -= 1) {
+      const cpl = Math.max(1, Math.floor(availW / (fs * 0.95)));
+      let lines = 0;
+      for (const part of text.split('\n')) lines += Math.max(1, Math.ceil(part.length / cpl));
+      if (lines * fs * 1.6 <= availH) return fs;
+    }
+    return 9;
+  };
   const notesPages =
     options.notesPage === true
       ? doc.slides
-          .map(
-            (slide, i) =>
-              `\n<section class="ape-notes-page" data-notes-page="${i}" style="page-break-before:always;break-before:page;box-sizing:border-box;width:${doc.page.w}px;height:${doc.page.h}px;padding:48px 64px;font-size:20px;line-height:1.6;overflow:hidden"><div style="font-size:16px;color:#666">第 ${i + 1} 页 · 演讲者备注</div><div style="white-space:pre-wrap">${escapeHtml(slide.notes ?? '') || '（无备注）'}</div></section>`,
-          )
+          .map((slide, i) => {
+            const notesText = slide.notes ?? '';
+            const fs = notesPageFontSize(notesText, doc.page.w, doc.page.h);
+            return `\n<section class="ape-notes-page" data-notes-page="${i}" style="page-break-before:always;break-before:page;box-sizing:border-box;width:${doc.page.w}px;height:${doc.page.h}px;padding:48px 64px;font-size:${fs}px;line-height:1.6;overflow:hidden"><div style="font-size:16px;color:#666;margin-bottom:12px">第 ${i + 1} 页 · 演讲者备注</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(notesText) || '（无备注）'}</div></section>`;
+          })
           .join('')
       : '';
   const needsFonts = fontsUsedBy(doc).length > 0;
