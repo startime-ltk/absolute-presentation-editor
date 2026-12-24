@@ -2248,3 +2248,10 @@ html[data-ui-theme='dark'] .thumbs-ctx-menu { background: var(--paper-2); }
 .master-view-panel { width: 560px; max-width: calc(100vw - 40px); max-height: 82vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 6px; background: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
 .master-view-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
 .master-view-role { border: 1px dashed var(--line-2); border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+
+/* v3.24.0：分节管理（缩略图栏节头按钮） */
+.thumb-section-header { display: flex; align-items: center; gap: 2px; }
+.thumb-section-toggle { border: 0; background: transparent; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.thumb-section-btn { border: 0; background: transparent; padding: 0 2px; color: var(--ink-2); font-size: 9px; cursor: pointer; }
+
+.thumb-section-tools { display: flex; gap: 2px; padding-left: 5px; }

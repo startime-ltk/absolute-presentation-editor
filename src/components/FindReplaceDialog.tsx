@@ -6,14 +6,17 @@
  * 面板是纯视图，开合状态在 uiStore（showFind），不进文档。
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { TextMatch } from '../model/ops';
 import { findTextMatches } from '../model/ops';
 import { useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
+import { useFocusTrap } from '../utils/focusTrap';
 
 export default function FindReplaceDialog() {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(panelRef, true, false);
   const [query, setQuery] = useState('');
   const [replacement, setReplacement] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -85,7 +88,7 @@ export default function FindReplaceDialog() {
   };
 
   return (
-    <div className="find-panel" data-find-panel="true" role="dialog" aria-label="查找替换" onKeyDown={onKeyDown}>
+    <div className="find-panel" data-find-panel="true" role="dialog" aria-modal="true" aria-label="查找替换" onKeyDown={onKeyDown} ref={panelRef}>
       <div className="find-head">
         <span>查找 / 替换</span>
         <button type="button" className="find-close" data-find-close="true" onClick={toggleFind} title="关闭 (Esc)">

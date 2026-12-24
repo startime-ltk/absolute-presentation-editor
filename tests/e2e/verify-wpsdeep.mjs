@@ -1448,5 +1448,102 @@ export async function runWpsDeep(c) {
     check('W-103 快捷键自定义 → 录制新组合并持久化，可恢复默认',
       sc1.custom && sc1.undo === 'ctrl+z' && sc2.text === 'ctrl+shift+z' && sc2.ls.includes('ctrl+shift+z') && sc3 === null,
       { sc1, sc2, sc3 });
+
+    // ── 第十一波（v3.24.0）──────────────────────────────────────────────
+    const secDoc = docOfSlides([
+      slide('SC0', [textNode('SCT0', 100, 100, 200, 60, '一')]),
+      slide('SC1', [textNode('SCT1', 100, 100, 200, 60, '二')]),
+      slide('SC2', [textNode('SCT2', 100, 100, 200, 60, '三')]),
+      slide('SC3', [textNode('SCT3', 100, 100, 200, 60, '四')]),
+    ]);
+    secDoc.slides[1].section = '甲节';
+    secDoc.slides[2].section = '甲节';
+    secDoc.slides[3].section = '乙节';
+    await c.loadDoc(secDoc);
+    await sleep(250);
+    const secBefore = await c.eval(`({ h: !!document.querySelector('[data-section-header="甲节"]'), th: document.querySelectorAll('[data-thumb-index]').length })`);
+    await c.eval(`document.querySelector('[data-section-collapse="甲节"]').click()`);
+    await sleep(200);
+    const secCollapsed = await c.eval(`document.querySelectorAll('[data-thumb-index]').length`);
+    await c.eval(`window.__origPrompt = window.prompt; window.prompt = () => '丙节'`);
+    await c.eval(`document.querySelector('[data-section-rename="甲节"]').click()`);
+    await sleep(200);
+    const secRenamed = await c.getDoc();
+    await c.eval(`window.prompt = window.__origPrompt`);
+    await c.eval(`document.querySelector('[data-section-del="丙节"]').click()`);
+    await sleep(200);
+    const secDel = await c.getDoc();
+    check('W-104 分节管理 → 节头存在，可折叠 / 改名 / 删节',
+      secBefore.h && secBefore.th === 4 && secCollapsed === 3 &&
+      secRenamed.slides[1].section === '丙节' && secRenamed.slides[2].section === '丙节' &&
+      secDel.slides[1].section === undefined && secDel.slides[2].section === undefined,
+      { secBefore, secCollapsed, r1: secRenamed.slides[1].section, d1: secDel.slides[1].section });
+
+    const cshowDoc = docOfSlides([
+      slide('CS0', [textNode('CST0', 100, 100, 200, 60, 'A')]),
+      slide('CS1', [textNode('CST1', 100, 100, 200, 60, 'B')]),
+      slide('CS2', [textNode('CST2', 100, 100, 200, 60, 'C')]),
+    ]);
+    await c.loadDoc(cshowDoc);
+    await sleep(250);
+    await c.eval(`(() => { const d = document.querySelector('[data-custom-shows]'); if (d) d.open = true; return !!d })()`);
+    await c.eval(`(() => { const set = (sel, v) => { const el = document.querySelector(sel); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); }; set('[data-custom-show-name]', '精华'); set('[data-custom-show-pages]', '1,3'); return true; })()`);
+    await sleep(100);
+    await c.eval(`document.querySelector('[data-custom-show-add]').click()`);
+    await sleep(250);
+    const cshow1 = await c.getDoc();
+    const cs0 = cshow1.customShows && cshow1.customShows[0];
+    check('W-105 自定义放映 → 新建后 customShows 落盘（名称 + 选定页）',
+      !!cs0 && cs0.name === '精华' && cs0.slides.length === 2 &&
+      cs0.slides[0] === cshow1.slides[0].id && cs0.slides[1] === cshow1.slides[2].id, cs0);
+    const csid = cs0 ? cs0.id : '';
+    await c.eval(`document.querySelector('[data-custom-show-play="${csid}"]').click()`);
+    await sleep(800);
+    const cshow2 = await c.eval(`(() => { const f = document.querySelector('iframe'); if (!f) return null; const s = f.getAttribute('srcdoc') || ''; return { n: (s.match(/data-index="/g) || []).length }; })()`);
+    check('W-105 自定义放映 → 放映只含选中的 2 页', !!cshow2 && cshow2.n === 2, cshow2);
+    await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(250);
+
+    const hdDoc2 = docOf([textNode('HDT', 100, 100, 300, 80, '页眉页脚')]);
+    hdDoc2.master = { header: '2026 年度报告', dateText: '2026-12-24' };
+    await c.loadDoc(hdDoc2);
+    await sleep(250);
+    const hd1 = await c.eval(`({ h: document.querySelector('[data-master-el="header"]') ? document.querySelector('[data-master-el="header"]').textContent : null, d: document.querySelector('[data-master-el="date"]') ? document.querySelector('[data-master-el="date"]').textContent : null })`);
+    const hdHtml2 = await c.exportHtml('[data-export="true"]');
+    check('W-106 页眉 + 日期时间 → Canvas 与导出 HTML 都渲染',
+      hd1.h === '2026 年度报告' && hd1.d === '2026-12-24' &&
+      hdHtml2.includes('data-master-el="header"') && hdHtml2.includes('data-master-el="date"'), { hd1 });
+    const stRows = await c.eval(`Array.from(document.querySelectorAll('[data-doc-stats-body] .kv')).map((e) => e.textContent)`);
+    check('W-107 文档统计 → 幻灯片 / 节点 / 文本字符 显示正确',
+      stRows.join('|').includes('幻灯片1') && stRows.join('|').includes('节点1') && stRows.join('|').includes('文本字符4'),
+      stRows);
+
+    const frDoc = docOf([textNode('FR1', 100, 100, 300, 80, '字体替换')]);
+    frDoc.theme.fonts.cjk = '宋体';
+    frDoc.theme.fonts.latin = 'Arial';
+    frDoc.slides[0].nodes[0].style.fontFamily = '宋体';
+    await c.loadDoc(frDoc);
+    await sleep(250);
+    await c.eval(`(() => { const d = document.querySelector('[data-font-replace]'); if (d) d.open = true; return !!d })()`);
+    await c.eval(`document.querySelector('[data-font-replace-pick="宋体"]').click()`);
+    await sleep(100);
+    await c.eval(`(() => { const el = document.querySelector('[data-font-replace-to]'); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, '黑体'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await sleep(100);
+    await c.eval(`document.querySelector('[data-font-replace-apply]').click()`);
+    await sleep(250);
+    const frDone = await c.getDoc();
+    check('W-108 字体替换 → 主题字体与文本 fontFamily 一起替换',
+      frDone.theme.fonts.cjk === '黑体' && frDone.slides[0].nodes[0].style.fontFamily === '黑体',
+      { cjk: frDone.theme.fonts.cjk, ff: frDone.slides[0].nodes[0].style.fontFamily });
+
+    await c.clickSel('[data-find]');
+    await sleep(200);
+    await c.clickSel('[data-find-input]');
+    await sleep(100);
+    for (let i = 0; i < 6; i += 1) await c.key('Tab', 'Tab', 9);
+    const fd1 = await c.eval(`(() => { const p = document.querySelector('[data-find-panel]'); const a = document.activeElement; return { in: !!(a && a.closest && a.closest('[data-find-panel]')), aria: p ? p.getAttribute('aria-modal') : null }; })()`);
+    check('W-109 无障碍续 → 查找替换面板 Tab 圈闭 + aria-modal', fd1.in && fd1.aria === 'true', fd1);
+    await c.key('Escape', 'Escape', 27);
+    await sleep(200);
   });
 }

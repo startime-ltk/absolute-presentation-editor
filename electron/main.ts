@@ -263,6 +263,43 @@ function installIpc(): void {
     }
   });
 
+  /** v3.24.0：导出图片集 —— 每页 HTML 渲染成 PNG 存到用户选定目录。 */
+  ipcMain.handle('ape:exportImages', async (_event, payload: { htmls: string[]; w: number; h: number }) => {
+    if (mainWindow === null) return null;
+    if (!payload || !Array.isArray(payload.htmls) || payload.htmls.length === 0) return null;
+    const picked = await dialog.showOpenDialog(mainWindow, {
+      title: '导出图片集（选择保存文件夹）',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (picked.canceled || picked.filePaths.length === 0) return null;
+    const dir = picked.filePaths[0];
+    const w = Math.max(1, Math.round(payload.w || 1280));
+    const h = Math.max(1, Math.round(payload.h || 720));
+    let count = 0;
+    for (let i = 0; i < payload.htmls.length; i += 1) {
+      const tmp = path.join(app.getPath('temp'), `ape-img-${Date.now()}-${i}.html`);
+      fs.writeFileSync(tmp, payload.htmls[i], 'utf8');
+      const win = new BrowserWindow({
+        show: false,
+        width: w,
+        height: h,
+        useContentSize: true,
+        webPreferences: { offscreen: true, nodeIntegration: false, contextIsolation: true, sandbox: true },
+      });
+      try {
+        await win.loadFile(tmp);
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        const image = await win.webContents.capturePage();
+        fs.writeFileSync(path.join(dir, `slide-${String(i + 1).padStart(2, '0')}.png`), image.toPNG());
+        count += 1;
+      } finally {
+        win.destroy();
+        try { fs.unlinkSync(tmp); } catch { /* 临时文件清理失败不影响导出 */ }
+      }
+    }
+    return { path: dir, count };
+  });
+
   ipcMain.handle('ape:loadPath', async (_event, p: string) => {
     const abs = validateApePath(p);
     const doc = unwrapDoc(fs.readFileSync(abs, 'utf8'));

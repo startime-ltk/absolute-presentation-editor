@@ -32,6 +32,3 @@ export const uid = (prefix: string): string => {
   const head = String(prefix ?? '').replace(/[^A-Za-z0-9_-]/g, '');
   return `${head || 'id'}-${seq.toString(36)}-${randPart()}`;
 };
-
-/** 仅供测试/调试：读当前自增水位，不改变任何状态。 */
-export const idSeqValue = (): number => seq;

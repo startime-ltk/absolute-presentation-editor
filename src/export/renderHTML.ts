@@ -646,6 +646,13 @@ const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOption
     if (typeof master.footer === 'string' && master.footer.length > 0) {
       masterChromeHtml += `<div data-master-el="footer"${styleAttr(masterFooterStyle(muted))}>${escapeHtml(master.footer)}</div>`;
     }
+    // v3.24.0：页眉（每页顶部居中）与日期时间（右上）
+    if (typeof master.header === 'string' && master.header.length > 0) {
+      masterChromeHtml += `<div data-master-el="header" style="position:absolute;left:0;right:0;top:14px;text-align:center;font-size:12px;color:${muted};pointer-events:none;z-index:5">${escapeHtml(master.header)}</div>`;
+    }
+    if (typeof master.dateText === 'string' && master.dateText.length > 0) {
+      masterChromeHtml += `<div data-master-el="date" style="position:absolute;right:24px;top:14px;font-size:12px;color:${muted};pointer-events:none;z-index:5">${escapeHtml(master.dateText)}</div>`;
+    }
     if (master.pageNumber === true) {
       masterChromeHtml += `<div data-master-el="page-number"${styleAttr(masterPageNumberStyle(muted))}>${index + 1} / ${total}</div>`;
     }

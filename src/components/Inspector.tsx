@@ -10,10 +10,12 @@
  */
 
 import { useState } from 'react';
-import type { ChartNode, DocMaster, MediaNode, Node, Slide, Theme } from '../model/types';
+import type { ChartNode, CustomShow, DocMaster, MediaNode, Node, Slide, Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
 import { THEME_PRESETS } from '../model/factory';
 import { SLIDE_TRANSITION_CSS } from '../export/styleSheet';
+import { renderDocHTML } from '../export/renderHTML';
+import { listFontsUsed, replaceFontFamily } from '../utils/fontReplace';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import AlignBar from './inspector/AlignBar';
@@ -54,6 +56,8 @@ export default function Inspector() {
   const theme = useDocStore((s) => s.doc.theme);
   const master = useDocStore((s) => s.doc.master);
   const masters = useDocStore((s) => s.doc.masters ?? (s.doc.master ? [s.doc.master] : []));
+  const customShows = useDocStore((s) => s.doc.customShows ?? []);
+  const docForStats = useDocStore((s) => s.doc);
   const addMaster = useDocStore((s) => s.addMaster);
   const switchMaster = useDocStore((s) => s.switchMaster);
   const removeMaster = useDocStore((s) => s.removeMaster);
@@ -75,6 +79,10 @@ export default function Inspector() {
   const [pageScale, setPageScale] = useState(false);
   const [miniReplay, setMiniReplay] = useState(0);
   const [masterViewOpen, setMasterViewOpen] = useState(false);
+  const [customShowName, setCustomShowName] = useState('');
+  const [customShowPages, setCustomShowPages] = useState('');
+  const [fontFrom, setFontFrom] = useState('');
+  const [fontTo, setFontTo] = useState('');
   const setBox = useDocStore((s) => s.setBox);
   const updateNode = useDocStore((s) => s.updateNode);
   const replaceDoc = useDocStore((s) => s.replaceDoc);
@@ -213,6 +221,8 @@ export default function Inspector() {
     const next: DocMaster = { ...(state.doc.master ?? {}), ...patch };
     if (next.footer !== undefined && next.footer.length === 0) delete next.footer;
     if (next.watermark !== undefined && next.watermark.length === 0) delete next.watermark;
+    if (next.header !== undefined && next.header.length === 0) delete next.header;
+    if (next.dateText !== undefined && next.dateText.length === 0) delete next.dateText;
     replaceDoc({
       ...state.doc,
       master: Object.keys(next).length > 0 ? next : undefined,
@@ -235,6 +245,63 @@ export default function Inspector() {
       meta: { ...state.doc.meta, modified: new Date().toISOString() },
     });
     setCurrentSlide(current.id);
+  };
+
+  /** v3.24.0：自定义放映 —— 整文档替换（一步撤销），保存后恢复当前页。 */
+  const setCustomShows = (list: CustomShow[]): void => {
+    const st = useDocStore.getState();
+    const cur = st.doc.slides.find((s) => s.id === st.currentSlideId);
+    const next = { ...st.doc, meta: { ...st.doc.meta, modified: new Date().toISOString() } } as typeof st.doc;
+    if (list.length > 0) next.customShows = list;
+    else delete next.customShows;
+    replaceDoc(next);
+    if (cur) setCurrentSlide(cur.id);
+  };
+  const addCustomShow = (): void => {
+    const name = customShowName.trim();
+    if (!name) return;
+    const st = useDocStore.getState();
+    const ids = customShowPages
+      .split(/[\s,，]+/)
+      .map((x) => Number(x))
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= st.doc.slides.length)
+      .map((n) => st.doc.slides[n - 1].id);
+    if (ids.length === 0) return;
+    const cs: CustomShow = { id: `cs-${Date.now().toString(36)}`, name, slides: ids };
+    setCustomShows([...customShows, cs]);
+    setCustomShowName('');
+    setCustomShowPages('');
+  };
+  const playCustomShow = (cs: CustomShow): void => {
+    const st = useDocStore.getState();
+    const picked = cs.slides.map((id) => st.doc.slides.find((s) => s.id === id)).filter((s): s is Slide => !!s);
+    if (picked.length === 0) return;
+    const html = renderDocHTML({ ...st.doc, slides: picked });
+    window.dispatchEvent(new CustomEvent('ape-present-custom', { detail: html }));
+  };
+
+  /** v3.24.0：文档统计（页数 / 节点数 / 文本字符数）。 */
+  const docStats = (() => {
+    let nodeCount = 0;
+    let chars = 0;
+    for (const s of docForStats.slides) {
+      nodeCount += s.nodes.length;
+      for (const n of s.nodes) {
+        if (n.type === 'text') for (const r of n.runs) chars += r.t.length;
+      }
+    }
+    return { slides: docForStats.slides.length, nodes: nodeCount, chars };
+  })();
+  const fontUsages = listFontsUsed(docForStats);
+  const applyFontReplace = (): void => {
+    const to = fontTo.trim();
+    if (!fontFrom || !to) return;
+    const st = useDocStore.getState();
+    const next = replaceFontFamily(st.doc, fontFrom, to);
+    if (next === st.doc) return;
+    replaceDoc({ ...next, meta: { ...next.meta, modified: new Date().toISOString() } });
+    setCurrentSlide(st.currentSlideId);
+    setFontTo('');
   };
 
   const nodes = slide ? slide.nodes : [];
@@ -711,6 +778,73 @@ export default function Inspector() {
           </details>
           {reusableBlocksPanel}
           {mastersPanel}
+          {/* v3.24.0：更多工具（字体替换 / 文档统计 / 自定义放映）—— 收在一个折叠 details 里，不占页面态高度 */}
+          <details className="insp-section anim-ext-details" data-more-tools="true">
+            <summary className="insp-title">更多工具</summary>
+          {/* v3.24.0：字体替换 */}
+          <details className="insp-section anim-ext-details" data-font-replace="true">
+            <summary className="insp-title">字体替换 · {fontUsages.length}</summary>
+            <div className="seg-row">
+              {fontUsages.map((u) => (
+                <button
+                  key={u.name}
+                  type="button"
+                  className={fontFrom === u.name ? 'seg seg--on' : 'seg'}
+                  data-font-replace-pick={u.name}
+                  onClick={() => setFontFrom(u.name)}
+                >
+                  {u.name}（{u.count}）
+                </button>
+              ))}
+            </div>
+            <div className="field-row">
+              <span className="field-label">替换为</span>
+              <input
+                type="text"
+                className="num-input"
+                data-font-replace-to="true"
+                placeholder="目标字体族"
+                value={fontTo}
+                onChange={(e) => setFontTo(e.target.value)}
+              />
+              <button type="button" className="anim-pane-clear" data-font-replace-apply="true" onClick={applyFontReplace}>
+                替换
+              </button>
+            </div>
+          </details>
+          {/* v3.24.0：文档属性 / 统计 */}
+          <details className="insp-section anim-ext-details" data-doc-stats="true">
+            <summary className="insp-title">文档统计 · {docStats.slides} 页</summary>
+            <div data-doc-stats-body="true">
+              <div className="kv"><span className="kv-k">幻灯片</span><span className="kv-v">{docStats.slides}</span></div>
+              <div className="kv"><span className="kv-k">节点</span><span className="kv-v">{docStats.nodes}</span></div>
+              <div className="kv"><span className="kv-k">文本字符</span><span className="kv-v">{docStats.chars}</span></div>
+              <div className="kv"><span className="kv-k">创建</span><span className="kv-v">{docForStats.meta.created}</span></div>
+              <div className="kv"><span className="kv-k">修改</span><span className="kv-v">{docForStats.meta.modified}</span></div>
+            </div>
+          </details>
+          {/* v3.24.0：自定义放映 */}
+          <details className="insp-section anim-ext-details" data-custom-shows="true">
+            <summary className="insp-title">自定义放映 · {customShows.length}</summary>
+            {customShows.length === 0 ? (
+              <div className="anim-pane-empty">还没有自定义放映</div>
+            ) : (
+              <div className="anim-pane-list">
+                {customShows.map((cs) => (
+                  <div key={cs.id} className="anim-pane-row" data-custom-show-row={cs.id}>
+                    <span className="anim-pane-name">{cs.name} · {cs.slides.length} 页</span>
+                    <button type="button" className="anim-pane-clear" data-custom-show-play={cs.id} onClick={() => playCustomShow(cs)}>放映</button>
+                    <button type="button" className="anim-pane-x" data-custom-show-del={cs.id} onClick={() => setCustomShows(customShows.filter((x) => x.id !== cs.id))}>×</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="field-row">
+              <input type="text" className="num-input" data-custom-show-name="true" placeholder="放映名" value={customShowName} onChange={(e) => setCustomShowName(e.target.value)} />
+              <input type="text" className="num-input" data-custom-show-pages="true" placeholder="页码 1,3,5" value={customShowPages} onChange={(e) => setCustomShowPages(e.target.value)} />
+              <button type="button" className="anim-pane-clear" data-custom-show-add="true" onClick={addCustomShow}>新建</button>
+            </div>
+          </details>
           {/* v3.23.0：放映设置（循环放映 / 按排练计时自动播放） */}
           <details className="insp-section anim-ext-details" data-present-settings="true">
             <summary className="insp-title">放映设置</summary>
@@ -733,6 +867,7 @@ export default function Inspector() {
               </button>
             </div>
             <div className="insp-note">循环放映：播完最后一页回到第一页。自动播放：用每页排练计时（未计时用 3 秒）。放映中按 B 黑屏。</div>
+          </details>
           </details>
           {masterViewOpen ? (
             <div className="master-view-overlay" data-master-view="true" role="dialog" aria-modal="true" aria-label="母版视图">
@@ -770,6 +905,14 @@ export default function Inspector() {
                     </div>
                   );
                 })}
+                <div className="field-row">
+                  <span className="field-label">页眉</span>
+                  <input type="text" className="num-input" data-master-view-header="true" value={master?.header ?? ''} onChange={(e) => setMasterField({ header: e.target.value })} />
+                </div>
+                <div className="field-row">
+                  <span className="field-label">日期</span>
+                  <input type="text" className="num-input" data-master-view-date="true" value={master?.dateText ?? ''} onChange={(e) => setMasterField({ dateText: e.target.value })} />
+                </div>
                 <div className="field-row">
                   <span className="field-label">页脚</span>
                   <input type="text" className="num-input" data-master-view-footer="true" value={master?.footer ?? ''} onChange={(e) => setMasterField({ footer: e.target.value })} />

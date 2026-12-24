@@ -1572,3 +1572,16 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #7 无障碍：utils/focusTrap.ts useFocusTrap 接 ShortcutHelpDialog；W-100
 - #8 大文档压力：200 页 loadDoc 2.03s、缩略图 200 全挂载；W-101
 - e2e 494/494 全绿；tsc 0 / electron tsc 0
+
+**八十七节 · v3.24.0 第十一波（2026-12-24）**
+
+- #1 幻灯片分节管理：Thumbnails 节头 tools（折叠 data-section-collapse / 改名 data-section-rename / 删节 data-section-del），data-section-header 文本保持=节名；W-104
+- #2 自定义放映：Doc.customShows（types+serialize normalize）＋ Inspector data-custom-shows 面板＋ App 'ape-present-custom' 事件；W-105（两条）
+- #3 页眉页脚 + 日期时间：DocMaster.header/dateText + serialize + renderHTML + Canvas 叠层；入口在母版视图弹层（data-master-view-header/date）
+- #4 导出图片集：electron ipc ape:exportImages（offscreen BrowserWindow capturePage → slide-01.png…）+ preload/adapter/FileMenu
+- #5 字体替换：utils/fontReplace.ts listFontsUsed/replaceFontFamily + Inspector data-font-replace 面板；W-108
+- #6 文档属性/统计：Inspector data-doc-stats（页/节点/文本字符/时间）；W-107
+- #7 死代码审计：删 7 个未使用导出（IconTemplate/NODE_ANIM_NAMES/isPrinting/MASTER_EL_ATTR/getCurrentPath/hasOriginalSrc/idSeqValue）→ 0；docs/DEADCODE-AUDIT.md
+- #8 无障碍续：useFocusTrap 加 autoFocus 参数；FindReplaceDialog 接 useFocusTrap + aria-modal（W-109）；ImageCropDialog Tab 圈闭
+- 回归修复：新增 summary 行/字段挤掉 GAP2B-15/16 → 全部新块收进 data-more-tools 单 details、页眉日期字段只留母版视图；节头 text 断言修复
+- e2e 501/501 全绿；tsc 0 / electron tsc 0

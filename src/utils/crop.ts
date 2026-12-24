@@ -171,10 +171,5 @@ export function forgetOriginalSrc(nodeId: string): void {
   originalSrcCache.delete(nodeId);
 }
 
-/** 这个节点是否已经有缓存的原图（测试与调试用）。 */
-export function hasOriginalSrc(nodeId: string): boolean {
-  return originalSrcCache.has(nodeId);
-}
-
 /** 把比例收敛成「保留 6 位小数」的数，避免 4/3 这类值把框算成 0.0001 的抖动。 */
 export const tidyRatio = (value: number): number => Math.round(value * 1e6) / 1e6;

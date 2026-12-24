@@ -406,7 +406,17 @@ export default function Canvas() {
             />
           ))}
 
-          {/* GAP1F：母版页脚 / 页码（不是 Node，pointer-events:none，永远在最上层可见）。 */}
+          {/* GAP1F：母版页眉 / 页脚 / 页码 / 日期（不是 Node，pointer-events:none，永远在最上层可见）。 */}
+          {master && master.header ? (
+            <div data-master-el="header" style={{ position: 'absolute', left: 0, right: 0, top: 14, textAlign: 'center', fontSize: 12, color: masterMuted, pointerEvents: 'none', zIndex: overlayZ + 2 }}>
+              {master.header}
+            </div>
+          ) : null}
+          {master && master.dateText ? (
+            <div data-master-el="date" style={{ position: 'absolute', right: 24, top: 14, fontSize: 12, color: masterMuted, pointerEvents: 'none', zIndex: overlayZ + 2 }}>
+              {master.dateText}
+            </div>
+          ) : null}
           {master && master.footer ? (
             <div data-master-el="footer" style={masterFooterStyle(masterMuted)}>
               {master.footer}

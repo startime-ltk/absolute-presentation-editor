@@ -87,6 +87,19 @@ export default function App() {
     setPresentHTML(renderDocHTML(useDocStore.getState().doc, undefined, { loop: ui.presentLoop, auto: ui.presentAuto }));
   }, []);
 
+  /** v3.24.0：自定义放映 —— Inspector 派发 html 字符串，这里直接进放映层。 */
+  useEffect(() => {
+    const onCustom = (event: Event) => {
+      const html = (event as CustomEvent<string>).detail;
+      if (typeof html === 'string' && html.length > 0) {
+        setPresentStart(0);
+        setPresentHTML(html);
+      }
+    };
+    window.addEventListener('ape-present-custom', onCustom);
+    return () => window.removeEventListener('ape-present-custom', onCustom);
+  }, []);
+
   /** 当页播放：从当前页开始放映。 */
   const presentFromCurrent = useCallback(() => {
     const state = useDocStore.getState();

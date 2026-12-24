@@ -10,15 +10,17 @@ import type { RefObject } from 'react';
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-export const useFocusTrap = (ref: RefObject<HTMLElement | null>, active = true): void => {
+export const useFocusTrap = (ref: RefObject<HTMLElement | null>, active = true, autoFocus = true): void => {
   useEffect(() => {
     if (!active) return;
     const root = ref.current;
     if (!root) return;
     const prev = document.activeElement as HTMLElement | null;
     const list = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE));
-    const first = list()[0];
-    if (first) first.focus();
+    if (autoFocus) {
+      const first = list()[0];
+      if (first) first.focus();
+    }
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Tab') return;
       const items = list();

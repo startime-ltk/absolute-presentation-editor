@@ -38,9 +38,6 @@ export const EMBED_FONT_FAMILY = 'APE Embed';
 // 不进 selectedIds，不参与拖拽 / 命中测试。
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** 母版叠层元素的 data 标记（Canvas 与导出 HTML 同款；Inspector 输入框另用 data-master-*）。 */
-export const MASTER_EL_ATTR = 'data-master-el';
-
 /** 页脚：每页底部居中，10-12px、@muted。 */
 export const masterFooterStyle = (muted: string): CSSProperties => ({
   position: 'absolute',

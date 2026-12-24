@@ -41,9 +41,6 @@ const LOAD_TIMEOUT_MS = 15_000;
 /** 同一时刻只允许一个打印任务：连点两次不该弹两个对话框、也不该留两个 iframe。 */
 let printing = false;
 
-/** 当前是否正在打印（顶栏用它禁用按钮，避免重复点击）。 */
-export const isPrinting = (): boolean => printing;
-
 /**
  * 等子文档「排好了」再打。
  *

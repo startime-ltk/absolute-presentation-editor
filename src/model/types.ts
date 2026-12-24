@@ -235,6 +235,15 @@ export interface Doc {
   masters?: DocMaster[];
   /** v3.12.0：可复用块（选区另存，跨页插入）；可选，旧文档兼容。 */
   blocks?: ReusableBlock[];
+  /** v3.24.0：自定义放映（从现有页挑出的命名放映组）；可选，旧文档兼容。 */
+  customShows?: CustomShow[];
+}
+
+/** v3.24.0：自定义放映 —— 名称 + 按顺序引用的 Slide.id 列表。 */
+export interface CustomShow {
+  id: string;
+  name: string;
+  slides: string[];
 }
 
 /** v3.12.0：复用块 = 若干节点的快照（id 在插入时重新生成）。 */
@@ -252,6 +261,10 @@ export interface DocMaster {
   /** v3.14.0：母版携带的主题（切换母版时同步继承）。 */
   theme?: Theme;
   footer?: string;      // 页脚文字（每页底部居中）
+  /** v3.24.0：页眉文字（每页顶部居中） */
+  header?: string;
+  /** v3.24.0：日期时间文本（每页右上） */
+  dateText?: string;
   pageNumber?: boolean; // 显示页码（右下 "n / N"）
   watermark?: string;   // 水印文字（居中斜向、半透明）
   /** v3.7.1：占位符样式覆盖（按角色 title/subtitle/body），套用版式时应用。 */

@@ -20,10 +20,6 @@ export function setCurrentPath(p: string | null): void {
   currentPath = p;
 }
 
-export function getCurrentPath(): string | null {
-  return currentPath;
-}
-
 const bridge = (): ApeBridge => {
   if (!isDesktop() || typeof window.ape === 'undefined') {
     throw new Error('当前不是桌面环境：window.ape 不可用');

@@ -133,10 +133,6 @@ export function IconPrint(p: IconProps) {
 export function IconImport(p: IconProps) {
   return <Svg {...p}><path d="M12 3v12M8 11l4 4 4-4" /><path d="M4 17v3a1 1 0 001 1h14a1 1 0 001-1v-3" /></Svg>;
 }
-/** 版式模板 */
-export function IconTemplate(p: IconProps) {
-  return <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10" /></Svg>;
-}
 /** 导出 PPTX */
 export function IconPptx(p: IconProps) {
   return <Svg {...p}><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z" /><path d="M14 3v6h6M8 16h8M8 13h5" /></Svg>;

@@ -673,6 +673,21 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
     }
   };
 
+  /** v3.24.0：导出图片集（桌面壳）——每页一张 PNG，存到用户选的目录。 */
+  const onExportImages = async () => {
+    const bridge = window.ape;
+    if (!bridge) return;
+    const doc = useDocStore.getState().doc;
+    if (fontsUsedBy(doc).length > 0) await loadFontFaceCss(fullCjk);
+    try {
+      const htmls = doc.slides.map((s) => renderDocHTML({ ...doc, slides: [s] }));
+      const result = await bridge.exportImages({ htmls, w: doc.page.w, h: doc.page.h });
+      if (result) showNotice(`已导出图片集：${result.count} 张 → ${result.path}`);
+    } catch (err) {
+      window.alert(`图片导出失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   /**
    * 导出 PDF = 走浏览器打印（TASK-S10 第 3 节）。
    *
@@ -909,6 +924,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
           onExportHtml={() => void onExport()}
           onExportStatic={() => void onExportStatic()}
           onExportPdf={isDesktop() ? () => void onExportPdf() : undefined}
+          onExportImages={isDesktop() ? () => void onExportImages() : undefined}
           onPrint={() => setPrintPanel(true)}
           onShortcutHelp={onShortcutHelp}
         />

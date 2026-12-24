@@ -116,9 +116,6 @@ export const shapeClipPath = (shape: ShapeNode['shape']): string | undefined => 
 // 导出侧初始没有 .ape-anim，由 runtime 的 paint() 在翻页时 add（重播动画）。
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** 三种进场动画的取值（data-anim 的合法值，顺序即 Inspector 按钮顺序）。 */
-export const NODE_ANIM_NAMES = ['fadeIn', 'slideUp', 'zoomIn'] as const;
-
 export const NODE_ANIM_CSS = `
 @keyframes ape-anim-fadeIn {
   from { opacity: 0; }

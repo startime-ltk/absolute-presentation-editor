@@ -24,6 +24,10 @@ const api = {
   /** v3.12.0：一键 PDF（主进程 printToPDF，不弹打印对话框）。 */
   exportPdf: (html: string): Promise<{ path: string; bytes: number } | null> =>
     ipcRenderer.invoke('ape:exportPdf', html),
+
+  /** v3.24.0：导出图片集（每页 PNG，存到用户选的目录）。 */
+  exportImages: (payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; count: number } | null> =>
+    ipcRenderer.invoke('ape:exportImages', payload),
 };
 
 contextBridge.exposeInMainWorld('ape', api);

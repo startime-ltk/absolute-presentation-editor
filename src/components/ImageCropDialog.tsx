@@ -320,6 +320,25 @@ export default function ImageCropDialog({ node, onCancel, onConfirm }: ImageCrop
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
+      // v3.24.0：Tab 焦点圈闭在裁剪弹层内（这一层对所有键 stopImmediatePropagation，故在这里自己循环）
+      if (event.key === 'Tab') {
+        const root = document.querySelector<HTMLElement>('[data-crop-dialog="true"]');
+        if (root) {
+          const items = Array.from(
+            root.querySelectorAll<HTMLElement>(
+              'button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
+            ),
+          );
+          if (items.length > 0) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const i = items.indexOf(document.activeElement as HTMLElement);
+            const next = items[(i + (event.shiftKey ? -1 : 1) + items.length) % items.length];
+            next.focus();
+            return;
+          }
+        }
+      }
       const typing =
         target !== null &&
         (target.tagName === 'INPUT' ||

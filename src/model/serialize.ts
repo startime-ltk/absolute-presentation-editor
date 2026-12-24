@@ -12,6 +12,7 @@
 import type {
   Box,
   ChartNode,
+  CustomShow,
   Doc,
   DocMaster,
   GroupNode,
@@ -647,6 +648,8 @@ const normalizeMaster = (raw: unknown): DocMaster | undefined => {
   if (typeof src.name === 'string' && src.name.trim().length > 0) master.name = src.name.trim().slice(0, 40);
   if (isObj(src.theme)) master.theme = normalizeTheme(src.theme);
   if (typeof src.footer === 'string' && src.footer.length > 0) master.footer = src.footer;
+  if (typeof src.header === 'string' && src.header.length > 0) master.header = src.header;
+  if (typeof src.dateText === 'string' && src.dateText.length > 0) master.dateText = src.dateText;
   const pageNumber = bool(src.pageNumber);
   if (pageNumber !== undefined) master.pageNumber = pageNumber;
   if (typeof src.watermark === 'string' && src.watermark.length > 0) master.watermark = src.watermark;
@@ -684,6 +687,27 @@ const normalizeMaster = (raw: unknown): DocMaster | undefined => {
  * slides 非数组或归一后为空 → 整体回退为空白文档。
  */
 /** v3.12.0：复用块归一（坏块跳过，节点逐层归一）。 */
+/** v3.24.0：自定义放映归一（最多 50 个；slides 只保留真实存在的 Slide.id，按序去重）。 */
+const normalizeCustomShows = (raw: unknown, slideIds: Set<string>): CustomShow[] | undefined => {
+  if (!Array.isArray(raw)) return undefined;
+  const out: CustomShow[] = [];
+  for (const item of raw.slice(0, 50)) {
+    if (!isObj(item)) continue;
+    const name = typeof item.name === 'string' && item.name.trim().length > 0 ? item.name.trim().slice(0, 60) : '';
+    if (!name) continue;
+    const id = typeof item.id === 'string' && item.id.length > 0 ? item.id.slice(0, 80) : `cs-${out.length + 1}`;
+    const slides: string[] = [];
+    if (Array.isArray(item.slides)) {
+      for (const s of item.slides) {
+        if (typeof s === 'string' && slideIds.has(s) && !slides.includes(s)) slides.push(s);
+      }
+    }
+    if (slides.length === 0) continue;
+    out.push({ id, name, slides });
+  }
+  return out.length > 0 ? out : undefined;
+};
+
 const normalizeBlocks = (raw: unknown): ReusableBlock[] | undefined => {
   if (!Array.isArray(raw)) return undefined;
   const out: ReusableBlock[] = [];
@@ -746,6 +770,8 @@ export const normalizeDoc = (raw: unknown): Doc => {
   }
   const blocks = normalizeBlocks(src.blocks);
   if (blocks !== undefined) doc.blocks = blocks;
+  const customShows = normalizeCustomShows(src.customShows, new Set(doc.slides.map((s) => s.id)));
+  if (customShows !== undefined) doc.customShows = customShows;
   return doc;
 };
 

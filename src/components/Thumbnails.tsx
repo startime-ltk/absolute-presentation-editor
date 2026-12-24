@@ -236,6 +236,38 @@ export default function Thumbnails() {
   const [view, setView] = useState<'thumbs' | 'outline'>('thumbs');
   /** v3.6.2 缩略图右键菜单：{ slideId, x, y } | null。 */
   const [ctxMenu, setCtxMenu] = useState<{ slideId: string; x: number; y: number } | null>(null);
+  /** v3.24.0：分节管理 —— 折叠的节名集合。 */
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+
+  /** v3.24.0：把某节所有页的 section 改成 value（空串 = 删除节名）。 */
+  const setSectionName = (oldName: string, value: string): void => {
+    const st = useDocStore.getState();
+    const doc = st.doc;
+    const nextSlides = doc.slides.map((s) => {
+      if ((s.section ?? '') !== oldName) return s;
+      if (value.length === 0) {
+        const c = { ...s };
+        delete c.section;
+        return c;
+      }
+      return { ...s, section: value };
+    });
+    st.replaceDoc({ ...doc, slides: nextSlides, meta: { ...doc.meta, modified: new Date().toISOString() } });
+    st.setCurrentSlide(st.currentSlideId);
+  };
+  const toggleSection = (name: string): void => {
+    setCollapsed((prev) => {
+      const n = new Set(prev);
+      if (n.has(name)) n.delete(name);
+      else n.add(name);
+      return n;
+    });
+  };
+  const renameSection = (oldName: string): void => {
+    const v = window.prompt('重命名节', oldName);
+    if (v === null) return;
+    setSectionName(oldName, v.trim());
+  };
 
   // 右键菜单：点外面 / Esc 关闭。
   useEffect(() => {
@@ -377,6 +409,8 @@ export default function Thumbnails() {
           // GAP2C-P2：相邻同 section 算一节，只在该节第一张缩略图上方显示节标题。
           const sectionName = slide.section ?? '';
           const showSection = sectionName.length > 0 && (index === 0 || (slides[index - 1].section ?? '') !== sectionName);
+          // v3.24.0：折叠的节只留节头，不下渲染缩略图
+          if (sectionName.length > 0 && collapsed.has(sectionName) && !showSection) return null;
           return (
             <Fragment key={slide.id}>
               <div
@@ -389,9 +423,20 @@ export default function Thumbnails() {
                 }}
               >
                 {showSection ? (
-                  <div className="thumb-section-header" data-section-header={sectionName}>
-                    {sectionName}
-                  </div>
+                  <>
+                    <div className="thumb-section-tools">
+                      <button type="button" className="thumb-section-btn" data-section-collapse={sectionName} onClick={() => toggleSection(sectionName)} title={collapsed.has(sectionName) ? '展开本节' : '折叠本节'}>
+                        {collapsed.has(sectionName) ? '▸' : '▾'}
+                      </button>
+                      <button type="button" className="thumb-section-btn" data-section-rename={sectionName} onClick={() => renameSection(sectionName)} title="重命名本节">
+                        改名
+                      </button>
+                      <button type="button" className="thumb-section-btn" data-section-del={sectionName} onClick={() => setSectionName(sectionName, '')} title="删除本节（清空这些页的节名）">
+                        删节
+                      </button>
+                    </div>
+                    <div className="thumb-section-header" data-section-header={sectionName}>{sectionName}</div>
+                  </>
                 ) : null}
                 <Thumb
                   slide={slide}
