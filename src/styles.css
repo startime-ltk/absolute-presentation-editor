@@ -2270,3 +2270,5 @@ html[data-ui-theme='dark'] .thumbs-ctx-menu { background: var(--paper-2); }
 .ape-topbar { box-shadow: 0 1px 2px rgba(16, 24, 32, .05); }
 /* v3.26.2：放映激光笔红点（L 开关） */
 .ape-laser-dot { position: fixed; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: rgba(255, 40, 40, .9); box-shadow: 0 0 0 6px rgba(255, 40, 40, .25), 0 0 12px rgba(255, 40, 40, .6); pointer-events: none; z-index: 9999; }
+/* v3.26.3：批注 @提醒高亮 */
+.comment-mention { background: #e6f4f7; color: var(--accent); border-radius: 2px; padding: 0 2px; }

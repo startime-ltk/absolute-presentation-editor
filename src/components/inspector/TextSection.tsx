@@ -5,6 +5,7 @@
 
 import type { TextNode, TextRun, Theme } from '../../model/types';
 import { NumField, resolvePanelColor } from './NumField';
+import { toSimplified, toTraditional } from '../../utils/zhConvert';
 
 const ALIGN_OPTIONS: ReadonlyArray<{ value: TextNode['style']['align']; label: string }> = [
   { value: 'left', label: '左' },
@@ -124,6 +125,15 @@ export default function TextSection({ node, theme, onStyle, onRuns }: TextSectio
           onBlur={(e) => onStyle({ fontFamily: e.target.value.trim() || undefined })}
         />
       </div>
+      <div className="field-row">
+        <span className="field-label">简繁</span>
+        <button type="button" className="seg" data-zh-convert="t" onClick={() => mapRuns((r) => ({ ...r, t: toTraditional(r.t) }))}>
+          转繁体
+        </button>
+        <button type="button" className="seg" data-zh-convert="s" onClick={() => mapRuns((r) => ({ ...r, t: toSimplified(r.t) }))}>
+          转简体
+        </button>
+      </div>
 
       {/* v3.17.0：文本框自动适应 / 内边距 */}
       <div className="field-row" data-text-fit="true">
@@ -149,6 +159,15 @@ export default function TextSection({ node, theme, onStyle, onRuns }: TextSectio
       {/* v3.19.0：文字效果 —— 渐变 / 描边（折叠，不占面板高度） */}
       <details className="anim-ext-details" data-text-effects="true">
         <summary className="insp-title">文字效果</summary>
+        <div className="field-row">
+          <span className="field-label">艺术字</span>
+          <button type="button" className="seg" data-wordart="gradient" onClick={() => mapRuns((r) => ({ ...r, gradient: ['@accent', '@muted'] }))}>
+            渐变
+          </button>
+          <button type="button" className="seg" data-wordart="outline" onClick={() => mapRuns((r) => ({ ...r, stroke: '@text', strokeWidth: 1 }))}>
+            描边
+          </button>
+        </div>
         <div className="field-row">
           <span className="field-label">渐变</span>
           <div className="seg-row">

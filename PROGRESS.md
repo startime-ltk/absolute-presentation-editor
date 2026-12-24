@@ -1633,3 +1633,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 动画刷：utils/animClip.ts + Inspector 复制动画/应用动画 按钮；W-127
 - 激光笔：Present L 键开关 + 鼠标跟随红点 .ape-laser-dot；W-128
 - e2e 522/522 全绿；tsc 0 / electron tsc 0
+
+**九十四节 · v3.26.3 功能缺口清欠 第四批（2026-12-24）**
+
+- 简繁转换：utils/zhConvert.ts（常用字对表 toTraditional/toSimplified）+ TextSection「简繁」两按钮；W-129
+- 艺术字：TextSection 文字效果区「艺术字」预设 渐变 / 描边；W-130
+- 放大镜：Present M 键 → iframe scale 1.5（再按恢复）+ hint；W-131
+- @提醒：CommentsPanel renderMentions → <mark data-comment-mention> + CSS；W-132
+- e2e 526/526 全绿；tsc 0 / electron tsc 0

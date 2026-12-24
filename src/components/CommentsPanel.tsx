@@ -15,6 +15,18 @@ import type { Slide, SlideComment } from '../model/types';
 const newCommentId = (): string =>
   'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
+/** v3.26.3：@提醒 —— 把评论里的 @词 高亮出来 */
+const renderMentions = (text: string) =>
+  text.split(/(@[^\s@]+)/g).map((part, i) =>
+    part.startsWith('@') && part.length > 1 ? (
+      <mark key={i} className="comment-mention" data-comment-mention="true">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
+
 export default function CommentsPanel() {
   const slideId = useDocStore((s) => s.currentSlideId);
   const slide = useDocStore((s) => s.doc.slides.find((x) => x.id === s.currentSlideId));
@@ -139,7 +151,7 @@ export default function CommentsPanel() {
               data-resolved={c.resolved ? 'true' : undefined}
             >
               <div className="comment-row">
-                <span className="comment-text">{c.text}</span>
+                <span className="comment-text">{renderMentions(c.text)}</span>
                 <button
                   type="button"
                   className="comment-mini"

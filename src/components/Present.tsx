@@ -195,6 +195,8 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
   /** v3.26.2：激光笔（L 开关；红点跟随鼠标） */
   const [laser, setLaser] = useState(false);
   const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
+  /** v3.26.3：放大镜（M 开关；iframe 放大 1.5 倍） */
+  const [magnify, setMagnify] = useState(false);
   const [activeIndex, setActiveIndex] = useState(startIndex);
   const [elapsedMs, setElapsedMs] = useState(0);
 
@@ -341,6 +343,11 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
     if (key === 'l' || key === 'L') {
       event.preventDefault();
       setLaser((v) => !v);
+      return;
+    }
+    if (key === 'm' || key === 'M') {
+      event.preventDefault();
+      setMagnify((v) => !v);
     }
   };
 
@@ -548,6 +555,7 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
         allow="fullscreen"
         allowFullScreen
         onLoad={attachFrameKeys}
+        style={magnify ? { transform: 'scale(1.5)', transformOrigin: 'center center' } : undefined}
       />
       {pen ? (
         <canvas
@@ -630,7 +638,7 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
         <div data-laser-dot="true" className="ape-laser-dot" style={{ left: laserPos?.x ?? -100, top: laserPos?.y ?? -100 }} aria-hidden="true" />
       ) : null}
       <div className="ape-present-hint" data-present-hint="true">
-        S 演讲者视图 · P 画笔 · L 激光笔 · W 演讲者窗口 · R 排练计时 · Esc 退出
+        S 演讲者视图 · P 画笔 · L 激光笔 · M 放大镜 · W 演讲者窗口 · R 排练计时 · Esc 退出
       </div>
     </div>
   );

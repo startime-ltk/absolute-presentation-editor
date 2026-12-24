@@ -1804,5 +1804,50 @@ export async function runWpsDeep(c) {
     check('W-128 放映激光笔 → L 开/关，红点跟随鼠标', laser1 && !!laserStyle && laserStyle.includes('300px') && !laser2, { laser1, laserStyle: (laserStyle || '').slice(0, 80), laser2 });
     await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await sleep(250);
+
+    // ── v3.26.3 简繁转换 / 艺术字 / 放大镜 / @提醒 ──────────────────────
+    await c.loadDoc(docOf([textNode('ZHT', 100, 100, 300, 60, '简繁转换测试')]));
+    await sleep(250);
+    const zhtC = await centerOf(c, 'ZHT');
+    await c.clickAt(zhtC.x, zhtC.y);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-zh-convert="t"]').click()`);
+    await sleep(200);
+    const zh1 = (await c.getDoc()).slides[0].nodes[0].runs.map((r) => r.t).join('');
+    await c.eval(`document.querySelector('[data-zh-convert="s"]').click()`);
+    await sleep(200);
+    const zh2 = (await c.getDoc()).slides[0].nodes[0].runs.map((r) => r.t).join('');
+    check('W-129 简繁转换 → 转繁体 / 转简体 来回可逆', zh1 === '簡繁轉換測試' && zh2 === '简繁转换测试', { zh1, zh2 });
+
+    await c.eval(`document.querySelector('[data-wordart="gradient"]').click()`);
+    await sleep(200);
+    const wd1 = (await c.getDoc()).slides[0].nodes[0].runs[0].gradient;
+    await c.eval(`document.querySelector('[data-wordart="outline"]').click()`);
+    await sleep(200);
+    const wd2 = (await c.getDoc()).slides[0].nodes[0].runs[0];
+    check('W-130 艺术字预设 → 渐变 / 描边一键应用', Array.isArray(wd1) && wd1.length === 2 && wd2.stroke === '@text' && wd2.strokeWidth === 1, { wd1, wd2 });
+
+    await c.eval(`document.querySelector('[data-ape-present="true"]').click()`);
+    await sleep(800);
+    await c.key('m', 'KeyM', 77);
+    await sleep(200);
+    const mg1 = await c.eval(`document.querySelector('.ape-present-frame').style.transform`);
+    await c.key('m', 'KeyM', 77);
+    await sleep(200);
+    const mg2 = await c.eval(`document.querySelector('.ape-present-frame').style.transform`);
+    check('W-131 放大镜 → M 开（scale 1.5）/ 再按恢复', mg1.includes('scale(1.5)') && mg2 === '', { mg1, mg2 });
+    await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(250);
+
+    const cmtDoc2 = docOf([textNode('CMT2', 100, 100, 300, 60, '评论')]);
+    cmtDoc2.slides[0].comments = [{ id: 'c-1', text: '请 @张三 看这里', resolved: false }];
+    await c.loadDoc(cmtDoc2);
+    await sleep(250);
+    await c.clickSel('[data-toggle-comments="true"]');
+    await sleep(200);
+    const cm2 = await c.eval(`(() => { const el = document.querySelector('[data-comment-mention]'); return el ? el.textContent : null; })()`);
+    check('W-132 @提醒 → 批注中的 @张三 高亮为 data-comment-mention', cm2 === '@张三', cm2);
+    await c.clickSel('[data-toggle-comments="true"]');
+    await sleep(150);
   });
 }
