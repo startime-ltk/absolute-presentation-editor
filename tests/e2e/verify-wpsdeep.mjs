@@ -1847,6 +1847,10 @@ export async function runWpsDeep(c) {
     await sleep(200);
     const cm2 = await c.eval(`(() => { const el = document.querySelector('[data-comment-mention]'); return el ? el.textContent : null; })()`);
     check('W-132 @提醒 → 批注中的 @张三 高亮为 data-comment-mention', cm2 === '@张三', cm2);
+    await c.eval(`(() => { const p = document.querySelector('[data-comments-panel]'); const b = p && p.querySelector('button'); if (b) b.focus(); return !!b; })()`);
+    for (let i = 0; i < 6; i += 1) await c.key('Tab', 'Tab', 9);
+    const cmTrap = await c.eval(`(() => { const a = document.activeElement; const p = document.querySelector('[data-comments-panel]'); return { modal: p ? p.getAttribute('aria-modal') : null, inPanel: !!(a && a.closest && a.closest('[data-comments-panel]')) }; })()`);
+    check('W-133 批注面板 → aria-modal + Tab 圈闭在面板内', cmTrap.modal === 'true' && cmTrap.inPanel, cmTrap);
     await c.clickSel('[data-toggle-comments="true"]');
     await sleep(150);
   });

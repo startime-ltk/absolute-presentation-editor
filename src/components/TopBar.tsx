@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useFocusTrap } from '../utils/focusTrap';
 import type { Box, MediaNode, Node, ShapeNode, Slide, TextNode } from '../model/types';
 import { useDocStore } from '../store/docStore';
 import { ZOOM_STEPS, useUiStore } from '../store/uiStore';
@@ -163,6 +164,8 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
   const [printing, setPrinting] = useState(false);
   /** S13-P2：打印选项面板。面板开着时点「开始打印」才真的打印。 */
   const [printPanel, setPrintPanel] = useState(false);
+  const printPanelRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(printPanelRef, printPanel);
   /** 打印面板位置（fixed）：顶栏 overflow 会裁掉绝对定位的下拉层，理由同 TopBarTemplates。 */
   const [printPos, setPrintPos] = useState<{ left: number; top: number } | null>(null);
   const printWrapRef = useRef<HTMLDivElement | null>(null);
@@ -1546,7 +1549,9 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
               className="print-panel"
               data-print-panel="true"
               role="dialog"
+              aria-modal="true"
               aria-label="打印选项"
+              ref={printPanelRef}
               style={
                 printPos === null
                   ? { position: 'fixed' }

@@ -12,6 +12,7 @@ import { compareDocs, compareSlides } from '../model/compare';
 import { normalizeDoc } from '../model/serialize';
 import type { Doc } from '../model/types';
 import { useDocStore } from '../store/docStore';
+import { useFocusTrap } from '../utils/focusTrap';
 
 export interface ComparePanelProps {
   onClose: () => void;
@@ -24,6 +25,8 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 export default function ComparePanel({ onClose }: ComparePanelProps) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(panelRef, true, false);
   const doc = useDocStore((s) => s.doc);
   const setCurrentSlide = useDocStore((s) => s.setCurrentSlide);
   const slides = doc.slides;
@@ -88,7 +91,7 @@ export default function ComparePanel({ onClose }: ComparePanelProps) {
   };
 
   return (
-    <div className="compare-panel" data-compare-panel="true" role="dialog" aria-label="页面对比">
+    <div className="compare-panel" data-compare-panel="true" role="dialog" aria-modal="true" aria-label="页面对比" ref={panelRef}>
       <div className="compare-panel-head">
         <span className="compare-panel-title">页面对比</span>
         <button

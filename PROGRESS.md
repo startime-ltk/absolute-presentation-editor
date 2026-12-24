@@ -1641,3 +1641,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 放大镜：Present M 键 → iframe scale 1.5（再按恢复）+ hint；W-131
 - @提醒：CommentsPanel renderMentions → <mark data-comment-mention> + CSS；W-132
 - e2e 526/526 全绿；tsc 0 / electron tsc 0
+
+**九十五节 · v3.26.4 质量级清欠（2026-12-24）**
+
+- 无障碍：CommentsPanel / ComparePanel / NotesPanel / SpellcheckPanel / TopBar 打印面板 / Inspector 母版视图 → useFocusTrap + aria-modal（W-133）
+- 500 页压测：docs/PERF-500.md（loadMs 2239、frames 500、切页 309ms；200 页基准 2036ms）
+- e2e 527/527 全绿；tsc 0 / electron tsc 0

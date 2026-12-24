@@ -14,7 +14,9 @@
  * 落盘走 docStore 已经导出的 flushSave()（内部 getAdapter().save(getState().doc)）。
  */
 
+import { useRef } from 'react';
 import { useDocStore, flushSave, HISTORY_LIMIT, MERGE_WINDOW_MS } from '../store/docStore';
+import { useFocusTrap } from '../utils/focusTrap';
 import type { Doc, ID, Slide } from '../model/types';
 
 const notesMergeKey = (slideId: ID): string => `notes:${slideId}`;
@@ -50,12 +52,14 @@ export function setSlideNotes(slideId: ID, next: string): void {
 }
 
 export default function NotesPanel() {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(panelRef, true, false);
   const slideId = useDocStore((s) => s.currentSlideId);
   const slide = useDocStore((s) => s.doc.slides.find((x) => x.id === s.currentSlideId));
   const notes = slide?.notes ?? '';
 
   return (
-    <div className="notes-panel" data-notes-panel="true" role="dialog" aria-label="当前幻灯片备注">
+    <div className="notes-panel" data-notes-panel="true" role="dialog" aria-modal="true" aria-label="当前幻灯片备注" ref={panelRef}>
       <div className="notes-head">
         <span className="notes-title">备注 · 当前幻灯片</span>
         <span className="notes-hint">{notes.length} 字</span>

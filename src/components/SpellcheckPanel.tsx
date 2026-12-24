@@ -6,8 +6,9 @@
  * Esc / 面板右上角 × 关闭；开合状态由 App 本地 state 持有。
  */
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { spellCheckDoc } from '../utils/spellcheck';
+import { useFocusTrap } from '../utils/focusTrap';
 import type { SpellIssue } from '../utils/spellcheck';
 import { useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
@@ -23,6 +24,8 @@ const KIND_LABEL: Record<SpellIssue['kind'], string> = {
 };
 
 export default function SpellcheckPanel({ onClose }: SpellcheckPanelProps) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(panelRef, true, false);
   const doc = useDocStore((s) => s.doc);
   const setCurrentSlide = useDocStore((s) => s.setCurrentSlide);
   const stopEdit = useUiStore((s) => s.stopEdit);
@@ -60,7 +63,9 @@ export default function SpellcheckPanel({ onClose }: SpellcheckPanelProps) {
       data-spellcheck-panel="true"
       data-spellcheck-count={issues.length}
       role="dialog"
+      aria-modal="true"
       aria-label="拼写检查"
+      ref={panelRef}
     >
       <div className="spellcheck-head">
         <span className="spellcheck-title">拼写检查 · 共 {issues.length} 项</span>

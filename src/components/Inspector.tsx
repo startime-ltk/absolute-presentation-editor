@@ -9,7 +9,8 @@
  * 各类型的字段细节全部在 `inspector/` 下，本文件不再出现任何具体字段布局。
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFocusTrap } from '../utils/focusTrap';
 import type { ChartNode, CustomShow, DocMaster, MediaNode, Node, Slide, Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
 import { THEME_PRESETS } from '../model/factory';
@@ -81,6 +82,8 @@ export default function Inspector() {
   const [pageScale, setPageScale] = useState(false);
   const [miniReplay, setMiniReplay] = useState(0);
   const [masterViewOpen, setMasterViewOpen] = useState(false);
+  const masterViewRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(masterViewRef, masterViewOpen);
   // v3.25.0：母版视图弹层按 Esc 关闭（之前只能点 ×）
   useEffect(() => {
     if (!masterViewOpen) return;
@@ -927,7 +930,7 @@ export default function Inspector() {
           </details>
           </details>
           {masterViewOpen ? (
-            <div className="master-view-overlay" data-master-view="true" role="dialog" aria-modal="true" aria-label="母版视图">
+            <div className="master-view-overlay" data-master-view="true" role="dialog" aria-modal="true" aria-label="母版视图" ref={masterViewRef}>
               <div className="master-view-panel">
                 <div className="master-view-head">
                   <span>母版视图 · {master?.name ?? '母版 1'}</span>

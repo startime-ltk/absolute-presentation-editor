@@ -7,9 +7,10 @@
  *
  * v3.19.0：支持每条批注的回复列表 + 已解决标记。
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useDocStore } from '../store/docStore';
 import { commentsToMarkdown } from '../export/comments';
+import { useFocusTrap } from '../utils/focusTrap';
 import type { Slide, SlideComment } from '../model/types';
 
 const newCommentId = (): string =>
@@ -28,6 +29,8 @@ const renderMentions = (text: string) =>
   );
 
 export default function CommentsPanel() {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(panelRef, true, false);
   const slideId = useDocStore((s) => s.currentSlideId);
   const slide = useDocStore((s) => s.doc.slides.find((x) => x.id === s.currentSlideId));
   const [draft, setDraft] = useState('');
@@ -102,7 +105,7 @@ export default function CommentsPanel() {
   };
 
   return (
-    <div className="comments-panel" data-comments-panel="true" role="dialog" aria-label="当前幻灯片批注">
+    <div className="comments-panel" data-comments-panel="true" role="dialog" aria-modal="true" aria-label="当前幻灯片批注" ref={panelRef}>
       <div className="comments-head">
         <span className="comments-title">批注 · 当前幻灯片</span>
         <button
