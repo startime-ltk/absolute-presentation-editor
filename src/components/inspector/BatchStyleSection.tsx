@@ -21,6 +21,7 @@ export default function BatchStyleSection() {
   const [color, setColor] = useState('#191816');
   const [size, setSize] = useState('24');
   const [fill, setFill] = useState('#a8442a');
+  const [radius, setRadius] = useState('8');
 
   if (selectedIds.length < 2) return null;
 
@@ -42,6 +43,11 @@ export default function BatchStyleSection() {
   const commitFill = (): void => {
     if (!HEX.test(fill)) return;
     batchStyle(ids, { fill });
+  };
+  const commitRadius = (): void => {
+    const n = Number(radius.trim());
+    if (!Number.isFinite(n) || n < 0) return;
+    batchStyle(ids, { radius: n });
   };
   const onEnter = (event: KeyboardEvent<HTMLInputElement>, commit: () => void): void => {
     if (event.key === 'Enter') {
@@ -100,6 +106,36 @@ export default function BatchStyleSection() {
         />
         <span className="batch-hint">{fillCount}</span>
       </label>
+      <label className="batch-row">
+        <span className="batch-label">圆角</span>
+        <input
+          type="number"
+          className="num-input batch-size"
+          data-batch-radius="true"
+          min={0}
+          step={1}
+          value={radius}
+          onChange={(e) => setRadius(e.target.value)}
+          onBlur={commitRadius}
+          onKeyDown={(e) => onEnter(e, commitRadius)}
+          title="统一 shape / image 的圆角（px）"
+        />
+        <span className="batch-hint">{fillCount}</span>
+      </label>
+      <div className="batch-row">
+        <span className="batch-label">阴影</span>
+        {([['', '无'], ['sm', '轻'], ['md', '中'], ['lg', '重']] as const).map(([v, label]) => (
+          <button
+            key={v || 'none'}
+            type="button"
+            className="seg"
+            data-batch-shadow={v || 'none'}
+            onClick={() => batchStyle(ids, { shadow: v })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="insp-note">只对兼容类型生效，一次修改一步撤销</div>
     </div>
   );

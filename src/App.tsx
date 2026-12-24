@@ -83,7 +83,8 @@ export default function App() {
 
   const openPresent = useCallback((startIndex = 0) => {
     setPresentStart(startIndex);
-    setPresentHTML(renderDocHTML(useDocStore.getState().doc));
+    const ui = useUiStore.getState();
+    setPresentHTML(renderDocHTML(useDocStore.getState().doc, undefined, { loop: ui.presentLoop, auto: ui.presentAuto }));
   }, []);
 
   /** 当页播放：从当前页开始放映。 */

@@ -19,7 +19,7 @@
  */
 
 import type { Doc } from '../model/types';
-import { fontsUsedBy, loadFontFaceCss, renderDocHTML } from './renderHTML';
+import { fontsUsedBy, loadFontFaceCss, renderDocHTML, renderHandoutHTML } from './renderHTML';
 import { DEFAULT_PRINT_OPTIONS } from './styleSheet';
 import type { PrintOptions } from './styleSheet';
 
@@ -172,7 +172,12 @@ export const printDocHTML = async (doc: Doc, options: PrintOptions = DEFAULT_PRI
     if (fontsUsedBy(doc).length > 0) await loadFontFaceCss();
     // S13-P2：纸张 / 页码只影响产物，不影响这条 iframe 流程。
     // iframe 的尺寸仍取画布尺寸：真正的纸张由产物的 @page 决定（preferCSSPageSize 生效）。
-    await printHTML(renderDocHTML(doc, options), doc.page.w, doc.page.h);
+    // v3.23.0：handout（讲义）走独立的 A4 讲义 HTML；普通路径不受影响。
+    if (options.handout === 2 || options.handout === 3 || options.handout === 6) {
+      await printHTML(renderHandoutHTML(doc, options.handout), 1122.52, 793.7);
+    } else {
+      await printHTML(renderDocHTML(doc, options), doc.page.w, doc.page.h);
+    }
   } finally {
     printing = false;
   }

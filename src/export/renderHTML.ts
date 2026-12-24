@@ -654,7 +654,9 @@ const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOption
   const transition = slide.transition === 'fade' || slide.transition === 'slide' ? slide.transition : null;
   const transAttr = transition === null ? '' : ` data-transition="${transition}"`;
   const hiddenAttr = slide.hidden === true ? ' data-hidden="true"' : '';
-  return `<section class="${className}" data-index="${index}"${transAttr}${hiddenAttr}${styleAttr(style)}>${watermarkHtml}${stage}${masterChromeHtml}${pageNo}</section>`;
+  // v3.23.0：按排练计时自动播放用（runtime 读 data-rehearsal-ms）
+  const rehearsalAttr = slide.rehearsalMs !== undefined && slide.rehearsalMs > 0 ? ` data-rehearsal-ms="${slide.rehearsalMs}"` : '';
+  return `<section class="${className}" data-index="${index}"${transAttr}${hiddenAttr}${rehearsalAttr}${styleAttr(style)}>${watermarkHtml}${stage}${masterChromeHtml}${pageNo}</section>`;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -724,7 +726,7 @@ const PRINT_BUTTON_MARKUP =
  * 同步函数：字体 CSS 取的是「当前已拉到的」（embeddedFontCss()）。
  * 需要「保证带字体」的调用方（顶栏的导出）先 `await loadFontFaceCss()` 再调本函数。
  */
-export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OPTIONS): string => {
+export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OPTIONS, deck: { loop?: boolean; auto?: boolean } = {}): string => {
   const title = doc.meta.title.trim().length > 0 ? doc.meta.title.trim() : '未命名';
   const total = doc.slides.length;
   const slides =
@@ -732,6 +734,16 @@ export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OP
       ? doc.slides.map((slide, i) => renderSlide(slide, doc, i, options, total))
       : [renderSlide({ id: 'empty', nodes: [], bg: null }, doc, 0, options, 1)];
   const pageStyle: CSSProperties = { width: doc.page.w, height: doc.page.h };
+  // v3.23.0：打印附备注页（每页后跟一页备注文本）
+  const notesPages =
+    options.notesPage === true
+      ? doc.slides
+          .map(
+            (slide, i) =>
+              `\n<section class="ape-notes-page" data-notes-page="${i}" style="page-break-before:always;break-before:page;box-sizing:border-box;width:${doc.page.w}px;height:${doc.page.h}px;padding:48px 64px;font-size:20px;line-height:1.6;overflow:hidden"><div style="font-size:16px;color:#666">第 ${i + 1} 页 · 演讲者备注</div><div style="white-space:pre-wrap">${escapeHtml(slide.notes ?? '') || '（无备注）'}</div></section>`,
+          )
+          .join('')
+      : '';
   const needsFonts = fontsUsedBy(doc).length > 0;
   const fontCss = needsFonts ? embeddedFontCss() : '';
   const runtime = buildRuntimeScript({
@@ -739,6 +751,8 @@ export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OP
     h: doc.page.h,
     count: doc.slides.length,
     embedded: fontCss.length > 0,
+    loop: deck.loop === true,
+    auto: deck.auto === true,
   });
 
   return `<!doctype html>
@@ -752,7 +766,7 @@ ${buildStyleSheet(doc, fontCss, options)}</style>
 </head>
 <body>
 <div id="ape-deck" data-w="${doc.page.w}" data-h="${doc.page.h}"${styleAttr(pageStyle)}>
-${slides.join('\n')}
+${slides.join('\n')}${notesPages}
 </div>
 <div class="ape-hud">1 / ${slides.length}</div>
 ${PRINT_BUTTON_MARKUP}
@@ -867,3 +881,60 @@ ${slides.join('\n')}
 </html>
 `;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// C · 打印讲义版式（v3.23.0）
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * v3.23.0：讲义版式 —— 每页 A4 横向排 N 张（2 / 3 / 6）。
+ * 把 renderSlide 的产物按比例缩小摆进 A4 页的格子里；由 .ape-handout-page 自身分页。
+ * 只用于「打印」路径（printDocHTML → printHTML），不参与网页导出。
+ */
+export const renderHandoutHTML = (doc: Doc, perPage: 2 | 3 | 6): string => {
+  const AW = 1122.52;
+  const AH = 793.7;
+  const PAD = 24;
+  const GAP = 12;
+  const cols = perPage === 6 ? 2 : 1;
+  const rows = perPage === 6 ? 3 : perPage === 2 ? 2 : 3;
+  const cellW = (AW - PAD * 2 - GAP * (cols - 1)) / cols;
+  const cellH = (AH - PAD * 2 - GAP * (rows - 1)) / rows;
+  const scale = Math.round(Math.min(cellW / doc.page.w, cellH / doc.page.h) * 1e6) / 1e6;
+  const total = doc.slides.length;
+  const pageCount = Math.max(1, Math.ceil(total / perPage));
+  const pages: string[] = [];
+  for (let p = 0; p < pageCount; p += 1) {
+    const chunk = doc.slides.slice(p * perPage, p * perPage + perPage);
+    const cells = chunk.map((s, k) => {
+      const idx = p * perPage + k;
+      const slideHtml = renderSlide(s, doc, idx, DEFAULT_PRINT_OPTIONS, total);
+      return `<div class="ape-handout-cell" style="width:${cellW}px;height:${cellH}px"><div class="ape-handout-scale" style="width:${doc.page.w}px;height:${doc.page.h}px;transform:scale(${scale})">${slideHtml}</div></div>`;
+    }).join('');
+    pages.push(`<section class="ape-handout-page" data-handout-page="${p}" style="width:${AW}px;height:${AH}px;padding:${PAD}px;display:grid;grid-template-columns:repeat(${cols},${cellW}px);grid-auto-rows:${cellH}px;gap:${GAP}px;box-sizing:border-box;page-break-after:always;break-after:page;position:relative">${cells}</section>`);
+  }
+  const css = `
+  html, body { margin:0; padding:0; background:#fff; }
+  .ape-handout-page { overflow:hidden; background:#fff; }
+  .ape-handout-page:last-child { page-break-after:auto; break-after:auto; }
+  .ape-handout-cell { overflow:hidden; position:relative; }
+  .ape-handout-scale { position:absolute; left:0; top:0; transform-origin: top left; }
+  .ape-handout-scale .ape-slide { position:absolute; left:0; top:0; width:100%; height:100%; display:block; overflow:hidden; }
+  .ape-handout-scale .ape-slide-stage { position:absolute; left:0; top:0; width:100%; height:100%; }
+  .ape-handout-scale .ape-page-no { display:none; }
+  `;
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>${escapeHtml(doc.meta.title || '未命名')}（讲义 ${perPage} 张/页）</title>
+<style>${css}
+@page { size: A4 landscape; margin: 0; }
+@media screen { .ape-handout-page { margin: 0 auto 12px; } }
+</style>
+</head>
+<body>
+${pages.join('\n')}
+</body>
+</html>`;
+};

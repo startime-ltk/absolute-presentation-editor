@@ -2242,3 +2242,9 @@ html[data-ui-theme='dark'] .thumbs-ctx-menu { background: var(--paper-2); }
 .chart-table-row { display: flex; align-items: center; gap: 4px; margin-top: 5px; }
 .chart-table-row .num-input { flex: 1 1 0; min-width: 0; }
 .chart-table-row .num-input[type='number'] { flex: 0 0 68px; }
+
+/* v3.23.0：母版编辑视图弹层 */
+.master-view-overlay { position: fixed; inset: 0; z-index: 9600; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.42); }
+.master-view-panel { width: 560px; max-width: calc(100vw - 40px); max-height: 82vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 6px; background: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
+.master-view-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+.master-view-role { border: 1px dashed var(--line-2); border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }

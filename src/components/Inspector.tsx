@@ -68,8 +68,13 @@ export default function Inspector() {
   const setPageSize = useDocStore((s) => s.setPageSize);
   const cardPreset = useUiStore((s) => s.cardPreset);
   const setCardPreset = useUiStore((s) => s.setCardPreset);
+  const presentLoop = useUiStore((s) => s.presentLoop);
+  const presentAuto = useUiStore((s) => s.presentAuto);
+  const togglePresentLoop = useUiStore((s) => s.togglePresentLoop);
+  const togglePresentAuto = useUiStore((s) => s.togglePresentAuto);
   const [pageScale, setPageScale] = useState(false);
   const [miniReplay, setMiniReplay] = useState(0);
+  const [masterViewOpen, setMasterViewOpen] = useState(false);
   const setBox = useDocStore((s) => s.setBox);
   const updateNode = useDocStore((s) => s.updateNode);
   const replaceDoc = useDocStore((s) => s.replaceDoc);
@@ -328,6 +333,9 @@ export default function Inspector() {
       </div>
       <button type="button" className="anim-pane-clear" data-master-add="true" onClick={() => addMaster()}>
         + 新建母版（继承当前主题）
+      </button>
+      <button type="button" className="anim-pane-clear" data-master-view-open="true" onClick={() => setMasterViewOpen(true)}>
+        进入母版视图
       </button>
     </details>
   );
@@ -703,6 +711,81 @@ export default function Inspector() {
           </details>
           {reusableBlocksPanel}
           {mastersPanel}
+          {/* v3.23.0：放映设置（循环放映 / 按排练计时自动播放） */}
+          <details className="insp-section anim-ext-details" data-present-settings="true">
+            <summary className="insp-title">放映设置</summary>
+            <div className="seg-row">
+              <button
+                type="button"
+                className={presentLoop ? 'seg seg--on' : 'seg'}
+                data-present-loop="true"
+                onClick={togglePresentLoop}
+              >
+                循环放映：{presentLoop ? '开' : '关'}
+              </button>
+              <button
+                type="button"
+                className={presentAuto ? 'seg seg--on' : 'seg'}
+                data-present-auto="true"
+                onClick={togglePresentAuto}
+              >
+                按排练计时自动播放：{presentAuto ? '开' : '关'}
+              </button>
+            </div>
+            <div className="insp-note">循环放映：播完最后一页回到第一页。自动播放：用每页排练计时（未计时用 3 秒）。放映中按 B 黑屏。</div>
+          </details>
+          {masterViewOpen ? (
+            <div className="master-view-overlay" data-master-view="true" role="dialog" aria-modal="true" aria-label="母版视图">
+              <div className="master-view-panel">
+                <div className="master-view-head">
+                  <span>母版视图 · {master?.name ?? '母版 1'}</span>
+                  <button type="button" className="shortcut-close" data-master-view-close="true" onClick={() => setMasterViewOpen(false)}>×</button>
+                </div>
+                <div className="seg-row">
+                  {masters.map((m, i) => (
+                    <button
+                      key={m.id ?? i}
+                      type="button"
+                      className={m.id !== undefined && m.id === master?.id ? 'seg seg--on' : 'seg'}
+                      data-master-view-pick={m.id ?? `legacy-${i}`}
+                      onClick={() => { if (m.id) switchMaster(m.id); }}
+                    >
+                      {m.name ?? `母版 ${i + 1}`}
+                    </button>
+                  ))}
+                </div>
+                {(['title', 'subtitle', 'body'] as const).map((role) => {
+                  const slot = master?.placeholders?.[role] ?? {};
+                  const bx = slot.box ?? { x: 0, y: 0, w: 0, h: 0 };
+                  return (
+                    <div key={role} className="master-view-role" data-master-view-role={role}>
+                      <div className="master-ph-label">{role === 'title' ? '标题' : role === 'subtitle' ? '副标题' : '正文'}</div>
+                      <div className="grid2">
+                        <NumField label="字号" value={slot.size ?? 0} min={0} onCommit={(v) => setPlaceholderField(role, { size: v > 0 ? v : undefined })} />
+                        <NumField label="X" value={bx.x} min={0} onCommit={(v) => setPlaceholderField(role, { box: { ...bx, x: v } })} />
+                        <NumField label="Y" value={bx.y} min={0} onCommit={(v) => setPlaceholderField(role, { box: { ...bx, y: v } })} />
+                        <NumField label="宽" value={bx.w} min={1} onCommit={(v) => setPlaceholderField(role, { box: { ...bx, w: v } })} />
+                        <NumField label="高" value={bx.h} min={1} onCommit={(v) => setPlaceholderField(role, { box: { ...bx, h: v } })} />
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="field-row">
+                  <span className="field-label">页脚</span>
+                  <input type="text" className="num-input" data-master-view-footer="true" value={master?.footer ?? ''} onChange={(e) => setMasterField({ footer: e.target.value })} />
+                </div>
+                <label className="field">
+                  <span className="field-label">页码</span>
+                  <input type="checkbox" data-master-view-pagenumber="true" checked={master?.pageNumber === true} onChange={(e) => setMasterField({ pageNumber: e.target.checked })} />
+                </label>
+                <div className="field-row">
+                  <span className="field-label">水印</span>
+                  <input type="text" className="num-input" data-master-view-watermark="true" value={master?.watermark ?? ''} onChange={(e) => setMasterField({ watermark: e.target.value })} />
+                </div>
+                <div className="insp-note">母版视图：占位符位置 / 字号、页脚 / 页码 / 水印，改完一步撤销，点 × 关闭。</div>
+              </div>
+            </div>
+          ) : null}
         </div>
       </section>
     );

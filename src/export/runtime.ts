@@ -34,6 +34,10 @@ export interface DeckRuntimeConfig {
   count: number;
   /** 产物里是否真的内嵌了 "APE Embed" 字体（有文本/表格节点且导出时字体已就绪）。 */
   embedded: boolean;
+  /** v3.23.0：循环放映（播完最后一页回第一页）。 */
+  loop?: boolean;
+  /** v3.23.0：按排练计时自动播放（无排练计时的页用 3 秒）。 */
+  auto?: boolean;
 }
 
 /**
@@ -65,6 +69,16 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
 
   var index = 0;
   var clickTimer = null;
+  var autoTimer = 0;
+
+  /* v3.23.0：按排练计时自动播放（无排练计时用 3 秒） */
+  function scheduleAuto() {
+    if (autoTimer) { clearTimeout(autoTimer); autoTimer = 0; }
+    if (!cfg.auto) return;
+    var cur = slides[index];
+    var ms = cur ? Number(cur.getAttribute('data-rehearsal-ms') || 0) : 0;
+    autoTimer = setTimeout(function () { next(); }, ms > 0 ? ms : 3000);
+  }
 
   function paint() {
     for (var k = 0; k < slides.length; k += 1) {
@@ -96,6 +110,7 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
       }
     }
     if (hud) hud.textContent = (index + 1) + ' / ' + slides.length;
+    scheduleAuto();
   }
 
   function clamp(i) {
@@ -114,6 +129,9 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
   function next() {
     if (index < slides.length - 1) {
       index += 1;
+      paint();
+    } else if (cfg.loop) {
+      index = 0;
       paint();
     }
   }
@@ -195,6 +213,12 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
     if (key === 'f' || key === 'F') {
       event.preventDefault();
       toggleFull();
+      return;
+    }
+    /* v3.23.0：放映中按 B = 黑屏（再按恢复） */
+    if (key === 'b' || key === 'B') {
+      event.preventDefault();
+      document.body.classList.toggle('ape-blackout');
       return;
     }
     if (key === 'Escape') {

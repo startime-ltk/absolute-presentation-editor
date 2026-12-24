@@ -170,6 +170,10 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
   const [printPaper, setPrintPaper] = useState<'wide' | 'a4l'>('wide');
   /** 页码：默认关（任务书 3.1 的默认值）。 */
   const [printNumbers, setPrintNumbers] = useState(false);
+  /** v3.23.0：打印附备注页。 */
+  const [printNotes, setPrintNotes] = useState(false);
+  /** v3.23.0：讲义版式（0 = 普通逐页）。 */
+  const [printHandout, setPrintHandout] = useState<0 | 2 | 3 | 6>(0);
   /** GAP1A：形状下拉面板。顶栏 overflow 会裁绝对定位，故用 fixed + 视口坐标（同打印面板）。 */
   const [shapePanel, setShapePanel] = useState(false);
   const [shapePos, setShapePos] = useState<{ left: number; top: number } | null>(null);
@@ -684,7 +688,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
     setPrintPanel(false);
     setPrinting(true);
     try {
-      await printDocHTML(doc, { pageSize: printPaper, pageNumbers: printNumbers });
+      await printDocHTML(doc, { pageSize: printPaper, pageNumbers: printNumbers, notesPage: printNotes, handout: printHandout });
     } catch (err) {
       window.alert(fontFailureAlert('打印', err, '没有弹出打印对话框。'));
     } finally {
@@ -1572,6 +1576,43 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
                     onClick={() => setPrintPaper('a4l')}
                   >
                     A4 横向
+                  </button>
+                </div>
+              </div>
+              <div className="print-row">
+                <span className="print-label">讲义</span>
+                <div className="seg-row">
+                  {([[0, '逐页'], [2, '2 张/页'], [3, '3 张/页'], [6, '6 张/页']] as const).map(([v, label]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      className={printHandout === v ? 'seg seg--on' : 'seg'}
+                      data-print-handout={v}
+                      onClick={() => setPrintHandout(v)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="print-row">
+                <span className="print-label">备注页</span>
+                <div className="seg-row">
+                  <button
+                    type="button"
+                    className={!printNotes ? 'seg seg--on' : 'seg'}
+                    data-print-notes="off"
+                    onClick={() => setPrintNotes(false)}
+                  >
+                    关
+                  </button>
+                  <button
+                    type="button"
+                    className={printNotes ? 'seg seg--on' : 'seg'}
+                    data-print-notes="on"
+                    onClick={() => setPrintNotes(true)}
+                  >
+                    附备注页
                   </button>
                 </div>
               </div>

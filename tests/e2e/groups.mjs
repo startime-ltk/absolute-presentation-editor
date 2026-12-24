@@ -43,7 +43,11 @@ const BLANK = { x: 300, y: 760 };
 function collectProblems(c) {
   const problems = [];
   c.onEvent = (m) => {
-    if (m.method === 'Runtime.exceptionThrown') problems.push('exception: ' + (m.params.exceptionDetails.text || ''));
+    if (m.method === 'Runtime.exceptionThrown') {
+      const d = m.params.exceptionDetails;
+      const desc = d.exception && (d.exception.description || d.exception.value);
+      problems.push('exception: ' + String(desc || d.text || '').slice(0, 240));
+    }
     else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') problems.push('console.error');
     else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') problems.push('log: ' + m.params.entry.text);
   };

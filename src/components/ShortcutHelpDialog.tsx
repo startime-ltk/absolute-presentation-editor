@@ -10,7 +10,10 @@
  * Esc 或点遮罩关闭；点对话框内部不关闭（stopPropagation）。
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFocusTrap } from '../utils/focusTrap';
+import { comboOf, clearShortcutPrefs, DEFAULT_SHORTCUT_PREFS, loadShortcutPrefs, saveShortcutPrefs } from '../utils/shortcutPrefs';
+import type { ShortcutPrefs } from '../utils/shortcutPrefs';
 
 export interface ShortcutHelpDialogProps {
   onClose: () => void;
@@ -76,6 +79,30 @@ const GROUPS: ShortcutGroup[] = [
 export const SHORTCUT_ROW_COUNT = GROUPS.reduce((sum, g) => sum + g.rows.length, 0);
 
 export default function ShortcutHelpDialog({ onClose }: ShortcutHelpDialogProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const [prefs, setPrefs] = useState<ShortcutPrefs | null>(() => loadShortcutPrefs());
+  const [recording, setRecording] = useState<'undo' | 'redo' | null>(null);
+  useFocusTrap(dialogRef, true);
+  useEffect(() => {
+    if (recording === null) return;
+    const onRec = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setRecording(null);
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const next: ShortcutPrefs = { ...(prefs ?? DEFAULT_SHORTCUT_PREFS), [recording]: comboOf(event) };
+      saveShortcutPrefs(next);
+      setPrefs(next);
+      setRecording(null);
+    };
+    window.addEventListener('keydown', onRec, true);
+    return () => window.removeEventListener('keydown', onRec, true);
+  }, [recording, prefs]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
@@ -101,6 +128,7 @@ export default function ShortcutHelpDialog({ onClose }: ShortcutHelpDialogProps)
         aria-modal="true"
         aria-label="快捷键一览"
         data-shortcut-count={SHORTCUT_ROW_COUNT}
+        ref={dialogRef}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="shortcut-head">
@@ -129,6 +157,22 @@ export default function ShortcutHelpDialog({ onClose }: ShortcutHelpDialogProps)
               </ul>
             </section>
           ))}
+        </div>
+        <div className="shortcut-custom" data-shortcut-custom="true">
+          <div className="shortcut-custom-title">快捷键自定义（撤销 / 重做）</div>
+          <div className="shortcut-custom-row">
+            <span>撤销</span>
+            <button type="button" className="shortcut-record" data-shortcut-record="undo" onClick={() => setRecording('undo')}>
+              {recording === 'undo' ? '请按键…' : (prefs?.undo ?? DEFAULT_SHORTCUT_PREFS.undo)}
+            </button>
+            <span>重做</span>
+            <button type="button" className="shortcut-record" data-shortcut-record="redo" onClick={() => setRecording('redo')}>
+              {recording === 'redo' ? '请按键…' : (prefs?.redo ?? DEFAULT_SHORTCUT_PREFS.redo)}
+            </button>
+            <button type="button" className="shortcut-record" data-shortcut-reset="true" onClick={() => { clearShortcutPrefs(); setPrefs(null); }}>
+              恢复默认
+            </button>
+          </div>
         </div>
         <div className="shortcut-foot">Esc 或点遮罩关闭 · 放映快捷键仅在放映时生效</div>
       </div>

@@ -152,6 +152,10 @@ export interface PrintOptions {
   pageSize: 'wide' | 'a4l';
   /** 页码开 / 关。默认关。 */
   pageNumbers: boolean;
+  /** v3.23.0：打印附备注页（每页后面跟一页备注文本）。 */
+  notesPage?: boolean;
+  /** v3.23.0：讲义版式，每页 N 张（0 = 普通逐页）；2 / 3 / 6 为讲义。 */
+  handout?: 0 | 2 | 3 | 6;
 }
 
 export const DEFAULT_PRINT_OPTIONS: PrintOptions = { pageSize: 'wide', pageNumbers: false };
@@ -386,6 +390,9 @@ body {
   -webkit-user-select: text;
 }
 [hidden] { display: none !important; }
+/* v3.23.0：放映中按 B 黑屏 */
+body.ape-blackout { background: #000 !important; }
+body.ape-blackout #ape-deck, body.ape-blackout .ape-hud { visibility: hidden !important; }
 #ape-deck {
   position: relative;
   flex: 0 0 auto;

@@ -1560,3 +1560,15 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #1 parseTiming 增强：定位 mainSeq、按效果顺序写 animOrder、扩展 ANIM_FROM_PRESET（多预设 + p:animMotion 路径动画）、同节点多动画按「入场 > 强调 > 退出」保留首条而非后写覆盖；Inspector 动画窗格按 animOrder 排序；pptx 导出按 animOrder 保序。W-94/95（最小 stored-ZIP PPTX 时间轴样本）
 - #2 跨浏览器实测可行性复核：本机仅 Edge (Chromium) 可用，Chrome/Firefox 两处 Program Files 均无、无 Safari/WebKit、无 winget/choco/scoop、无法联网 → 如实记入 README 浏览器兼容性矩阵（2026-12-24 复核）
 - e2e 486/486 全绿；tsc 0 / electron tsc 0
+
+**八十六节 · v3.23.0 第十波（2026-12-24）**
+
+- #1 打印讲义版式：PrintOptions.handout（2/3/6 张每页）→ renderHandoutHTML（A4 横向格）→ printDocHTML；TopBar 打印面板 data-print-handout；W-97
+- #2 放映设置：uiStore presentLoop/presentAuto + renderDocHTML deck 参数 → runtime loop / auto（读 data-rehearsal-ms，无则 3 秒）/ B 黑屏 class；Inspector 顶部 details data-present-settings；W-99
+- #3 母版编辑视图：Inspector data-master-view 弹层（占位符 box/字号 + 页脚/页码/水印 + 母版切换）；W-102
+- #4 快捷键自定义：utils/shortcutPrefs.ts + useHistoryShortcuts 读自定义 + ShortcutHelpDialog 录制 UI（data-shortcut-custom）；W-103
+- #5 批量操作增强：BatchStylePatch.radius/shadow + BatchStyleSection 圆角输入/阴影 4 档；W-96
+- #6 导出增效：PrintOptions.notesPage → renderDocHTML 每页后备注页；打印面板 data-print-notes；W-98
+- #7 无障碍：utils/focusTrap.ts useFocusTrap 接 ShortcutHelpDialog；W-100
+- #8 大文档压力：200 页 loadDoc 2.03s、缩略图 200 全挂载；W-101
+- e2e 494/494 全绿；tsc 0 / electron tsc 0

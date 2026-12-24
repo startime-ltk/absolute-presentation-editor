@@ -61,6 +61,10 @@ export interface UiStore {
   darkUi: boolean;
   /** v3.21.0：卡片粘贴（Ctrl+Shift+V）的样式预设。 */
   cardPreset: CardPreset;
+  /** v3.23.0：放映设置 —— 循环放映。 */
+  presentLoop: boolean;
+  /** v3.23.0：放映设置 —— 按排练计时自动播放（无排练计时的页用 3 秒）。 */
+  presentAuto: boolean;
 
   /** 单选；传 null 清空选择。 */
   select: (id: ID | null) => void;
@@ -94,6 +98,9 @@ export interface UiStore {
   toggleDarkUi: () => void;
   /** v3.21.0：设置卡片粘贴样式预设。 */
   setCardPreset: (p: CardPreset) => void;
+  /** v3.23.0：切换放映设置。 */
+  togglePresentLoop: () => void;
+  togglePresentAuto: () => void;
 }
 
 export const useUiStore = create<UiStore>()((set, get) => ({
@@ -110,6 +117,8 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   showFind: false,
   darkUi: false,
   cardPreset: 'title',
+  presentLoop: false,
+  presentAuto: false,
 
   select: (id) => {
     const selectedIds = id === null ? [] : [id];
@@ -176,4 +185,8 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   toggleDarkUi: () => set({ darkUi: !get().darkUi }),
 
   setCardPreset: (p) => set({ cardPreset: p }),
+
+  togglePresentLoop: () => set({ presentLoop: !get().presentLoop }),
+
+  togglePresentAuto: () => set({ presentAuto: !get().presentAuto }),
 }));

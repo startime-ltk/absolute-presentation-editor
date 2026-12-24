@@ -1330,5 +1330,123 @@ export async function runWpsDeep(c) {
     const paneOrder = await c.eval(`Array.from(document.querySelectorAll('[data-anim-pane-row]')).map((e) => e.getAttribute('data-anim-pane-row'))`);
     check('W-95 动画窗格按导入的 animOrder 排序（乙 order=0 在甲 order=2 前）',
       paneOrder.length === 2 && paneOrder[0] === tShapes[1].id && paneOrder[1] === tShapes[0].id, paneOrder);
+
+    // ── 功能深度第十波（v3.23.0）──────────────────────────────────────────
+    await c.loadDoc(docOf([shape('BS1', 100, 100, 200, 100, '@accent'), shape('BS2', 400, 100, 200, 100, '@accent')]));
+    await sleep(200);
+    const bs1c = await centerOf(c, 'BS1');
+    await c.clickAt(bs1c.x, bs1c.y);
+    const bs2c = await centerOf(c, 'BS2');
+    await c.clickAt(bs2c.x, bs2c.y, 8);
+    await sleep(250);
+    await c.eval(`(() => { const el = document.querySelector('[data-batch-radius]'); if (!el) return false; el.focus(); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(el, '12'); el.dispatchEvent(new Event('input', { bubbles: true })); el.blur(); return true; })()`);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-batch-shadow="md"]').click()`);
+    await sleep(250);
+    const bsDoc = await c.getDoc();
+    const bsN1 = bsDoc.slides[0].nodes.find((n) => n.id === 'BS1');
+    const bsN2 = bsDoc.slides[0].nodes.find((n) => n.id === 'BS2');
+    check('W-96 批量操作增强 → 统一圆角 12 + 阴影 md 两个形状都落盘',
+      bsN1.radius === 12 && bsN2.radius === 12 && bsN1.shadow === 'md' && bsN2.shadow === 'md',
+      { r1: bsN1.radius, r2: bsN2.radius, s1: bsN1.shadow, s2: bsN2.shadow });
+
+    const hsDoc = docOfSlides(Array.from({ length: 5 }, (_, i) => slide('HS' + i, [textNode('HT' + i, 100, 100, 300, 80, '讲义页 ' + (i + 1))])));
+    hsDoc.slides.forEach((s, i) => { s.notes = '备注' + (i + 1); });
+    await c.loadDoc(hsDoc);
+    await sleep(250);
+    await c.clickSel('[data-print-open="true"]');
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-print-handout="6"]').click()`);
+    await sleep(100);
+    await c.eval(`(() => { window.__printFrames = []; if (!window.__printObs) { window.__printObs = new MutationObserver((muts) => { for (const mu of muts) for (const n of mu.addedNodes) { if (n && n.tagName === 'IFRAME' && n.hasAttribute('data-ape-print-frame')) { window.__printFrames.push(n); try { n.contentWindow.print = () => {}; } catch (e) {} } } }); window.__printObs.observe(document.body, { childList: true }); } return true; })()`);
+    await c.eval(`document.querySelector('[data-print-start="true"]').click()`);
+    let hsf = null;
+    for (let i = 0; i < 60 && !hsf; i += 1) {
+      await sleep(200);
+      hsf = await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (!f || !f.contentDocument) return null; const d = f.contentDocument; return { pages: d.querySelectorAll('.ape-handout-page').length, cells: d.querySelectorAll('.ape-handout-cell').length, title: d.title }; })()`);
+    }
+    check('W-97 打印讲义 → 5 页按 6 张/页组成 1 张 A4 讲义', !!hsf && hsf.pages === 1 && hsf.cells === 5 && hsf.title.includes('讲义 6 张/页'), hsf);
+    await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (f && f.contentWindow) f.contentWindow.dispatchEvent(new Event('afterprint')); return true; })()`);
+    await sleep(300);
+
+    await c.clickSel('[data-print-open="true"]');
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-print-handout="0"]').click()`);
+    await c.eval(`document.querySelector('[data-print-notes="on"]').click()`);
+    await c.eval(`window.__printFrames = []`);
+    await c.eval(`document.querySelector('[data-print-start="true"]').click()`);
+    let nsf = null;
+    for (let i = 0; i < 60 && !nsf; i += 1) {
+      await sleep(200);
+      nsf = await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (!f || !f.contentDocument) return null; const d = f.contentDocument; return { notes: d.querySelectorAll('.ape-notes-page').length, text: d.body ? d.body.textContent.includes('备注1') : false }; })()`);
+    }
+    check('W-98 打印附备注页 → 每页后备注页出现（5 页 5 张）', !!nsf && nsf.notes === 5 && nsf.text, nsf);
+    await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (f && f.contentWindow) f.contentWindow.dispatchEvent(new Event('afterprint')); return true; })()`);
+    await sleep(300);
+
+    await c.loadDoc(docOf([textNode('PSX', 100, 100, 300, 80, '放映设置')]));
+    await sleep(200);
+    await c.eval(`(() => { const d = document.querySelector('[data-present-settings]'); if (d) d.open = true; return !!d })()`);
+    await c.eval(`document.querySelector('[data-present-loop="true"]').click()`);
+    await c.eval(`document.querySelector('[data-present-auto="true"]').click()`);
+    await sleep(150);
+    await c.eval(`document.querySelector('[data-ape-present="true"]').click()`);
+    await sleep(700);
+    const presInfo = await c.eval(`(() => { const f = document.querySelector('iframe'); if (!f) return null; const s = f.getAttribute('srcdoc') || ''; return { hasLoop: s.includes('"loop":true'), hasAuto: s.includes('"auto":true') }; })()`);
+    check('W-99 放映设置 → 循环放映 / 自动播放写入放映 HTML 的 runtime 配置',
+      !!presInfo && presInfo.hasLoop && presInfo.hasAuto, presInfo);
+    await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(300);
+    await c.eval(`document.querySelector('[data-present-loop="true"]').click()`);
+    await c.eval(`document.querySelector('[data-present-auto="true"]').click()`);
+
+    await c.eval(`document.querySelector('[data-shortcut-help-btn="true"]').click()`);
+    await sleep(300);
+    const ft0 = await c.eval(`(() => { const d = document.querySelector('[data-shortcut-dialog="true"]'); const a = document.activeElement; return { dialog: !!d, inDialog: !!(a && a.closest && a.closest('[data-shortcut-dialog]')) }; })()`);
+    for (let i = 0; i < 5; i += 1) await c.key('Tab', 'Tab', 9);
+    const ft1 = await c.eval(`(() => { const a = document.activeElement; return { inDialog: !!(a && a.closest && a.closest('[data-shortcut-dialog]')) }; })()`);
+    check('W-100 无障碍 focus trap → 对话框打开焦点入内、Tab 圈闭不外泄', ft0.dialog && ft0.inDialog && ft1.inDialog, { ft0, ft1 });
+    await c.key('Escape', 'Escape', 27);
+    await sleep(200);
+
+    const big200 = docOfSlides(Array.from({ length: 200 }, (_, i) => slide('G' + i, [textNode('GT' + i, 120, 120, 500, 60, '第 ' + (i + 1) + ' 页')])));
+    const t0 = Date.now();
+    await c.loadDoc(big200);
+    await sleep(300);
+    const loadMs = Date.now() - t0;
+    const bigState200 = await c.eval(`({ frames: document.querySelectorAll('.thumb-frame').length, slides: document.querySelectorAll('[data-thumb-index]').length })`);
+    check('W-101 大文档压力 200 页 → 全部缩略图挂载不崩', bigState200.frames === 200 && bigState200.slides === 200, { ...bigState200, loadMs });
+
+    await c.loadDoc(docOf([textNode('MV1', 100, 100, 300, 80, '母版视图')]));
+    await sleep(200);
+    await c.eval(`(() => { const d = document.querySelector('[data-masters-panel]'); if (d) d.open = true; return !!d })()`);
+    await c.eval(`document.querySelector('[data-master-view-open="true"]').click()`);
+    await sleep(250);
+    const mv1 = await c.eval(`({ view: !!document.querySelector('[data-master-view="true"]'), roles: document.querySelectorAll('[data-master-view-role]').length })`);
+    await c.eval(`(() => { const el = document.querySelector('[data-master-view-footer="true"]'); if (!el) return false; const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, '母版页脚'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await sleep(200);
+    const mvDoc = await c.getDoc();
+    await c.eval(`document.querySelector('[data-master-view-close="true"]').click()`);
+    await sleep(200);
+    const mvClosed = await c.eval(`!document.querySelector('[data-master-view="true"]')`);
+    check('W-102 母版编辑视图 → 弹层 3 个占位符角色 + 编辑页脚落盘 + 可关闭',
+      mv1.view && mv1.roles === 3 && !!mvDoc.master && mvDoc.master.footer === '母版页脚' && mvClosed,
+      { mv1, footer: mvDoc.master && mvDoc.master.footer, mvClosed });
+
+    await c.eval(`localStorage.removeItem('ape.shortcut.prefs.v1')`);
+    await c.eval(`document.querySelector('[data-shortcut-help-btn="true"]').click()`);
+    await sleep(250);
+    const sc1 = await c.eval(`({ custom: !!document.querySelector('[data-shortcut-custom="true"]'), undo: document.querySelector('[data-shortcut-record="undo"]') ? document.querySelector('[data-shortcut-record="undo"]').textContent : '' })`);
+    await c.eval(`document.querySelector('[data-shortcut-record="undo"]').click()`);
+    await sleep(150);
+    await c.key('z', 'KeyZ', 90, 10);
+    await sleep(250);
+    const sc2 = await c.eval(`({ text: document.querySelector('[data-shortcut-record="undo"]') ? document.querySelector('[data-shortcut-record="undo"]').textContent : '', ls: localStorage.getItem('ape.shortcut.prefs.v1') || '' })`);
+    await c.eval(`document.querySelector('[data-shortcut-reset="true"]').click()`);
+    await sleep(150);
+    const sc3 = await c.eval(`localStorage.getItem('ape.shortcut.prefs.v1')`);
+    check('W-103 快捷键自定义 → 录制新组合并持久化，可恢复默认',
+      sc1.custom && sc1.undo === 'ctrl+z' && sc2.text === 'ctrl+shift+z' && sc2.ls.includes('ctrl+shift+z') && sc3 === null,
+      { sc1, sc2, sc3 });
   });
 }

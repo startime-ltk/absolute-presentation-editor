@@ -1361,6 +1361,10 @@ export interface BatchStylePatch {
   size?: number;
   /** 填充主色：shape.fill / chart.color（image 没有 fill 字段，故跳过）。 */
   fill?: string;
+  /** v3.23.0：统一圆角（shape / image 的 radius）。 */
+  radius?: number;
+  /** v3.23.0：统一阴影预设；空串 = 清除阴影。 */
+  shadow?: 'sm' | 'md' | 'lg' | '';
 }
 
 export const applyBatchStyle = (slide: Slide, ids: ID[], patch: BatchStylePatch): Slide => {
@@ -1403,6 +1407,19 @@ export const applyBatchStyle = (slide: Slide, ids: ID[], patch: BatchStylePatch)
         break;
       default:
         break;
+    }
+
+    // v3.23.0：统一阴影（所有节点类型）与统一圆角（shape / image）
+    if (patch.shadow !== undefined) {
+      const want = patch.shadow === '' ? undefined : patch.shadow;
+      if ((next as Node & { shadow?: string }).shadow !== want) {
+        next = { ...next, shadow: want } as Node;
+      }
+    }
+    if (patch.radius !== undefined && (node.type === 'shape' || node.type === 'image')) {
+      if ((next as Node & { radius?: number }).radius !== patch.radius) {
+        next = { ...next, radius: patch.radius } as Node;
+      }
     }
 
     if (next !== node) changed = true;
