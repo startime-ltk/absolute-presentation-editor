@@ -664,8 +664,8 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
     const bridge = window.ape;
     if (!bridge) return;
     const doc = useDocStore.getState().doc;
-    if (fontsUsedBy(doc).length > 0) await loadFontFaceCss(fullCjk);
     try {
+      if (fontsUsedBy(doc).length > 0) await loadFontFaceCss(fullCjk);
       const result = await bridge.exportPdf(renderDocHTML(doc));
       if (result) showNotice(`已导出 PDF（${(result.bytes / (1024 * 1024)).toFixed(2)} MB）`);
     } catch (err) {
@@ -678,8 +678,8 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
     const bridge = window.ape;
     if (!bridge) return;
     const doc = useDocStore.getState().doc;
-    if (fontsUsedBy(doc).length > 0) await loadFontFaceCss(fullCjk);
     try {
+      if (fontsUsedBy(doc).length > 0) await loadFontFaceCss(fullCjk);
       const htmls = doc.slides.map((s) => renderDocHTML({ ...doc, slides: [s] }));
       const result = await bridge.exportImages({ htmls, w: doc.page.w, h: doc.page.h });
       if (result) showNotice(`已导出图片集：${result.count} 张 → ${result.path}`);

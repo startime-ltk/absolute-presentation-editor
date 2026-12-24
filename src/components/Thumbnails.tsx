@@ -239,6 +239,21 @@ export default function Thumbnails() {
   /** v3.24.0：分节管理 —— 折叠的节名集合。 */
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
+  // v3.25.0：节改名 / 删除后，折叠集合里残留的旧节名会失效 → 自动剔除
+  useEffect(() => {
+    setCollapsed((prev) => {
+      if (prev.size === 0) return prev;
+      const names = new Set(slides.map((s) => s.section ?? ''));
+      let changed = false;
+      const next = new Set<string>();
+      for (const n of prev) {
+        if (names.has(n)) next.add(n);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [slides]);
+
   /** v3.24.0：把某节所有页的 section 改成 value（空串 = 删除节名）。 */
   const setSectionName = (oldName: string, value: string): void => {
     const st = useDocStore.getState();
@@ -296,10 +311,16 @@ export default function Thumbnails() {
 
     for (let i = 0; i < frames.length; i += 1) {
       const rect = frames[i].getBoundingClientRect();
-      if (clientY < rect.top + rect.height / 2) return { insertAt: i, top: rect.top - 1 };
+      // v3.25.0：用 data-thumb-index（原始页下标）而不是循环下标 —— 折叠节后只剩部分帧，
+      // 循环下标会让 moveSlide 的 insertAt 错位。
+      const orig = Number(frames[i].getAttribute('data-thumb-index'));
+      if (clientY < rect.top + rect.height / 2) {
+        return { insertAt: Number.isFinite(orig) ? orig : i, top: rect.top - 1 };
+      }
     }
     const lastRect = frames[frames.length - 1].getBoundingClientRect();
-    return { insertAt: frames.length, top: lastRect.bottom + 1 };
+    const lastOrig = Number(frames[frames.length - 1].getAttribute('data-thumb-index'));
+    return { insertAt: Number.isFinite(lastOrig) ? lastOrig + 1 : frames.length, top: lastRect.bottom + 1 };
   };
 
   const handleThumbDown = (event: ReactPointerEvent<HTMLDivElement>, slideId: string, index: number) => {

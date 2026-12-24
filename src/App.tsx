@@ -81,10 +81,12 @@ export default function App() {
   /** APE3-P1：右侧竖排栏「帮助」与状态栏「快捷键」共用同一个开关。 */
   const openShortcutHelp = useCallback(() => setShowShortcutHelp(true), []);
 
-  const openPresent = useCallback((startIndex = 0) => {
-    setPresentStart(startIndex);
+  const openPresent = useCallback((startIndex: number | unknown = 0) => {
+    // onClick={onPresent} 会把 React 事件当第一个参数传进来 —— 只认 number，其余按 0
+    const start = typeof startIndex === 'number' && Number.isFinite(startIndex) ? startIndex : 0;
+    setPresentStart(start);
     const ui = useUiStore.getState();
-    setPresentHTML(renderDocHTML(useDocStore.getState().doc, undefined, { loop: ui.presentLoop, auto: ui.presentAuto }));
+    setPresentHTML(renderDocHTML(useDocStore.getState().doc, undefined, { loop: ui.presentLoop, auto: ui.presentAuto, startIndex: start }));
   }, []);
 
   /** v3.24.0：自定义放映 —— Inspector 派发 html 字符串，这里直接进放映层。 */
@@ -303,12 +305,12 @@ export default function App() {
         >
           适应
         </button>
-        <label className="zoom-control" title="缩放滑块：拖动调整画布缩放（50%–200%）">
+        <label className="zoom-control" title="缩放滑块：拖动调整画布缩放（10%–400%）">
           <input
             type="range"
             className="zoom-slider"
-            min={50}
-            max={200}
+            min={10}
+            max={400}
             step={10}
             value={Math.round(zoom * 100)}
             aria-label="缩放滑块"

@@ -2255,3 +2255,16 @@ html[data-ui-theme='dark'] .thumbs-ctx-menu { background: var(--paper-2); }
 .thumb-section-btn { border: 0; background: transparent; padding: 0 2px; color: var(--ink-2); font-size: 9px; cursor: pointer; }
 
 .thumb-section-tools { display: flex; gap: 2px; padding-left: 5px; }
+
+/* ── v3.25.0 美术 polish ─────────────────────────────────────────────── */
+/* 交互微过渡：悬停 / 选中不再瞬变（reduced-motion 时由全局规则压成 0.01ms） */
+.tb-btn, .seg, .ape-tabbar-menu, .ape-tabbar-add, .ape-menutab, .thumbs-tab,
+.theme-preset, .rail-func, .align-btn, .anim-pane-clear, .anim-pane-x,
+.tb-menu-item, .shortcut-record, .layer-row, .thumb-frame { transition: background-color .12s ease, color .12s ease, border-color .12s ease, box-shadow .12s ease; }
+/* 画布：轻投影把它从工作台上托起来（无渐变，遵守设计口径） */
+.canvas-page { box-shadow: 0 1px 2px rgba(16, 24, 32, .05), 0 10px 28px rgba(16, 24, 32, .08); }
+/* 折叠小节的 summary 可点提示 */
+.insp-section > summary, .anim-ext-details > summary { cursor: pointer; user-select: none; }
+.insp-section > summary:hover, .anim-ext-details > summary:hover { color: var(--accent); }
+/* 顶栏下沿的层次 */
+.ape-topbar { box-shadow: 0 1px 2px rgba(16, 24, 32, .05); }

@@ -9,7 +9,7 @@
  * 各类型的字段细节全部在 `inspector/` 下，本文件不再出现任何具体字段布局。
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChartNode, CustomShow, DocMaster, MediaNode, Node, Slide, Theme } from '../model/types';
 import type { NodePatch } from '../model/ops';
 import { THEME_PRESETS } from '../model/factory';
@@ -79,6 +79,15 @@ export default function Inspector() {
   const [pageScale, setPageScale] = useState(false);
   const [miniReplay, setMiniReplay] = useState(0);
   const [masterViewOpen, setMasterViewOpen] = useState(false);
+  // v3.25.0：母版视图弹层按 Esc 关闭（之前只能点 ×）
+  useEffect(() => {
+    if (!masterViewOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMasterViewOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [masterViewOpen]);
   const [customShowName, setCustomShowName] = useState('');
   const [customShowPages, setCustomShowPages] = useState('');
   const [fontFrom, setFontFrom] = useState('');

@@ -120,7 +120,8 @@ export default function TextSection({ node, theme, onStyle, onRuns }: TextSectio
           aria-label="字体族"
           placeholder="继承主题字体"
           value={node.style.fontFamily ?? ''}
-          onChange={(e) => onStyle({ fontFamily: e.target.value.trim() || undefined })}
+          onChange={(e) => onStyle({ fontFamily: e.target.value || undefined })}
+          onBlur={(e) => onStyle({ fontFamily: e.target.value.trim() || undefined })}
         />
       </div>
 

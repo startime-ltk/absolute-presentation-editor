@@ -7,7 +7,7 @@
  */
 
 import type { ChartNode, Theme } from '../../model/types';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NumField } from './NumField';
 
 export interface ChartSectionProps {
@@ -70,6 +70,23 @@ const dataText = (node: ChartNode): string =>
 export default function ChartSection({ node, theme, onPatch }: ChartSectionProps) {
   const rows: ChartNode['data'] = Array.isArray(node.data) ? node.data : [];
   const [csvText, setCsvText] = useState('');
+  /** v3.25.0：数据文本用本地草稿承接 —— 否则每按 Enter，parse→dataText 立刻把尾部换行抹掉，加不了新行 */
+  const [dataDraft, setDataDraft] = useState(() => dataText(node));
+  useEffect(() => {
+    setDataDraft(dataText(node));
+  }, [node.id]);
+  useEffect(() => {
+    // 外部（撤销 / 其它面板）改了 data 才回填；自己打字引起的 data 变化不回写，保住输入中的换行
+    let same = false;
+    try {
+      same = JSON.stringify(parseChartData(dataDraft)) === JSON.stringify(Array.isArray(node.data) ? node.data : []);
+    } catch {
+      same = false;
+    }
+    if (!same) setDataDraft(dataText(node));
+    // 依赖只列 node.data：dataDraft 变化由 onChange 自己设
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [node.data]);
   const commit = (next: ChartNode['data']) => onPatch({ data: next });
   const updateRow = (i: number, patch: Partial<{ label: string; value: number }>) =>
     commit(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)));
@@ -120,8 +137,8 @@ export default function ChartSection({ node, theme, onPatch }: ChartSectionProps
           data-chart-data="true"
           aria-label="图表数据（每行：标签,数值）"
           spellCheck={false}
-          value={dataText(node)}
-          onChange={(e) => onPatch({ data: parseChartData(e.target.value) })}
+          value={dataDraft}
+          onChange={(e) => { setDataDraft(e.target.value); onPatch({ data: parseChartData(e.target.value) }); }}
         />
       </div>
       <div className="insp-note">每行一条：标签,数值（例：A,30）</div>

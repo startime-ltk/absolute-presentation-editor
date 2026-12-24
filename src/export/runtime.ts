@@ -38,6 +38,8 @@ export interface DeckRuntimeConfig {
   loop?: boolean;
   /** v3.23.0：按排练计时自动播放（无排练计时的页用 3 秒）。 */
   auto?: boolean;
+  /** v3.25.0：起始页下标（「当页播放」从当前页开始；默认 0）。 */
+  startIndex?: number;
 }
 
 /**
@@ -68,6 +70,10 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
   var warnClose = warn ? warn.querySelector('.ape-warn-close') : null;
 
   var index = 0;
+  /* v3.25.0：当页播放 —— 起始页下标（越界夹回合法范围） */
+  if (typeof cfg.startIndex === 'number' && isFinite(cfg.startIndex)) {
+    index = Math.max(0, Math.min(slides.length - 1, Math.floor(cfg.startIndex)));
+  }
   var clickTimer = null;
   var autoTimer = 0;
 

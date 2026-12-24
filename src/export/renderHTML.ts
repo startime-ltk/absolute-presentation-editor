@@ -733,7 +733,7 @@ const PRINT_BUTTON_MARKUP =
  * 同步函数：字体 CSS 取的是「当前已拉到的」（embeddedFontCss()）。
  * 需要「保证带字体」的调用方（顶栏的导出）先 `await loadFontFaceCss()` 再调本函数。
  */
-export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OPTIONS, deck: { loop?: boolean; auto?: boolean } = {}): string => {
+export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OPTIONS, deck: { loop?: boolean; auto?: boolean; startIndex?: number } = {}): string => {
   const title = doc.meta.title.trim().length > 0 ? doc.meta.title.trim() : '未命名';
   const total = doc.slides.length;
   const slides =
@@ -760,6 +760,7 @@ export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OP
     embedded: fontCss.length > 0,
     loop: deck.loop === true,
     auto: deck.auto === true,
+    startIndex: deck.startIndex,
   });
 
   return `<!doctype html>

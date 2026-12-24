@@ -1545,5 +1545,76 @@ export async function runWpsDeep(c) {
     check('W-109 无障碍续 → 查找替换面板 Tab 圈闭 + aria-modal', fd1.in && fd1.aria === 'true', fd1);
     await c.key('Escape', 'Escape', 27);
     await sleep(200);
+
+    // ── v3.25.0 修复 + 美术 ─────────────────────────────────────────────
+    const pstDoc = docOfSlides([
+      slide('PST0', [textNode('PSTT0', 100, 100, 200, 60, '1')]),
+      slide('PST1', [textNode('PSTT1', 100, 100, 200, 60, '2')]),
+      slide('PST2', [textNode('PSTT2', 100, 100, 200, 60, '3')]),
+    ]);
+    await c.loadDoc(pstDoc);
+    await sleep(250);
+    await c.clickSel('[data-thumb-index="1"]');
+    await sleep(300);
+    await c.clickSel('[data-ape-present-current="true"]');
+    await sleep(800);
+    const pstInfo = await c.eval(`(() => { const f = document.querySelector('iframe'); if (!f) return null; const s = f.getAttribute('srcdoc') || ''; const d = f.contentDocument; const a = d ? d.querySelector('.ape-slide.is-active') : null; return { has: s.includes('"startIndex":1'), idx: a ? a.getAttribute('data-index') : null }; })()`);
+    check('W-110 当页播放 → runtime startIndex=1 且活动页 = 第 2 页', !!pstInfo && pstInfo.has && pstInfo.idx === '1', pstInfo);
+    await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(250);
+
+    const sdDoc = docOfSlides([
+      slide('SD0', [textNode('SDT0', 100, 100, 200, 60, 'a')]),
+      slide('SD1', [textNode('SDT1', 100, 100, 200, 60, 'b')]),
+      slide('SD2', [textNode('SDT2', 100, 100, 200, 60, 'c')]),
+      slide('SD3', [textNode('SDT3', 100, 100, 200, 60, 'd')]),
+    ]);
+    sdDoc.slides[1].section = '折';
+    sdDoc.slides[2].section = '折';
+    await c.loadDoc(sdDoc);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-section-collapse="折"]').click()`);
+    await sleep(200);
+    const sdRect = await c.eval(`(() => { const f = document.querySelector('[data-thumb-index="0"]').getBoundingClientRect(); const all = document.querySelectorAll('[data-thumb-index]'); const last = all[all.length - 1].getBoundingClientRect(); return { x: f.left + f.width / 2, y: f.top + f.height / 2, dy: last.bottom + 8 - (f.top + f.height / 2) }; })()`);
+    await c.drag({ x: sdRect.x, y: sdRect.y }, 0, sdRect.dy, { steps: 8 });
+    await sleep(400);
+    const sdAfter = await c.getDoc();
+    check('W-111 折叠节后拖拽 → 仍按原下标换位（不是可见循环下标）',
+      JSON.stringify(sdAfter.slides.map((s) => s.id)) === JSON.stringify(['SD1', 'SD2', 'SD3', 'SD0']),
+      sdAfter.slides.map((s) => s.id));
+
+    const chX = { id: 'CHX', type: 'chart', box: { x: 100, y: 100, w: 480, h: 300 }, chart: 'bar', data: [{ label: 'A', value: 30 }, { label: 'B', value: 20 }] };
+    await c.loadDoc(docOf([chX]));
+    await sleep(300);
+    const chXc = await centerOf(c, 'CHX');
+    await c.clickAt(chXc.x, chXc.y);
+    await sleep(250);
+    await c.eval(`(() => { const el = document.querySelector('[data-chart-data]'); if (!el) return false; const s = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; s.call(el, el.value + '\\n'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await sleep(250);
+    const chXv = await c.eval(`document.querySelector('[data-chart-data]').value`);
+    check('W-112 图表数据 textarea 回车可加新行（草稿保留尾部换行）', typeof chXv === 'string' && chXv.endsWith('\n'), chXv);
+
+    await c.loadDoc(docOf([textNode('TFX', 100, 100, 300, 80, '字体族')]));
+    await sleep(250);
+    const tfxc = await centerOf(c, 'TFX');
+    await c.clickAt(tfxc.x, tfxc.y);
+    await sleep(250);
+    await c.eval(`(() => { const el = document.querySelector('[data-text-ext="font-family"]'); if (!el) return false; const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, 'Times '); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await sleep(200);
+    const ff1 = await c.eval(`document.querySelector('[data-text-ext="font-family"]').value`);
+    check('W-113 字体族输入保留空格（可打 Times New Roman）', ff1 === 'Times ', ff1);
+
+    const zr = await c.eval(`(() => { const s = document.querySelector('.zoom-slider'); return s ? { min: s.min, max: s.max } : null; })()`);
+    check('W-114 缩放滑块范围与 ZOOM_MIN/MAX 一致（10–400）', !!zr && zr.min === '10' && zr.max === '400', zr);
+
+    await c.loadDoc(docOf([textNode('MVE', 100, 100, 300, 80, '母版')]));
+    await sleep(200);
+    await c.eval(`(() => { const d = document.querySelector('[data-masters-panel]'); if (d) d.open = true; return !!d })()`);
+    await c.eval(`document.querySelector('[data-master-view-open="true"]').click()`);
+    await sleep(200);
+    await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(200);
+    const mveClosed = await c.eval(`!document.querySelector('[data-master-view="true"]')`);
+    check('W-115 母版视图 Esc 可关闭', mveClosed, mveClosed);
   });
 }

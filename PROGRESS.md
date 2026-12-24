@@ -1585,3 +1585,15 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #8 无障碍续：useFocusTrap 加 autoFocus 参数；FindReplaceDialog 接 useFocusTrap + aria-modal（W-109）；ImageCropDialog Tab 圈闭
 - 回归修复：新增 summary 行/字段挤掉 GAP2B-15/16 → 全部新块收进 data-more-tools 单 details、页眉日期字段只留母版视图；节头 text 断言修复
 - e2e 501/501 全绿；tsc 0 / electron tsc 0
+
+**八十八节 · v3.25.0 bug 修复 + 美术 polish（2026-12-24）**
+
+- 修 #1 当页播放仍从第1页：runtime cfg 加 startIndex（renderDocHTML deck + App.openPresent；onClick 的 React 事件参数归一为 0）；W-110
+- 修 #2 折叠节后拖缩略图错位：locate 用 data-thumb-index 原下标；W-111
+- 修 #3 图表数据 textarea 回车加不了行：本地 dataDraft 草稿；W-112
+- 修 #4 字体族输入中间空格被 trim 打不出 Times New Roman：onChange 原样、onBlur 再 trim；W-113
+- 修 #5 TopBar onExportPdf/onExportImages 的 await loadFontFaceCss 在 try 外（字体失败变未处理 rejection）
+- 修 #6 缩放滑块 50–200 与 ZOOM_MIN/MAX 10–400 不符 → min 10 / max 400；W-114
+- 修 #7 母版视图 Esc 关闭；W-115；分节折叠集合在改名/删节后自动剔除过期名
+- 美术 polish：交互微过渡（.tb-btn/.seg 等 transition .12s）、canvas-page 轻投影、summary hover/cursor、ape-topbar 下沿阴影
+- e2e 507/507 全绿；tsc 0 / electron tsc 0
