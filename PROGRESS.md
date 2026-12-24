@@ -1553,3 +1553,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - #2 批注导出清单：src/export/comments.ts commentsToMarkdown（全文档所有页汇总，- [x]/[ ] + ↳ 回复）+ CommentsPanel 导出按钮，W-92
 - #3 卡片粘贴样式预设：uiStore.cardPreset（title/quote/data）+ docStore.pasteCard(preset) + Inspector 折叠块 data-card-preset 按钮；引用卡 #fff7ed 斜体 / 数据卡 #eef6ff 右对齐 / 标题卡 #e6f4f7 居中加粗，W-93
 - e2e 484/484 全绿；tsc 0 / electron tsc 0
+
+**八十五节 · v3.22.0 复杂动画时间轴导入 + 文档账（2026-12-24）**
+
+- #A 文档账回填到 v3.21.0：BACKLOG 第九节消 OLE 账 + 新增第十节；README 进度表补 v3.17–v3.21、浏览器矩阵 466→484、功能地图补「十二、v3.17–v3.21」
+- #1 parseTiming 增强：定位 mainSeq、按效果顺序写 animOrder、扩展 ANIM_FROM_PRESET（多预设 + p:animMotion 路径动画）、同节点多动画按「入场 > 强调 > 退出」保留首条而非后写覆盖；Inspector 动画窗格按 animOrder 排序；pptx 导出按 animOrder 保序。W-94/95（最小 stored-ZIP PPTX 时间轴样本）
+- #2 跨浏览器实测可行性复核：本机仅 Edge (Chromium) 可用，Chrome/Firefox 两处 Program Files 均无、无 Safari/WebKit、无 winget/choco/scoop、无法联网 → 如实记入 README 浏览器兼容性矩阵（2026-12-24 复核）
+- e2e 486/486 全绿；tsc 0 / electron tsc 0

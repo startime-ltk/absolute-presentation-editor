@@ -719,44 +719,80 @@ const parseTree = (spTree: Element, ctx: ImportCtx, uid: () => string, parentId:
   return out;
 };
 
-/** v3.14.1：从 p:timing 还原对象动画（presetClass/presetID + nodeType + dur/delay）。 */
+/** v3.14.1：从 p:timing 还原对象动画（presetClass/presetID + nodeType + dur/delay）。
+ *  v3.22.0：补全预设映射与路径动画。 */
 const ANIM_FROM_PRESET: Record<string, string> = {
-  'entr:10': 'fadeIn', 'entr:2': 'slideUp', 'entr:23': 'zoomIn', 'entr:22': 'wipeIn',
-  'entr:26': 'bounceIn', 'entr:18': 'spinIn', 'entr:47': 'dropIn',
+  'entr:10': 'fadeIn', 'entr:1': 'fadeIn', 'entr:2': 'slideUp', 'entr:23': 'zoomIn', 'entr:22': 'wipeIn',
+  'entr:26': 'bounceIn', 'entr:18': 'spinIn', 'entr:47': 'dropIn', 'entr:3': 'flyIn', 'entr:5': 'wipeIn',
+  'entr:13': 'slideUp', 'entr:15': 'flyIn', 'entr:24': 'zoomIn', 'entr:34': 'fadeIn',
   'emph:6': 'pulse', 'emph:5': 'shake', 'emph:9': 'grow', 'emph:26': 'bounce',
-  'exit:10': 'fadeOut', 'exit:2': 'flyOut', 'exit:23': 'shrinkOut', 'exit:22': 'wipeOut',
+  'emph:1': 'pulse', 'emph:2': 'grow', 'emph:8': 'pulse',
+  'exit:10': 'fadeOut', 'exit:1': 'fadeOut', 'exit:2': 'flyOut', 'exit:23': 'shrinkOut', 'exit:22': 'wipeOut',
+  'exit:24': 'shrinkOut', 'exit:34': 'fadeOut',
 };
 
+/** v3.22.0：从 p:timing 还原复杂动画时间轴。
+ *  - 定位 mainSeq 的 cTn，按效果出现顺序写 animOrder（点击序列序号）；
+ *  - 保留 with / after 触发、dur / delay，识别 p:animMotion 路径动画；
+ *  - 同一节点多条动画按「入场 > 强调 > 退出」保留首条，不再让后出现的覆盖入场动画。
+ */
 const parseTiming = (slideDoc: Document, ctx: ImportCtx, nodes: Node[]): Node[] => {
   const timing = desc(slideDoc.documentElement, 'timing');
   if (!timing) return nodes;
-  const patches = new Map<ID, { anim: string; animTrigger: 'click' | 'with' | 'after'; animDelay: number; animDuration?: number }>();
-  for (const ctn of Array.from(timing.getElementsByTagNameNS(NS.p, 'cTn'))) {
+  const seq = Array.from(timing.getElementsByTagNameNS(NS.p, 'cTn'))
+    .find((c) => attr(c, 'nodeType') === 'mainSeq');
+  const root = seq ?? timing;
+  interface Patch {
+    anim: string;
+    animTrigger: 'click' | 'with' | 'after';
+    animDelay: number;
+    animDuration?: number;
+    animOrder: number;
+    priority: number;
+  }
+  const patches = new Map<ID, Patch>();
+  const priorityOf = (cls: string): number => (cls === 'entr' ? 3 : cls === 'emph' ? 2 : 1);
+  const effects = Array.from(root.getElementsByTagNameNS(NS.p, 'cTn'))
+    .filter((c) => attr(c, 'presetClass').length > 0);
+  effects.forEach((ctn, order) => {
     const cls = attr(ctn, 'presetClass');
-    if (!cls) continue;
     const tgt = desc(ctn, 'spTgt');
     const spid = tgt ? attr(tgt, 'spid') : '';
     const id = ctx.spidToNodeId.get(spid);
-    if (!id) continue;
+    if (!id) return;
     const pid = attr(ctn, 'presetID');
-    const anim = ANIM_FROM_PRESET[`${cls}:${pid}`] ?? (cls === 'exit' ? 'fadeOut' : cls === 'emph' ? 'pulse' : 'fadeIn');
+    const motion = desc(ctn, 'animMotion');
+    const anim = motion
+      ? /arc|curve/i.test(attr(motion, 'path')) ? 'pathArc' : 'pathLine'
+      : ANIM_FROM_PRESET[`${cls}:${pid}`] ?? (cls === 'exit' ? 'fadeOut' : cls === 'emph' ? 'pulse' : 'fadeIn');
     const nt = attr(ctn, 'nodeType');
     let trigger: 'click' | 'with' | 'after' = nt === 'withEffect' ? 'with' : nt === 'afterEffect' ? 'after' : 'click';
     const conds = firstKid(ctn, 'stCondLst');
     const cond = conds ? firstKid(conds, 'cond') : null;
     const delay = cond && /^\d+$/.test(attr(cond, 'delay')) ? Number(attr(cond, 'delay')) : 0;
     if (cond && attr(cond, 'evt') === 'onEnd') trigger = 'after';
-    const eff = desc(ctn, 'animEffect');
+    const eff = desc(ctn, 'animEffect') ?? motion;
     const bhvr = eff ? desc(eff, 'cBhvr') : null;
     const dCtn = bhvr ? firstKid(bhvr, 'cTn') : null;
     const durRaw = dCtn ? attr(dCtn, 'dur') : '';
     const duration = /^\d+$/.test(durRaw) ? Number(durRaw) : undefined;
-    patches.set(id, { anim, animTrigger: trigger, animDelay: delay, ...(duration !== undefined ? { animDuration: duration } : {}) });
-  }
+    const next: Patch = {
+      anim,
+      animTrigger: trigger,
+      animDelay: delay,
+      ...(duration !== undefined ? { animDuration: duration } : {}),
+      animOrder: order,
+      priority: priorityOf(cls),
+    };
+    const prev = patches.get(id);
+    if (!prev || next.priority > prev.priority) patches.set(id, next);
+  });
   if (patches.size === 0) return nodes;
   return nodes.map((n) => {
     const p = patches.get(n.id);
-    return p ? ({ ...n, ...p } as Node) : n;
+    if (!p) return n;
+    const { priority: _priority, ...rest } = p;
+    return { ...n, ...rest } as Node;
   });
 };
 

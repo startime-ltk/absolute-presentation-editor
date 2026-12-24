@@ -234,14 +234,25 @@ export default function Inspector() {
 
   const nodes = slide ? slide.nodes : [];
   const single = selectedIds.length === 1 ? nodes.find((n) => n.id === selectedIds[0]) : undefined;
-  /** v3.6 动画窗格：本页所有带动画的节点（按节点顺序；animProps 是渲染用的展示名）。 */
-  const animatedNodes = nodes.filter((n) => n.anim !== undefined).map((n) => {
-    const label = TYPE_LABEL[n.type] ?? n.type;
-    const extra = n.type === 'text'
-      ? (n.runs ?? []).map((r: { t: string }) => r.t).join('').slice(0, 8)
-      : n.type === 'shape' ? (n as { shape?: string }).shape : n.type === 'chart' ? (n as { chart?: string }).chart : '';
-    return { id: n.id, anim: n.anim as string, name: `${label}${extra ? '·' + extra : ''}`, kind: n.anim as string };
-  });
+  /** v3.6 动画窗格：本页所有带动画的节点（按 animOrder 排序，缺省按节点顺序；animProps 是渲染用的展示名）。 */
+  const animatedNodes = nodes
+    .map((n, idx) => ({ n, idx }))
+    .filter(({ n }) => n.anim !== undefined)
+    .sort((a, b) => {
+      const ao = (a.n as { animOrder?: number }).animOrder;
+      const bo = (b.n as { animOrder?: number }).animOrder;
+      if (ao !== undefined && bo !== undefined) return ao - bo || a.idx - b.idx;
+      if (ao !== undefined) return -1;
+      if (bo !== undefined) return 1;
+      return a.idx - b.idx;
+    })
+    .map(({ n }) => {
+      const label = TYPE_LABEL[n.type] ?? n.type;
+      const extra = n.type === 'text'
+        ? (n.runs ?? []).map((r: { t: string }) => r.t).join('').slice(0, 8)
+        : n.type === 'shape' ? (n as { shape?: string }).shape : n.type === 'chart' ? (n as { chart?: string }).chart : '';
+      return { id: n.id, anim: n.anim as string, name: `${label}${extra ? '·' + extra : ''}`, kind: n.anim as string };
+    });
   const nodeNameForAnim = (n: { name: string }): string => n.name;
   /** GAP2-P1：多选时把对齐 / 分布工具条放在 Inspector 顶部。 */
   const alignBar = selectedIds.length > 1 ? <AlignBar /> : null;

@@ -535,7 +535,7 @@ interface SlideCtx {
   /** v3.6.8：全局 poster 编号（跨页唯一，保证 mediaXml 与 zip 写入一致）。 */
   posterCounter: { value: number };
   /** v3.10.2：对象进场动画的时间轴目标（nodeXml 依次 push；slideTimingXml 输出 p:timing）。 */
-  animTargets: Array<{ spid: number; anim: string; duration?: number; delay?: number; trigger?: string }>;
+  animTargets: Array<{ spid: number; anim: string; duration?: number; delay?: number; trigger?: string; order?: number }>;
   /** v3.11.4：SmartArt 原生 OOXML diagram 部件与 rels。 */
   diagramRels: Rel[];
   diagramParts: ZipEntry[];
@@ -645,7 +645,7 @@ const smartArtXml = (g: Extract<Node, { type: 'group' }>, sid: number, ctx: Slid
 const nodeXml = (node: Node, ctx: SlideCtx): string => {
   const sid = ctx.nextId.value++;
   // v3.10.2：对象动画 → 时间轴目标（spid 与 cNvPr@id 同值）
-  if (node.anim) ctx.animTargets.push({ spid: sid, anim: node.anim, duration: node.animDuration, delay: node.animDelay, trigger: node.animTrigger });
+  if (node.anim) ctx.animTargets.push({ spid: sid, anim: node.anim, duration: node.animDuration, delay: node.animDelay, trigger: node.animTrigger, order: (node as { animOrder?: number }).animOrder });
   switch (node.type) {
     case 'text': return textXml(node as TextNode, ctx.doc, sid);
     case 'shape': return shapeXml(node as ShapeNode, ctx.doc, sid);
@@ -820,7 +820,12 @@ const ANIM_CLASS: Record<string, 'entr' | 'emph' | 'exit'> = {
 };
 
 const slideTimingXml = (ctx: SlideCtx): string => {
-  const anims = ctx.animTargets;
+  const anims = ctx.animTargets.slice().sort((a, b) => {
+    if (a.order !== undefined && b.order !== undefined) return a.order - b.order || a.spid - b.spid;
+    if (a.order !== undefined) return -1;
+    if (b.order !== undefined) return 1;
+    return 0;
+  });
   const media = ctx.mediaTargets;
   if (anims.length === 0 && media.length === 0) return '';
   const parts: string[] = [];
