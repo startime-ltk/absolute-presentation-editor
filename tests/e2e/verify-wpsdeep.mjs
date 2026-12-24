@@ -1739,5 +1739,70 @@ export async function runWpsDeep(c) {
     await sleep(250);
     const bgi = await c.eval(`(() => { const el = document.querySelector('.canvas-page'); return el ? getComputedStyle(el).backgroundImage : null; })()`);
     check('W-124c 页面背景图片 → background-image 用 url()', !!bgi && bgi.includes('url('), (bgi || '').slice(0, 60));
+
+    // ── v3.26.2 动画触发器 / 同对象多动画 / 动画刷 / 激光笔 ──────────────
+    const atnDoc = docOf([
+      textNode('ATN1', 100, 100, 300, 60, '触发器'),
+      textNode('ATN2', 100, 200, 300, 60, '被触发'),
+    ]);
+    atnDoc.slides[0].nodes[1].anim = 'fadeIn';
+    atnDoc.slides[0].nodes[1].animTriggerNode = 'ATN1';
+    await c.loadDoc(atnDoc);
+    await sleep(250);
+    const atnHtml = await c.exportHtml('[data-export="true"]');
+    const atnNode = await c.eval(`(() => { const el = document.querySelector('[data-node-id="ATN2"]'); return el ? el.getAttribute('data-anim-trigger-node') : null; })()`);
+    check('W-125 动画触发器 → data-anim-trigger-node 落盘且导出含 data-node-id',
+      atnNode === 'ATN1' && atnHtml.includes('data-anim-trigger-node="ATN1"') && atnHtml.includes('data-node-id="ATN1"'), atnNode);
+
+    const axDoc = docOf([textNode('AX1', 100, 100, 300, 60, '多动画')]);
+    axDoc.slides[0].nodes[0].anim = 'fadeIn';
+    axDoc.slides[0].nodes[0].animExtra = [{ anim: 'pulse' }, { anim: 'shake', delay: 100 }];
+    await c.loadDoc(axDoc);
+    await sleep(250);
+    const axHtml = await c.exportHtml('[data-export="true"]');
+    const axDoc2 = await c.getDoc();
+    check('W-126 同对象多动画 → animExtra 落盘并导出 data-anim-extra',
+      Array.isArray(axDoc2.slides[0].nodes[0].animExtra) && axDoc2.slides[0].nodes[0].animExtra.length === 2 &&
+      axHtml.includes('data-anim-extra='), axDoc2.slides[0].nodes[0].animExtra);
+
+    const abDoc = docOf([
+      textNode('ABA', 100, 100, 300, 60, '源动画'),
+      textNode('ABB', 100, 220, 300, 60, '目标'),
+    ]);
+    abDoc.slides[0].nodes[0].anim = 'flyIn';
+    abDoc.slides[0].nodes[0].animDuration = 800;
+    await c.loadDoc(abDoc);
+    await sleep(250);
+    const abaC = await centerOf(c, 'ABA');
+    await c.clickAt(abaC.x, abaC.y);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-anim-brush-copy="true"]').click()`);
+    await sleep(100);
+    const abbC = await centerOf(c, 'ABB');
+    await c.clickAt(abbC.x, abbC.y);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-anim-brush-paste="true"]').click()`);
+    await sleep(250);
+    const abAfter = await c.getDoc();
+    check('W-127 动画刷 → 复制 A 的动画并应用到 B（anim + 时长）',
+      abAfter.slides[0].nodes[1].anim === 'flyIn' && abAfter.slides[0].nodes[1].animDuration === 800,
+      { a: abAfter.slides[0].nodes[1].anim, d: abAfter.slides[0].nodes[1].animDuration });
+
+    await c.loadDoc(docOf([textNode('LSR', 100, 100, 300, 80, '激光笔')]));
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-ape-present="true"]').click()`);
+    await sleep(800);
+    await c.key('l', 'KeyL', 76);
+    await sleep(200);
+    const laser1 = await c.eval(`!!document.querySelector('[data-laser-dot="true"]')`);
+    await c.eval(`window.dispatchEvent(new MouseEvent('mousemove', { clientX: 300, clientY: 200, bubbles: true }))`);
+    await sleep(150);
+    const laserStyle = await c.eval(`(() => { const d = document.querySelector('[data-laser-dot="true"]'); return d ? d.getAttribute('style') : ''; })()`);
+    await c.key('l', 'KeyL', 76);
+    await sleep(200);
+    const laser2 = await c.eval(`!!document.querySelector('[data-laser-dot="true"]')`);
+    check('W-128 放映激光笔 → L 开/关，红点跟随鼠标', laser1 && !!laserStyle && laserStyle.includes('300px') && !laser2, { laser1, laserStyle: (laserStyle || '').slice(0, 80), laser2 });
+    await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(250);
   });
 }

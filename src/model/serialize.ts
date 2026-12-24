@@ -263,6 +263,8 @@ interface BaseFields {
   animDelay?: number;
   animTrigger?: 'click' | 'with' | 'after';
   animOrder?: number;
+  animTriggerNode?: string;
+  animExtra?: Array<{ anim: string; duration?: number; delay?: number }>;
 }
 
 const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields => {
@@ -305,6 +307,19 @@ const baseFields = (src: Record<string, unknown>, fallbackBox: Box): BaseFields 
   }
   const trigger = oneOfOptional(src.animTrigger, ['click', 'with', 'after'] as const);
   if (trigger !== undefined) out.animTrigger = trigger;
+  if (typeof src.animTriggerNode === 'string' && src.animTriggerNode.length > 0) out.animTriggerNode = src.animTriggerNode;
+  if (Array.isArray(src.animExtra)) {
+    const ex: NonNullable<BaseFields['animExtra']> = [];
+    for (const raw of src.animExtra.slice(0, 6)) {
+      if (!isObj(raw)) continue;
+      const a = oneOfOptional(raw.anim, ANIMS);
+      if (a === undefined) continue;
+      const d = finiteNum(raw.duration);
+      const dl = finiteNum(raw.delay);
+      ex.push({ anim: a, ...(d !== undefined ? { duration: Math.max(0, Math.round(d)) } : {}), ...(dl !== undefined ? { delay: Math.max(0, Math.round(dl)) } : {}) });
+    }
+    if (ex.length > 0) out.animExtra = ex;
+  }
   return out;
 };
 

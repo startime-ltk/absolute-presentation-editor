@@ -192,6 +192,9 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
   const [speaker, setSpeaker] = useState(false);
   const [pen, setPen] = useState(false);
   const [strokeCount, setStrokeCount] = useState(0);
+  /** v3.26.2：激光笔（L 开关；红点跟随鼠标） */
+  const [laser, setLaser] = useState(false);
+  const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
   const [activeIndex, setActiveIndex] = useState(startIndex);
   const [elapsedMs, setElapsedMs] = useState(0);
 
@@ -333,8 +336,20 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
     if (key === 'w' || key === 'W') {
       event.preventDefault();
       openSpeakerWindow();
+      return;
+    }
+    if (key === 'l' || key === 'L') {
+      event.preventDefault();
+      setLaser((v) => !v);
     }
   };
+
+  useEffect(() => {
+    if (!laser) return;
+    const onMove = (e: MouseEvent) => setLaserPos({ x: e.clientX, y: e.clientY });
+    window.addEventListener('mousemove', onMove);
+    return () => window.removeEventListener('mousemove', onMove);
+  }, [laser]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKey, true);
@@ -611,8 +626,11 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
           </div>
         </aside>
       ) : null}
+      {laser ? (
+        <div data-laser-dot="true" className="ape-laser-dot" style={{ left: laserPos?.x ?? -100, top: laserPos?.y ?? -100 }} aria-hidden="true" />
+      ) : null}
       <div className="ape-present-hint" data-present-hint="true">
-        S 演讲者视图 · P 画笔 · W 演讲者窗口 · R 排练计时 · Esc 退出
+        S 演讲者视图 · P 画笔 · L 激光笔 · W 演讲者窗口 · R 排练计时 · Esc 退出
       </div>
     </div>
   );

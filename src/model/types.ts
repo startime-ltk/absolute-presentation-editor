@@ -50,6 +50,10 @@ export interface BaseNode {
   animDelay?: number;     // 毫秒，默认 0
   animTrigger?: 'click' | 'with' | 'after';  // 点击/与上一动画同时/上一动画之后
   animOrder?: number;     // 动画顺序
+  /** v3.26.2：动画触发器 —— 点击该 id 的节点时才播此动画。 */
+  animTriggerNode?: ID;
+  /** v3.26.2：同一对象附加动画（主动画之后依次播放）。 */
+  animExtra?: Array<{ anim: string; duration?: number; delay?: number }>;
   link?: string;                            // GAP3C：超链接（http/https 或 #slide-N；可选，默认无）
   placeholder?: string;                     // v3.6：占位符角色（title/body/subtitle/footer）；可选，旧节点无
 }

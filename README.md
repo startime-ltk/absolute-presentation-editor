@@ -45,7 +45,7 @@ HTML 能同时解决前两条：字体可以随文件走，坐标可以写死在
 
 ---
 
-## 当前进度（v3.26.1）
+## 当前进度（v3.26.2）
 
 | 冲刺 | 内容 | 状态 |
 |---|---|---|
@@ -109,8 +109,9 @@ HTML 能同时解决前两条：字体可以随文件走，坐标可以写死在
 | v3.25.2 | 备注修复续：下一页预览页码 · 备注页 A4 尺寸 | 完成 |
 | v3.26.0 | 编号设置 · 日期自动 · 文字分栏 · 白屏 · 图片压缩 | 完成 |
 | v3.26.1 | 页面背景填充：渐变 / 图片 / 清除 | 完成 |
+| v3.26.2 | 动画触发器 · 同对象多动画 · 动画刷 · 激光笔 | 完成 |
 
-**最新：v3.26.1（2026-12-24）· e2e 518/518 全绿。**
+**最新：v3.26.2（2026-12-24）· e2e 522/522 全绿。**
 
 版本历史见 [CHANGELOG.md](CHANGELOG.md)。 详细进度与踩坑记录见 [PROGRESS.md](PROGRESS.md)。
 
@@ -183,7 +184,7 @@ npm run e2e
 ```
 
 它会自动完成：`vite build --config vite.desktop.config.ts` → 起 `vite preview:4174` → 起**全新 profile** 的 headless Edge
-（profile 放系统临时目录，不污染项目）→ 跑 **518 条断言**（G1—G7 核心组 + 各版本增量组）→ 清理浏览器与 preview 进程。
+（profile 放系统临时目录，不污染项目）→ 跑 **522 条断言**（G1—G7 核心组 + 各版本增量组）→ 清理浏览器与 preview 进程。
 任一断言失败则 `exit 1`，全过 `exit 0`，可直接进 CI。
 
 覆盖的七组核心链路（从历轮 144 个一次性探针里挑「每轮都会重复验」的）：
@@ -293,7 +294,7 @@ node scripts/build-font.mjs # 下载 → 子集化 → 写 src/assets/fonts/
 
 | 浏览器 | 状态 | 说明 |
 |---|---|---|
-| Microsoft Edge（Chromium，含当前版本） | ✅ 已实测 | 编辑器本体 + 导出的 HTML 均通过；e2e 518 条断言基于此 |
+| Microsoft Edge（Chromium，含当前版本） | ✅ 已实测 | 编辑器本体 + 导出的 HTML 均通过；e2e 522 条断言基于此 |
 | Google Chrome | ⬜ 未实测 | 本机未安装（2026-12-24 复核：Program Files 两处均无 chrome.exe），无 winget/choco/scoop 且无法联网下载 |
 | Mozilla Firefox | ⬜ 未实测 | 本机未安装（2026-12-24 复核：Program Files 两处均无 firefox.exe），同上 |
 | Safari / WebKit | ⬜ 未实测 | 本机为 Windows，无 Safari / WebKit 运行环境 |

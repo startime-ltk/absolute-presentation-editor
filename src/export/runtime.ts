@@ -105,13 +105,55 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
         var el = walk[a];
         if (el.closest('.ape-slide.is-active') === cur) anims.push(el);
       }
+      /* v3.26.2：播一次动画 + 依次播 animExtra（同对象多动画） */
+      function playAnim(el) {
+        el.classList.remove('ape-anim');
+        void el.offsetWidth;
+        el.classList.add('ape-anim');
+        var extra = [];
+        try { extra = JSON.parse(el.getAttribute('data-anim-extra') || '[]'); } catch (e) { extra = []; }
+        if (extra && extra.length > 0) {
+          var mainDur = parseFloat(el.style.animationDuration || '') || 420;
+          for (var q = 0; q < extra.length; q += 1) {
+            (function (x, qi) {
+              setTimeout(function () {
+                var old = el.getAttribute('data-anim');
+                el.setAttribute('data-anim', x.anim);
+                el.classList.remove('ape-anim');
+                void el.offsetWidth;
+                el.classList.add('ape-anim');
+                setTimeout(function () { if (old) el.setAttribute('data-anim', old); }, (x.duration || 420) + 30);
+              }, (x.delay || 0) + mainDur + qi * 30);
+            })(extra[q], q);
+          }
+        }
+      }
       for (var a = 0; a < anims.length; a += 1) {
         (function (el, a2) {
-          setTimeout(function () {
-            el.classList.remove('ape-anim');
-            void el.offsetWidth;
-            el.classList.add('ape-anim');
-          }, a2 * 8); // 基础错开：每个动画之间 8ms，视觉上「依次出现」
+          /* v3.26.2：有 animTriggerNode 的 → 不自动播，点击触发对象才播 */
+          if (el.getAttribute('data-anim-trigger-node')) {
+            if (!el.__apeTrigBound) {
+              el.__apeTrigBound = true;
+              document.addEventListener('click', (function (el2) {
+                return function (ev) {
+                  var tn = el2.getAttribute('data-anim-trigger-node');
+                  var t = ev.target;
+                  while (t && t !== document.body) {
+                    if (t.getAttribute && t.getAttribute('data-node-id') === tn) {
+                      if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                      ev.stopPropagation();
+                      ev.preventDefault();
+                      playAnim(el2);
+                      return;
+                    }
+                    t = t.parentElement;
+                  }
+                };
+              })(el), true);
+            }
+            return;
+          }
+          setTimeout(function () { playAnim(el); }, a2 * 8); // 基础错开：每个动画之间 8ms，视觉上「依次出现」
         })(anims[a], a);
       }
     }

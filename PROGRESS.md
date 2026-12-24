@@ -1625,3 +1625,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 
 - 页面背景填充：Slide.bgGradient（两色 linear-gradient 135deg）· Slide.bgImage（cover）· slideBgCss 统一解析接 Canvas/Thumbnails/SlideSorter/CanvasMinimap/renderHTML；serialize 归一；Inspector「更多工具→页面背景」UI（渐变/图片/清除）；W-124/124b/124c
 - e2e 518/518 全绿；tsc 0 / electron tsc 0
+
+**九十三节 · v3.26.2 功能缺口清欠 第三批（2026-12-24）**
+
+- 动画触发器：BaseNode.animTriggerNode（点击该 id 的节点才播）→ NodeView data-anim-trigger-node / renderHTML + data-node-id；runtime 跳过自动播 + document click 命中触发；Inspector 触发对象 input；W-125
+- 同对象多动画：BaseNode.animExtra（主动画后依次播）→ data-anim-extra JSON → runtime playAnim 依次换 data-anim 重播；Inspector 「附加动画」 input；W-126
+- 动画刷：utils/animClip.ts + Inspector 复制动画/应用动画 按钮；W-127
+- 激光笔：Present L 键开关 + 鼠标跟随红点 .ape-laser-dot；W-128
+- e2e 522/522 全绿；tsc 0 / electron tsc 0

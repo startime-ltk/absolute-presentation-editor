@@ -591,8 +591,10 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
 
   // GAP1C：进场动画。data-anim 选动画；class="ape-anim" 只是标记，动画由 runtime 的 paint() 在翻页时加 .ape-anim 重播。
   const anim = node.anim;
+  const animExtraAttr = node.animExtra && node.animExtra.length > 0 ? ` data-anim-extra="${escapeAttr(JSON.stringify(node.animExtra))}"` : '';
+  const animTrigAttr = node.animTriggerNode ? ` data-anim-trigger-node="${escapeAttr(node.animTriggerNode)}"` : '';
   const animAttr = anim
-    ? ` data-anim="${anim}"${node.animTrigger ? ` data-anim-trigger="${node.animTrigger}"` : ''} class="ape-anim"`
+    ? ` data-anim="${anim}"${node.animTrigger ? ` data-anim-trigger="${node.animTrigger}"` : ''}${animTrigAttr}${animExtraAttr} class="ape-anim"`
     : '';
   // GAP3C：超链接。在节点内容上盖一个整块透明 <a>，点击即跳转（导出的放映版/静态版都可点）。
   const link = typeof node.link === 'string' ? node.link.trim() : '';
@@ -603,7 +605,7 @@ const renderNode = (node: Node, theme: Theme, index: number): string => {
     link.length > 0
       ? `<a class="ape-link" href="${escapeAttr(link)}" target="_blank" rel="noopener noreferrer" style="position:absolute;left:0;top:0;width:100%;height:100%;display:block"></a>`
       : '';
-  return `<div data-node-type="${node.type}"${animAttr}${linkAttr}${altAttr}${styleAttr(rootStyle)}>${content}${linkHtml}</div>`;
+  return `<div data-node-id="${escapeAttr(node.id)}" data-node-type="${node.type}"${animAttr}${linkAttr}${altAttr}${styleAttr(rootStyle)}>${content}${linkHtml}</div>`;
 };
 
 /** 一页：position: relative 的容器（.ape-slide），内部节点全部绝对定位。 */

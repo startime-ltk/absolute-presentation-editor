@@ -17,6 +17,7 @@ import { SLIDE_TRANSITION_CSS } from '../export/styleSheet';
 import { renderDocHTML } from '../export/renderHTML';
 import { listFontsUsed, replaceFontFamily } from '../utils/fontReplace';
 import { fileToDataUrl } from '../utils/image';
+import { getAnimClip, setAnimClip } from '../utils/animClip';
 import { selectCurrentSlide, useDocStore } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import AlignBar from './inspector/AlignBar';
@@ -1213,6 +1214,36 @@ export default function Inspector() {
               </button>
             ))}
           </div>
+        </div>
+        <div className="field-row">
+          <span className="field-label">触发对象</span>
+          <input
+            type="text"
+            className="num-input"
+            data-anim-trigger-node="true"
+            placeholder="点该对象 id 才播（空=自动）"
+            value={single.animTriggerNode ?? ''}
+            onChange={(e) => patch({ animTriggerNode: e.target.value.trim() || undefined })}
+          />
+        </div>
+        <div className="field-row">
+          <span className="field-label">附加动画</span>
+          <input
+            type="text"
+            className="num-input"
+            data-anim-extra-input="true"
+            placeholder="逗号分隔，如 pulse,shake"
+            value={(single.animExtra ?? []).map((x) => x.anim).join(',')}
+            onChange={(e) => patch({ animExtra: e.target.value.trim() ? e.target.value.split(/[,\s]+/).filter(Boolean).map((anim) => ({ anim })) : undefined })}
+          />
+        </div>
+        <div className="field-row">
+          <button type="button" className="anim-pane-clear" data-anim-brush-copy="true" onClick={() => setAnimClip({ anim: single.anim, animDuration: single.animDuration, animDelay: single.animDelay, animTrigger: single.animTrigger, animExtra: single.animExtra })}>
+            复制动画
+          </button>
+          <button type="button" className="anim-pane-clear" data-anim-brush-paste="true" onClick={() => { const clip = getAnimClip(); if (clip) patch(clip as unknown as NodePatch); }}>
+            应用动画
+          </button>
         </div>
       </details>
 

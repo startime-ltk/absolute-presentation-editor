@@ -1498,6 +1498,8 @@ export default function NodeView({
       data-node-type={node.type}
       data-anim={anim}
       data-anim-trigger={node.animTrigger}
+      data-anim-trigger-node={node.animTriggerNode}
+      data-anim-extra={node.animExtra ? JSON.stringify(node.animExtra) : undefined}
       aria-label={node.alt}
       className={anim ? 'ape-anim' : undefined}
       style={rootStyle}
