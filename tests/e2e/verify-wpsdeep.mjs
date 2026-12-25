@@ -1997,5 +1997,38 @@ export async function runWpsDeep(c) {
       tab0 === 1 && tab1 === 2 && newTabDoc.slides[0].nodes.length === 0 &&
       backDoc.slides[0].nodes.length > 0 && backDoc.slides[0].nodes[0].runs[0].t === '标签一内容',
       { tab0, tab1, newNodes: newTabDoc.slides[0].nodes.length, backText: backDoc.slides[0].nodes[0]?.runs?.[0]?.t });
+
+    // ── v3.26.8 导出 Word + 抠图 ─────────────────────────────────────────
+    const wdDoc = docOfSlides([
+      slide('WD1', [textNode('WDT1', 100, 100, 400, 60, 'Word 导出测试')]),
+      slide('WD2', [textNode('WDT2', 100, 100, 400, 60, '第二页文字')]),
+    ]);
+    await c.loadDoc(wdDoc);
+    await sleep(250);
+    await c.eval(`(() => { window.__docxBlob = null; if (!window.__docxPatch) { window.__docxPatch = true; const orig = URL.createObjectURL; URL.createObjectURL = function (b) { window.__docxBlob = b; return orig.call(URL, b); }; } return true; })()`);
+    await c.clickSel('[data-file-menu-trigger="true"]');
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-file-menu-item="export-docx"]').click()`);
+    let wdInfo = null;
+    for (let i = 0; i < 30 && !wdInfo; i += 1) {
+      await sleep(200);
+      wdInfo = await c.eval(`(async () => { if (!window.__docxBlob) return null; const u = new Uint8Array(await window.__docxBlob.arrayBuffer()); const s = new TextDecoder('utf-8').decode(u); return { len: u.length, hasDoc: s.includes('word/document.xml'), hasText: s.includes('Word 导出测试'), hasPage2: s.includes('第二页文字'), hasBreak: s.includes('w:type="page"') }; })()`);
+    }
+    check('W-141 导出 Word（.docx）→ ZIP 含 word/document.xml + 两页文字 + 分页符', !!wdInfo && wdInfo.hasDoc && wdInfo.hasText && wdInfo.hasPage2 && wdInfo.hasBreak, wdInfo);
+
+    const cutSrc = await c.eval(`(() => { const cv = document.createElement('canvas'); cv.width = 60; cv.height = 60; const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 60, 60); g.fillStyle = '#e53935'; g.fillRect(20, 20, 20, 20); return cv.toDataURL('image/png'); })()`);
+    const cutDoc = docOf([{ id: 'CUT1', type: 'image', box: { x: 100, y: 100, w: 300, h: 300 }, src: cutSrc, fit: 'contain' }]);
+    await c.loadDoc(cutDoc);
+    await sleep(250);
+    const cutC = await centerOf(c, 'CUT1');
+    await c.clickAt(cutC.x, cutC.y);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-image-cutout="true"]').click()`);
+    await sleep(800);
+    const cutAfter = await c.getDoc();
+    const cutSrc2 = cutAfter.slides[0].nodes[0].src;
+    const cutPix = await c.eval(`(async () => { const img = new Image(); img.src = ${JSON.stringify(cutSrc2)}; await img.decode(); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const a = g.getImageData(1, 1, 1, 1).data; const b = g.getImageData(30, 30, 1, 1).data; return { corner: [a[0], a[1], a[2], a[3]], center: [b[0], b[1], b[2], b[3]] }; })()`);
+    check('W-142 抠图（去背景）→ 四角白底变透明（alpha 0）+ 中心红色保留',
+      !!cutPix && cutPix.corner[3] === 0 && cutPix.center[3] === 255 && cutPix.center[0] > 150 && cutPix.center[1] < 100, cutPix);
   });
 }

@@ -1667,3 +1667,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 多标签窗口：store/tabsStore.ts（DocTab 快照 + 切换/新建/关闭 + flushSave）→ DocTabs 组件嵌 TopBar .ape-tabbar 行内（不增高）；W-140
 - 布局修复：DocTabs 初版放 App 顶层 +28px 挤出 Inspector 按钮 → 移入 TopBar 行内解决 G3-7 / GAP2B-15/16 回归
 - e2e 538/538 全绿；tsc 0 / electron tsc 0
+
+**九十九节 · v3.26.8 功能缺口清欠 第八批（2026-12-25）**
+
+- 导出 Word（.docx）：src/export/docx.ts（极简 wordprocessingml：每页文字→段落 + 分页符，buildZip）→ FileMenu「导出 Word（.docx）」；W-141
+- 抠图（去背景）：ImageSection「抠图」四边泛洪（与四角颜色相近的像素 alpha=0，tol 40）→ onPatch src；W-142
+- e2e 540/540 全绿；tsc 0 / electron tsc 0

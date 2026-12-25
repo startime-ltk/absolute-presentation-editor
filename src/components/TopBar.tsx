@@ -19,6 +19,7 @@ import {
 } from '../export/renderHTML';
 import { printDocHTML } from '../export/print';
 import { exportDocToPptx, pptxFileName } from '../export/pptx';
+import { docxFileName, exportDocToDocx } from '../export/docx';
 import { importPptx } from '../import/pptx';
 import { SHAPE_LIBRARY, SHAPE_LIBRARY_EXT } from './NodeView';
 import FindReplaceDialog from './FindReplaceDialog';
@@ -620,6 +621,30 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
   };
 
   /**
+   * v3.26.8：导出 Word（.docx）—— 每页文字 → wordprocessingml 段落 + 分页符。
+   */
+  const onExportDocx = () => {
+    try {
+      const doc = useDocStore.getState().doc;
+      const bytes = exportDocToDocx(doc);
+      const blob = new Blob([bytes as BlobPart], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = docxFileName(doc);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showNotice(`已导出 Word ${(bytes.length / 1024).toFixed(1)} KB`);
+    } catch (err) {
+      window.alert('导出 Word 失败：\n\n' + (err instanceof Error ? err.message : String(err)));
+    }
+  };
+
+  /**
    * 导入 PPTX（S16）：读文件 → 解析 OOXML → Doc → replaceDoc（可撤销）。
    * 解析失败：弹原文，不替换文档，撤销栈不变。
    */
@@ -948,6 +973,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
           onSaveAs={() => void onSaveApe(true)}
           onImportPptx={() => pptxFileRef.current?.click()}
           onExportPptx={() => onExportPptx()}
+          onExportDocx={() => onExportDocx()}
           onExportHtml={() => void onExport()}
           onExportStatic={() => void onExportStatic()}
           onExportPdf={isDesktop() ? () => void onExportPdf() : undefined}

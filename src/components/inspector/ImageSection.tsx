@@ -92,6 +92,68 @@ export default function ImageSection({ node, theme, onPatch }: ImageSectionProps
     }
   };
 
+  /** v3.26.8：抠图（去背景）—— 从四边泛洪，和四角颜色相近的像素变透明。 */
+  const cutout = async () => {
+    if (svg) return;
+    setBusy(true);
+    try {
+      const img = new Image();
+      img.src = node.src;
+      await img.decode();
+      const cv = document.createElement('canvas');
+      cv.width = img.width;
+      cv.height = img.height;
+      const g = cv.getContext('2d');
+      if (!g) return;
+      g.drawImage(img, 0, 0);
+      const id = g.getImageData(0, 0, cv.width, cv.height);
+      const d = id.data;
+      const w = cv.width;
+      const h = cv.height;
+      const px = (x: number, y: number): [number, number, number, number] => {
+        const i = (y * w + x) * 4;
+        return [d[i], d[i + 1], d[i + 2], d[i + 3]];
+      };
+      const seeds = [px(0, 0), px(w - 1, 0), px(0, h - 1), px(w - 1, h - 1)];
+      const tol = 40 * 40 * 3;
+      const near = (i: number): boolean => {
+        const r = d[i * 4];
+        const gg = d[i * 4 + 1];
+        const b = d[i * 4 + 2];
+        for (const s of seeds) {
+          const dr = r - s[0];
+          const dg = gg - s[1];
+          const db = b - s[2];
+          if (dr * dr + dg * dg + db * db <= tol) return true;
+        }
+        return false;
+      };
+      const seen = new Uint8Array(w * h);
+      const stack: number[] = [0, w - 1, (h - 1) * w, h * w - 1];
+      while (stack.length > 0) {
+        const p = stack.pop() as number;
+        if (p < 0 || p >= w * h || seen[p]) continue;
+        seen[p] = 1;
+        if (!near(p)) continue;
+        d[p * 4 + 3] = 0;
+        const x = p % w;
+        const y = Math.floor(p / w);
+        if (x > 0) stack.push(p - 1);
+        if (x < w - 1) stack.push(p + 1);
+        if (y > 0) stack.push(p - w);
+        if (y < h - 1) stack.push(p + w);
+      }
+      g.putImageData(id, 0, 0);
+      const out = cv.toDataURL('image/png');
+      forgetOriginalSrc(node.id);
+      onPatch({ src: out });
+    } catch {
+      /* 抠图失败：保持原图 */
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="insp-section">
       <div className="insp-title">图片</div>
@@ -130,6 +192,16 @@ export default function ImageSection({ node, theme, onPatch }: ImageSectionProps
           onClick={() => void compress()}
         >
           压缩
+        </button>
+        <button
+          type="button"
+          className="seg"
+          data-image-cutout="true"
+          disabled={svg || busy}
+          title="抠图（去背景）：从四边泛洪删除与四角相近的颜色"
+          onClick={() => void cutout()}
+        >
+          抠图
         </button>
         <input
           ref={fileRef}
