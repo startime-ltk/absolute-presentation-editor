@@ -2272,3 +2272,6 @@ html[data-ui-theme='dark'] .thumbs-ctx-menu { background: var(--paper-2); }
 .ape-laser-dot { position: fixed; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: rgba(255, 40, 40, .9); box-shadow: 0 0 0 6px rgba(255, 40, 40, .25), 0 0 12px rgba(255, 40, 40, .6); pointer-events: none; z-index: 9999; }
 /* v3.26.3：批注 @提醒高亮 */
 .comment-mention { background: #e6f4f7; color: var(--accent); border-radius: 2px; padding: 0 2px; }
+/* v3.26.5：录制旁白提示条 */
+.ape-narrate-bar { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); background: #7f1d1d; color: #fff; border-radius: 999px; padding: 6px 16px; font-size: 13px; z-index: 9998; pointer-events: none; }
+.ape-narrate-error { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); background: #3f3f46; color: #fde68a; border-radius: 6px; padding: 6px 14px; font-size: 12px; z-index: 9998; }

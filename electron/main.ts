@@ -14,6 +14,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { autoUpdater } from 'electron-updater';
 import { normalizeDoc } from '../src/model/serialize';
+import { decryptApeText, encryptApeText, isEncryptedApeText } from '../src/utils/docCrypto';
 import type { Doc } from '../src/model/types';
 
 /** 作者主页（关于对话框里可点击跳转）。 */
@@ -41,6 +42,8 @@ const INDEX_PATH = path.join(__dirname, '..', '..', 'dist-desktop', 'index.html'
 let mainWindow: BrowserWindow | null = null;
 /** 当前项目文件（绝对路径）。loadPath 也会设置它，用于启动恢复最近文档。 */
 let currentSavePath: string | null = null;
+/** v3.26.5：当前文档密码（null = 未加密；非空 → 保存时用 AES-GCM 加密整个 .ape 文本）。 */
+let docPassword: string | null = null;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 路径白名单：只允许绝对路径 + .ape 扩展名 + 不含 '..' 段（防目录穿越 / 任意文件读写）
@@ -138,7 +141,18 @@ function addRecent(p: string): void {
 function openRecentByPath(p: string): void {
   try {
     const abs = validateApePath(p);
-    const doc = unwrapDoc(fs.readFileSync(abs, 'utf8'));
+    const text = fs.readFileSync(abs, 'utf8');
+    if (isEncryptedApeText(text)) {
+      void dialog.showMessageBox(mainWindow!, {
+        type: 'info',
+        title: '该文档已加密',
+        message: '该文档已加密，无法从「最近打开」直接进入。',
+        detail: '请用「文件 → 打开…」选择它，并在弹窗中输入密码。',
+        buttons: ['确定'],
+      });
+      return;
+    }
+    const doc = unwrapDoc(text);
     currentSavePath = abs;
     addRecent(abs);
     if (mainWindow !== null) {
@@ -201,7 +215,11 @@ function installIpc(): void {
     });
     if (result.canceled || result.filePaths.length === 0) return null;
     const abs = validateApePath(result.filePaths[0]);
-    const doc = unwrapDoc(fs.readFileSync(abs, 'utf8'));
+    const text = fs.readFileSync(abs, 'utf8');
+    // v3.26.5：加密文档 → 先告诉渲染层要密码（它弹框后再调 ape:loadPath(path, password)）
+    if (isEncryptedApeText(text)) return { path: abs, encrypted: true };
+    const doc = unwrapDoc(text);
+    docPassword = null;
     currentSavePath = abs;
     addRecent(abs);
     installMenu(); // 刷新「文件 → 最近打开」列表
@@ -221,7 +239,9 @@ function installIpc(): void {
       target = result.filePath;
     }
     const abs = validateApePath(target);
-    atomicWrite(abs, wrapDoc(doc));
+    const plain = wrapDoc(doc);
+    // v3.26.5：设了文档密码 → 整份 .ape 文本 AES-GCM 加密后写盘
+    atomicWrite(abs, docPassword ? await encryptApeText(plain, docPassword) : plain);
     currentSavePath = abs;
     addRecent(abs);
     installMenu(); // 刷新「文件 → 最近打开」列表
@@ -300,9 +320,18 @@ function installIpc(): void {
     return { path: dir, count };
   });
 
-  ipcMain.handle('ape:loadPath', async (_event, p: string) => {
+  ipcMain.handle('ape:loadPath', async (_event, p: string, password?: string) => {
     const abs = validateApePath(p);
-    const doc = unwrapDoc(fs.readFileSync(abs, 'utf8'));
+    const text = fs.readFileSync(abs, 'utf8');
+    let doc: Doc;
+    if (isEncryptedApeText(text)) {
+      if (typeof password !== 'string' || password.length === 0) throw new Error('文档已加密，需要密码');
+      doc = unwrapDoc(await decryptApeText(text, password));
+      docPassword = password;
+    } else {
+      doc = unwrapDoc(text);
+      docPassword = null;
+    }
     // loadPath 即「打开某个路径」：同步当前路径，使恢复后的自动保存覆盖同一文件。
     currentSavePath = abs;
     addRecent(abs);
@@ -313,6 +342,12 @@ function installIpc(): void {
   ipcMain.handle('ape:getRecent', async () => readRecent());
 
   ipcMain.handle('ape:getVersion', async () => app.getVersion());
+
+  /** v3.26.5：设置/清除当前文档密码（null = 清除 → 保存时不加密）。 */
+  ipcMain.handle('ape:setPassword', async (_event, pw: string | null) => {
+    docPassword = typeof pw === 'string' && pw.length > 0 ? pw : null;
+    return { ok: true };
+  });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

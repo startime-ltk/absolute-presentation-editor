@@ -677,7 +677,11 @@ const renderSlide = (slide: Slide, doc: Doc, index: number, options: PrintOption
   const hiddenAttr = slide.hidden === true ? ' data-hidden="true"' : '';
   // v3.23.0：按排练计时自动播放用（runtime 读 data-rehearsal-ms）
   const rehearsalAttr = slide.rehearsalMs !== undefined && slide.rehearsalMs > 0 ? ` data-rehearsal-ms="${slide.rehearsalMs}"` : '';
-  return `<section class="${className}" data-index="${index}"${transAttr}${hiddenAttr}${rehearsalAttr}${styleAttr(style)}>${watermarkHtml}${stage}${masterChromeHtml}${pageNo}</section>`;
+  // v3.26.5：旁白音频（隐藏 audio，runtime 翻页时自动播放/暂停）
+  const narrationHtml = typeof slide.narration === 'string' && slide.narration.length > 0
+    ? `<audio class="ape-narration" data-narration-for="${index}" src="${escapeAttr(slide.narration)}" preload="auto"></audio>`
+    : '';
+  return `<section class="${className}" data-index="${index}"${transAttr}${hiddenAttr}${rehearsalAttr}${styleAttr(style)}>${watermarkHtml}${stage}${masterChromeHtml}${pageNo}${narrationHtml}</section>`;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

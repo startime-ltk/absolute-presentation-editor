@@ -1853,5 +1853,33 @@ export async function runWpsDeep(c) {
     check('W-133 批注面板 → aria-modal + Tab 圈闭在面板内', cmTrap.modal === 'true' && cmTrap.inPanel, cmTrap);
     await c.clickSel('[data-toggle-comments="true"]');
     await sleep(150);
+
+    // ── v3.26.5 录制放映旁白 + 文档加密 ─────────────────────────────────
+    const narDoc2 = docOf([textNode('NAR1', 100, 100, 300, 60, '旁白页')]);
+    narDoc2.slides[0].narration = 'data:audio/webm;base64,AAAA';
+    await c.loadDoc(narDoc2);
+    await sleep(250);
+    const narBack = (await c.getDoc()).slides[0].narration;
+    const narHtml = await c.exportHtml('[data-export="true"]');
+    check('W-134 旁白 narration → 序列化落盘 + 导出 HTML 含 audio.ape-narration',
+      narBack === 'data:audio/webm;base64,AAAA' && narHtml.includes('ape-narration') && narHtml.includes('data-narration-for="0"'), narBack);
+
+    await c.eval(`document.querySelector('[data-ape-present="true"]').click()`);
+    await sleep(800);
+    const narIn = await c.eval(`(() => { const f = document.querySelector('.ape-present-frame'); if (!f || !f.contentDocument) return null; const a = f.contentDocument.querySelector('audio.ape-narration'); return { has: !!a, src: a ? (a.getAttribute('src') || '').slice(0, 30) : null, idx: f.contentDocument.body.getAttribute('data-narration-index') }; })()`);
+    const narBtn = await c.eval(`!!document.querySelector('[data-narrate-toggle="true"]')`);
+    const narHint = await c.eval(`(() => { const e = document.querySelector('[data-present-hint="true"]'); return e ? e.textContent : ''; })()`);
+    check('W-134b 放映 → 当前页旁白 audio 存在 + data-narration-index=0 + 录制旁白按钮/hint 有 N',
+      !!narIn && narIn.has && narIn.idx === '0' && narBtn && narHint.includes('N 录制旁白'), narIn);
+    await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(250);
+
+    const dcMod = await import(new URL('../../src/utils/docCrypto.ts', import.meta.url).href);
+    const encText = await dcMod.encryptApeText('hello世界', 'pw1');
+    const decText = await dcMod.decryptApeText(encText, 'pw1');
+    let badPwText = '';
+    try { await dcMod.decryptApeText(encText, 'wrong'); } catch (e) { badPwText = e && e.message ? e.message : String(e); }
+    check('W-135 文档加密 → AES-GCM 加解密往返 + 错密码报错',
+      dcMod.isEncryptedApeText(encText) && decText === 'hello世界' && badPwText.includes('密码错误'), { len: encText.length, badPwText });
   });
 }

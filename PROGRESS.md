@@ -1647,3 +1647,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 无障碍：CommentsPanel / ComparePanel / NotesPanel / SpellcheckPanel / TopBar 打印面板 / Inspector 母版视图 → useFocusTrap + aria-modal（W-133）
 - 500 页压测：docs/PERF-500.md（loadMs 2239、frames 500、切页 309ms；200 页基准 2036ms）
 - e2e 527/527 全绿；tsc 0 / electron tsc 0
+
+**九十六节 · v3.26.5 功能缺口清欠 第五批（2026-12-25）**
+
+- 录制放映旁白：Slide.narration（data URL，8MB 上限归一）→ renderHTML 隐藏 audio.ape-narration + runtime 翻页自动播/暂停（data-narration-index）；Present N 键/按钮 MediaRecorder 录当前页 → commitNarration 一步撤销；W-134/134b
+- 文档加密：utils/docCrypto.ts（WebCrypto PBKDF2-SHA256 120k + AES-256-GCM，APE-LOCKED-1: 前缀）；主进程 saveFile 按 docPassword 加密写盘、openFile 加密文档返回 encrypted → TopBar DocLockDialog 输密码 loadPath；「文档加密」按钮设置/清除；明文 .ape 完全兼容；W-135（node 24 type-stripping 直接 import TS 验往返+错密码）
+- e2e 530/530 全绿；tsc 0 / electron tsc 0

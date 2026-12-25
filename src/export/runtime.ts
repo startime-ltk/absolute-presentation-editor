@@ -156,6 +156,16 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
           setTimeout(function () { playAnim(el); }, a2 * 8); // 基础错开：每个动画之间 8ms，视觉上「依次出现」
         })(anims[a], a);
       }
+      /* v3.26.5：旁白 —— 当前页有 audio.ape-narration 就从头播，其它页一律暂停 */
+      var narrs = deck.querySelectorAll('audio.ape-narration');
+      for (var nb = 0; nb < narrs.length; nb += 1) {
+        if (narrs[nb].getAttribute('data-narration-for') === String(index)) {
+          try { narrs[nb].currentTime = 0; var np = narrs[nb].play(); if (np && np.catch) np.catch(function () {}); } catch (e) {}
+        } else {
+          try { narrs[nb].pause(); } catch (e) {}
+        }
+      }
+      document.body.setAttribute('data-narration-index', String(index));
     }
     if (hud) hud.textContent = (index + 1) + ' / ' + slides.length;
     scheduleAuto();

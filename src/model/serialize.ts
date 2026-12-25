@@ -625,6 +625,10 @@ const normalizeSlide = (raw: unknown): Slide | null => {
   // GAP3B：排练计时可选；只有正数才写入（0 / 负数 / 非法值当没写，旧文档没有该字段保持 undefined）。
   const rehearsalMs = finiteNum(raw.rehearsalMs);
   if (rehearsalMs !== undefined && rehearsalMs > 0) slide.rehearsalMs = Math.round(rehearsalMs);
+  // v3.26.5：旁白音频可选；只保留非空字符串，长度上限 8MB（防误写巨数据撑爆文件）。
+  if (typeof raw.narration === 'string' && raw.narration.length > 0) {
+    slide.narration = raw.narration.slice(0, 8_000_000);
+  }
   // GAP3D：批注可选数组；只保留 text 非空字符串的条目，空数组不写。
   if (Array.isArray(raw.comments)) {
     const list: SlideComment[] = [];

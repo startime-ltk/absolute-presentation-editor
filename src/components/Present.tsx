@@ -106,6 +106,36 @@ const commitRehearsalMs = (slideId: ID, addMs: number): void => {
   flushSave();
 };
 
+/* ── v3.26.5：录制放映旁白 —— 把录音的 data URL 写回 slide.narration（同 commitRehearsalMs 的写法） ── */
+const commitNarration = (slideId: ID, dataUrl: string): void => {
+  const state = useDocStore.getState();
+  const slide = state.doc.slides.find((s) => s.id === slideId);
+  if (!slide) return;
+  if ((slide.narration ?? '') === dataUrl) return;
+
+  const nextSlide: Slide = { ...slide, narration: dataUrl };
+  const slides = state.doc.slides.map((s) => (s.id === slideId ? nextSlide : s));
+  const doc: Doc = {
+    ...state.doc,
+    meta: { ...state.doc.meta, modified: new Date().toISOString() },
+    slides,
+  };
+
+  const now = Date.now();
+  const mergeKey = `narration:${slideId}`;
+  const { past, lastKey, lastAt } = state.history;
+  const mergeable = mergeKey === lastKey && past.length > 0 && now - lastAt < MERGE_WINDOW_MS;
+  const nextPast = mergeable
+    ? past
+    : [...past, { doc: state.doc, currentSlideId: state.currentSlideId }].slice(-HISTORY_LIMIT);
+
+  useDocStore.setState({
+    doc,
+    history: { past: nextPast, future: [], lastKey: mergeKey, lastAt: now },
+  });
+  flushSave();
+};
+
 /* ── GAP3B：双屏演讲者窗口（window.open 独立窗）────────────────────────────
  * 同源 window.open 可以直接访问 window.opener 的 React state —— 但这里更简单：
  * 主窗口每次状态变化（activeIndex / elapsedMs / slides / rehearsal）直接往新窗
@@ -224,6 +254,14 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
   const slidesRef = useRef(slides);
   const speakerWinRef = useRef<Window | null>(null);
 
+  /* v3.26.5：录制放映旁白（N 键开关；MediaRecorder → data URL → slide.narration） */
+  const [narrating, setNarrating] = useState(false);
+  const [narrateError, setNarrateError] = useState('');
+  const narratingRef = useRef(false);
+  const narrRecRef = useRef<MediaRecorder | null>(null);
+  const narrChunksRef = useRef<Blob[]>([]);
+  const narrStreamRef = useRef<MediaStream | null>(null);
+
   /* ── 原有：Esc / ape-exit 关放映层 ─────────────────────────────────────── */
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -292,6 +330,63 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
     setRehearsal(false);
   };
 
+  /* ── v3.26.5：N 录制本页旁白（MediaRecorder） ─────────────────────────── */
+  const stopNarration = () => {
+    const rec = narrRecRef.current;
+    narratingRef.current = false;
+    setNarrating(false);
+    if (rec && rec.state !== 'inactive') rec.stop();
+  };
+
+  const startNarration = async () => {
+    setNarrateError('');
+    try {
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
+        setNarrateError('当前环境不支持录音');
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      narrStreamRef.current = stream;
+      narrChunksRef.current = [];
+      const rec = new MediaRecorder(stream);
+      narrRecRef.current = rec;
+      const slideId = slidesRef.current[activeIndexRef.current]?.id;
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) narrChunksRef.current.push(e.data);
+      };
+      rec.onstop = () => {
+        try {
+          stream.getTracks().forEach((t) => t.stop());
+        } catch {
+          /* noop */
+        }
+        narrStreamRef.current = null;
+        const chunks = narrChunksRef.current;
+        narrChunksRef.current = [];
+        if (chunks.length === 0 || !slideId) return;
+        const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+        const reader = new FileReader();
+        reader.onload = () => {
+          const url = typeof reader.result === 'string' ? reader.result : '';
+          if (url) commitNarration(slideId, url);
+        };
+        reader.readAsDataURL(blob);
+      };
+      rec.start();
+      narratingRef.current = true;
+      setNarrating(true);
+    } catch (err) {
+      narratingRef.current = false;
+      setNarrating(false);
+      setNarrateError(err instanceof Error ? err.message : '无法开始录音');
+    }
+  };
+
+  const toggleNarration = () => {
+    if (narratingRef.current) stopNarration();
+    else void startNarration();
+  };
+
   const openSpeakerWindow = () => {
     const existing = speakerWinRef.current;
     if (existing && !existing.closed) return; // 重复按 W 不重开
@@ -348,6 +443,11 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
     if (key === 'm' || key === 'M') {
       event.preventDefault();
       setMagnify((v) => !v);
+      return;
+    }
+    if (key === 'n' || key === 'N') {
+      event.preventDefault();
+      toggleNarration();
     }
   };
 
@@ -546,6 +646,7 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
       data-present-mode={speaker ? 'speaker' : 'normal'}
       data-rehearsal={rehearsal ? 'true' : 'false'}
       data-speaker-window-open={speakerWindowOpen ? 'true' : 'false'}
+      data-narrating={narrating ? 'true' : 'false'}
     >
       <iframe
         ref={frameRef}
@@ -590,6 +691,15 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
         <button
           type="button"
           className="ape-present-tool"
+          data-narrate-toggle="true"
+          onClick={toggleNarration}
+          title="录制本页旁白 (N)"
+        >
+          {narrating ? '停止旁白录制 (N)' : '录制旁白 (N)'}
+        </button>
+        <button
+          type="button"
+          className="ape-present-tool"
           data-open-speaker-window="true"
           onClick={openSpeakerWindow}
           title="打开独立的演讲者窗口 (W)"
@@ -597,6 +707,16 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
           演讲者窗口 (W)
         </button>
       </div>
+      {narrating ? (
+        <div className="ape-narrate-bar" data-narrate-bar="true">
+          ● 正在录制本页旁白 · 按 N 停止
+        </div>
+      ) : null}
+      {narrateError ? (
+        <div className="ape-narrate-error" data-narrate-error="true">
+          {narrateError}
+        </div>
+      ) : null}
       {speaker ? (
         <aside className="speaker-panel" data-speaker-panel="true">
           <div className="speaker-head">
@@ -638,7 +758,7 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
         <div data-laser-dot="true" className="ape-laser-dot" style={{ left: laserPos?.x ?? -100, top: laserPos?.y ?? -100 }} aria-hidden="true" />
       ) : null}
       <div className="ape-present-hint" data-present-hint="true">
-        S 演讲者视图 · P 画笔 · L 激光笔 · M 放大镜 · W 演讲者窗口 · R 排练计时 · Esc 退出
+        S 演讲者视图 · P 画笔 · L 激光笔 · M 放大镜 · W 演讲者窗口 · R 排练计时 · N 录制旁白 · Esc 退出
       </div>
     </div>
   );

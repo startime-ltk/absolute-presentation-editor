@@ -211,6 +211,8 @@ export interface Slide {
     | 'wipe' | 'zoom' | 'flip' | 'cube' | 'rotate' | 'blur' | 'split' | 'dissolve' | 'morph';   // v3.5 扩展 + v3.15.0 morph
   section?: string;                // GAP2C：幻灯片段名（可选；相邻同 section 即一节）
   rehearsalMs?: number;            // GAP3B：排练计时（该页排练耗时，毫秒；可选，只有正数才落盘）
+  /** v3.26.5：旁白音频（data URL；放映翻页到该页自动播放）。 */
+  narration?: string;
   comments?: SlideComment[];       // GAP3D：批注 / 评论（可选；旧文档没有该字段照常打开）
   layout?: string;                 // v3.6：本页采用的版式（cover/title-content/...）；可选
   hidden?: boolean;                // v3.17.0：隐藏幻灯片（放映时跳过）

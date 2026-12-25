@@ -24,6 +24,7 @@ import { SHAPE_LIBRARY, SHAPE_LIBRARY_EXT } from './NodeView';
 import FindReplaceDialog from './FindReplaceDialog';
 import FileMenu from './FileMenu';
 import NotesPanel from './NotesPanel';
+import DocLockDialog from './DocLockDialog';
 import { isDesktop } from '../storage/adapter';
 import { setCurrentPath } from '../storage/desktop';
 import {
@@ -147,6 +148,8 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
   const selectedIds = useUiStore((s) => s.selectedIds);
   /** GAP3-P1：备注面板开关（TopBar 本地状态；面板是浮动层）。 */
   const [showNotes, setShowNotes] = useState(false);
+  /** v3.26.5：文档加密对话框（null = 关）。 */
+  const [lockDlg, setLockDlg] = useState<{ mode: 'set' | 'unlock'; path?: string } | null>(null);
 
   const fileRef = useRef<HTMLInputElement | null>(null);
   /** S16：导入 PPTX 的隐藏文件输入。 */
@@ -252,9 +255,14 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
     try {
       const result = await bridge.openFile();
       if (!result) return; // 用户取消，静默
+      if ('encrypted' in result && result.encrypted) {
+        // v3.26.5：加密文档 → 弹密码框，输对了再 loadPath 装载
+        setLockDlg({ mode: 'unlock', path: result.path });
+        return;
+      }
       forceSaveAs.current = false;
       setCurrentPath(result.path);
-      useDocStore.getState().loadDocument(result.doc);
+      if (result.doc) useDocStore.getState().loadDocument(result.doc);
       showNotice(`已打开 ${pathBase(result.path)}`);
     } catch (err) {
       window.alert('打开失败：\n\n' + errText(err));
@@ -983,6 +991,9 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
           </button>
           <button type="button" className="tb-btn" data-ape-save="true" onClick={() => void onSaveApe(false)} title="文件 · 保存 .ape 项目 (Ctrl+S)">
             <IconSave size={16} /> 保存
+          </button>
+          <button type="button" className="tb-btn" data-ape-lock="true" onClick={() => setLockDlg({ mode: 'set' })} title="文件 · 文档加密（设置/清除打开密码）">
+            文档加密
           </button>
           {/* 原生菜单专用触发器：不占可视位置，仍由同一套渲染层逻辑处理 */}
           <button type="button" data-ape-save-as="true" style={{ display: 'none' }} aria-hidden="true" tabIndex={-1} onClick={() => void onSaveApe(true)} />
@@ -1737,6 +1748,20 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
       {showFind ? <FindReplaceDialog /> : null}
       {/* GAP3-P1：备注面板（TopBar 本地开关，fixed 浮层） */}
       {showNotes ? <NotesPanel /> : null}
+      {/* v3.26.5：文档加密对话框 */}
+      {lockDlg ? (
+        <DocLockDialog
+          mode={lockDlg.mode}
+          path={lockDlg.path}
+          onClose={() => setLockDlg(null)}
+          onUnlocked={(doc) => {
+            if (lockDlg.path) setCurrentPath(lockDlg.path);
+            useDocStore.getState().loadDocument(doc);
+            showNotice(`已打开 ${pathBase(lockDlg.path ?? '')}`);
+            setLockDlg(null);
+          }}
+        />
+      ) : null}
       </div>
     </header>
   );

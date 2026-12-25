@@ -15,7 +15,10 @@ const api = {
   saveFile: (doc: Doc, saveAs?: boolean): Promise<{ path: string } | null> =>
     ipcRenderer.invoke('ape:saveFile', doc, saveAs === true),
 
-  loadPath: (p: string): Promise<Doc> => ipcRenderer.invoke('ape:loadPath', p),
+  loadPath: (p: string, password?: string): Promise<Doc> => ipcRenderer.invoke('ape:loadPath', p, password),
+
+  /** v3.26.5：设置/清除当前文档密码（null = 清除）。 */
+  setPassword: (password: string | null): Promise<{ ok: boolean }> => ipcRenderer.invoke('ape:setPassword', password),
 
   getRecent: (): Promise<string[]> => ipcRenderer.invoke('ape:getRecent'),
 
