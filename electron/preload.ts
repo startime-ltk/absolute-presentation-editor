@@ -35,6 +35,14 @@ const api = {
   /** v3.26.6：导出长图（全部页竖向拼一张 PNG）。 */
   exportLongImage: (payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; height: number } | null> =>
     ipcRenderer.invoke('ape:exportLongImage', payload),
+
+  /** v3.26.10：导出 GIF（逐页截帧 → gifenc 编码）。 */
+  exportGif: (payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; count: number } | null> =>
+    ipcRenderer.invoke('ape:exportGif', payload),
+
+  /** v3.26.10：导出视频（WebM，canvas.captureStream + MediaRecorder）。 */
+  exportVideo: (payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; count: number } | null> =>
+    ipcRenderer.invoke('ape:exportVideo', payload),
 };
 
 contextBridge.exposeInMainWorld('ape', api);

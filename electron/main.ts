@@ -8,13 +8,14 @@
  *       写盘用「临时文件 + copyFile 覆盖」（F 盘 rename 覆盖会 EIO，见 PROGRESS 坑 16）。
  */
 
-import { app, BrowserWindow, Menu, dialog, ipcMain, screen, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, nativeImage, screen, shell } from 'electron';
 import type { MenuItemConstructorOptions } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { autoUpdater } from 'electron-updater';
 import { normalizeDoc } from '../src/model/serialize';
 import { decryptApeText, encryptApeText, isEncryptedApeText } from '../src/utils/docCrypto';
+import { encodeGif } from '../src/export/gif';
 import type { Doc } from '../src/model/types';
 
 /** 作者主页（关于对话框里可点击跳转）。 */
@@ -383,6 +384,130 @@ function installIpc(): void {
     const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
     fs.writeFileSync(result.filePath, Buffer.from(b64, 'base64'));
     return { path: result.filePath, height: h * pngs.length };
+  });
+
+  /** v3.26.10：导出 GIF —— 每页 capturePage → nativeImage 位图 → gifenc 编码 → .gif */
+  ipcMain.handle('ape:exportGif', async (_event, payload: { htmls: string[]; w: number; h: number; delayMs?: number }) => {
+    if (mainWindow === null) return null;
+    if (!payload || !Array.isArray(payload.htmls) || payload.htmls.length === 0) return null;
+    const w = Math.max(1, Math.round(payload.w || 1280));
+    const h = Math.max(1, Math.round(payload.h || 720));
+    const frames: Array<{ width: number; height: number; rgba: Uint8Array }> = [];
+    const stamp = Date.now();
+    for (let i = 0; i < payload.htmls.length; i += 1) {
+      const tmp = path.join(app.getPath('temp'), `ape-gif-${stamp}-${i}.html`);
+      fs.writeFileSync(tmp, payload.htmls[i], 'utf8');
+      const win = new BrowserWindow({
+        show: false,
+        width: w,
+        height: h,
+        useContentSize: true,
+        webPreferences: { offscreen: true, nodeIntegration: false, contextIsolation: true, sandbox: true },
+      });
+      try {
+        await win.loadFile(tmp);
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        const shot = await win.webContents.capturePage();
+        const ni = nativeImage.createFromBuffer(shot.toPNG());
+        const sz = ni.getSize();
+        const bmp = ni.toBitmap();
+        const rgba = new Uint8Array(sz.width * sz.height * 4);
+        for (let p = 0; p < sz.width * sz.height; p += 1) {
+          rgba[p * 4] = bmp[p * 4 + 2];
+          rgba[p * 4 + 1] = bmp[p * 4 + 1];
+          rgba[p * 4 + 2] = bmp[p * 4];
+          rgba[p * 4 + 3] = bmp[p * 4 + 3];
+        }
+        frames.push({ width: sz.width, height: sz.height, rgba });
+      } finally {
+        win.destroy();
+        try { fs.unlinkSync(tmp); } catch { /* 临时文件清理失败不影响导出 */ }
+      }
+    }
+    const bytes = encodeGif(frames, payload.delayMs ?? 800);
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: '导出 GIF',
+      defaultPath: path.join(app.getPath('documents'), '动图.gif'),
+      filters: [{ name: 'GIF 动图', extensions: ['gif'] }],
+    });
+    if (result.canceled || !result.filePath) return null;
+    fs.writeFileSync(result.filePath, Buffer.from(bytes));
+    return { path: result.filePath, count: frames.length };
+  });
+
+  /** v3.26.10：导出视频（WebM）—— 截帧后在隐藏窗用 canvas.captureStream + MediaRecorder 录制 */
+  ipcMain.handle('ape:exportVideo', async (_event, payload: { htmls: string[]; w: number; h: number; msPerSlide?: number }) => {
+    if (mainWindow === null) return null;
+    if (!payload || !Array.isArray(payload.htmls) || payload.htmls.length === 0) return null;
+    const w = Math.max(1, Math.round(payload.w || 1280));
+    const h = Math.max(1, Math.round(payload.h || 720));
+    const ms = Math.max(200, Math.round(payload.msPerSlide ?? 1200));
+    const urls: string[] = [];
+    const stamp = Date.now();
+    for (let i = 0; i < payload.htmls.length; i += 1) {
+      const tmp = path.join(app.getPath('temp'), `ape-vid-${stamp}-${i}.html`);
+      fs.writeFileSync(tmp, payload.htmls[i], 'utf8');
+      const win = new BrowserWindow({
+        show: false,
+        width: w,
+        height: h,
+        useContentSize: true,
+        webPreferences: { offscreen: true, nodeIntegration: false, contextIsolation: true, sandbox: true },
+      });
+      try {
+        await win.loadFile(tmp);
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        const shot = await win.webContents.capturePage();
+        urls.push(shot.toDataURL());
+      } finally {
+        win.destroy();
+        try { fs.unlinkSync(tmp); } catch { /* 临时文件清理失败不影响导出 */ }
+      }
+    }
+    const rec = new BrowserWindow({
+      show: false,
+      webPreferences: { offscreen: true, nodeIntegration: false, contextIsolation: true, sandbox: true },
+    });
+    let b64 = '';
+    try {
+      await rec.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent('<html><body></body></html>'));
+      const expr =
+        '(async () => {' +
+        '  const urls = ' + JSON.stringify(urls) + ';' +
+        '  const w = ' + w + ', h = ' + h + ', ms = ' + ms + ';' +
+        '  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;' +
+        '  const g = cv.getContext("2d");' +
+        '  const stream = cv.captureStream(30);' +
+        '  const r = new MediaRecorder(stream, { mimeType: "video/webm" });' +
+        '  const chunks = [];' +
+        '  r.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };' +
+        '  const done = new Promise((res) => { r.onstop = res; });' +
+        '  r.start();' +
+        '  for (let i = 0; i < urls.length; i += 1) {' +
+        '    const img = new Image(); img.src = urls[i]; await img.decode();' +
+        '    g.drawImage(img, 0, 0, w, h);' +
+        '    await new Promise((rr) => setTimeout(rr, ms));' +
+        '  }' +
+        '  r.stop(); await done;' +
+        '  const blob = new Blob(chunks, { type: "video/webm" });' +
+        '  const buf = new Uint8Array(await blob.arrayBuffer());' +
+        '  let s = ""; const CH = 0x8000;' +
+        '  for (let i = 0; i < buf.length; i += CH) s += String.fromCharCode.apply(null, buf.subarray(i, i + CH));' +
+        '  return btoa(s);' +
+        '})()';
+      b64 = (await rec.webContents.executeJavaScript(expr, true)) as string;
+    } finally {
+      rec.destroy();
+    }
+    if (!b64) return null;
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: '导出视频',
+      defaultPath: path.join(app.getPath('documents'), '演示.webm'),
+      filters: [{ name: 'WebM 视频', extensions: ['webm'] }],
+    });
+    if (result.canceled || !result.filePath) return null;
+    fs.writeFileSync(result.filePath, Buffer.from(b64, 'base64'));
+    return { path: result.filePath, count: urls.length };
   });
 
   ipcMain.handle('ape:loadPath', async (_event, p: string, password?: string) => {

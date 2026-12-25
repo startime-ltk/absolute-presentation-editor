@@ -1,3 +1,8 @@
+## v3.26.10（2026-12-25）· 导出 GIF / 视频 / OFD
+
+- 导出 GIF（gifenc）· 导出视频 WebM（captureStream + MediaRecorder）· 导出 OFD（极简 OFD zip）
+- 功能缺口清欠完成
+- e2e 544/544
 ## v3.26.9（2026-12-25）· PPTX 兼容补齐
 
 - 导出 PPTX：切换效果（p:transition）· 隐藏幻灯片（show="0"）· 分节（p14:sectionLst）

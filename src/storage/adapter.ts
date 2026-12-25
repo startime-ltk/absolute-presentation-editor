@@ -28,6 +28,10 @@ export interface ApeBridge {
   exportImages(payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; count: number } | null>;
   /** v3.26.6：导出长图（全部页竖向拼一张 PNG）。 */
   exportLongImage?(payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; height: number } | null>;
+  /** v3.26.10：导出 GIF。 */
+  exportGif?(payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; count: number } | null>;
+  /** v3.26.10：导出视频（WebM）。 */
+  exportVideo?(payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; count: number } | null>;
 }
 
 declare global {

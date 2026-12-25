@@ -1680,3 +1680,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - slide.hidden → p:sld show="0"
 - slide.section → p14:sectionLst（presentation.xml extLst）
 - e2e 541/541 全绿；tsc 0 / electron tsc 0
+
+**一百零一节 · v3.26.10 导出 GIF / 视频 / OFD（2026-12-25）**
+
+- 导出 GIF：src/export/gif.ts（gifenc）→ main ape:exportGif（逐页 capturePage → nativeImage.toBitmap → RGBA → encodeGif）；W-145
+- 导出视频（WebM）：main ape:exportVideo（逐页截帧 dataURL → 隐藏窗 canvas.captureStream + MediaRecorder → base64 → .webm）；W-146
+- 导出 OFD：src/export/ofd.ts（极简 OFD.zip：OFD.xml + Doc_0/Document.xml + Pages/Page_N/{Page,Content}.xml 文本对象）→ FileMenu「导出 OFD」；W-144
+- 依赖：+ gifenc@1.0.3（纯 JS GIF 编码器）
+- e2e 544/544 全绿；tsc 0 / electron tsc 0

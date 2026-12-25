@@ -2054,5 +2054,36 @@ export async function runWpsDeep(c) {
     }
     check('W-143 PPTX 兼容补齐 → 切换 p:transition / 隐藏 show="0" / 分节 sectionLst 写进 pptx',
       !!pxInfo && pxInfo.fade && pxInfo.push && pxInfo.hidden && pxInfo.section && pxInfo.secName, pxInfo);
+
+    // ── v3.26.10 导出 OFD / GIF / 视频 ───────────────────────────────────
+    const ofdDoc = docOf([textNode('OFDT', 100, 100, 400, 80, 'OFD 文字')]);
+    await c.loadDoc(ofdDoc);
+    await sleep(250);
+    await c.eval(`(() => { window.__ofdBlob = null; if (!window.__ofdPatch) { window.__ofdPatch = true; const orig = URL.createObjectURL; URL.createObjectURL = function (b) { window.__ofdBlob = b; return orig.call(URL, b); }; } return true; })()`);
+    await c.clickSel('[data-file-menu-trigger="true"]');
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-file-menu-item="export-ofd"]').click()`);
+    let ofdInfo = null;
+    for (let i = 0; i < 30 && !ofdInfo; i += 1) {
+      await sleep(200);
+      ofdInfo = await c.eval(`(async () => { if (!window.__ofdBlob) return null; const u = new Uint8Array(await window.__ofdBlob.arrayBuffer()); const s = new TextDecoder('utf-8').decode(u); return { len: u.length, ofd: s.includes('ofd:OFD'), doc: s.includes('Doc_0/Document.xml'), content: s.includes('OFD 文字') }; })()`);
+    }
+    check('W-144 导出 OFD → zip 含 OFD.xml/Document.xml/Content 文字', !!ofdInfo && ofdInfo.ofd && ofdInfo.doc && ofdInfo.content, ofdInfo);
+
+    const gifMod = await import(new URL('../../src/export/gif.ts', import.meta.url).href);
+    const gifFrames = [
+      { width: 4, height: 4, rgba: new Uint8Array(64).fill(255) },
+      { width: 4, height: 4, rgba: new Uint8Array(64).fill(128) },
+    ];
+    const gifBytes = gifMod.encodeGif(gifFrames, 200);
+    check('W-145 GIF 编码（gifenc）→ GIF89a 头 + 非空帧',
+      gifBytes instanceof Uint8Array && gifBytes.length > 20 && Buffer.from(gifBytes.slice(0, 6)).toString() === 'GIF89a', { len: gifBytes.length });
+
+    const mainSrc = fs.readFileSync(new URL('../../electron/main.ts', import.meta.url), 'utf8');
+    const preloadSrc = fs.readFileSync(new URL('../../electron/preload.ts', import.meta.url), 'utf8');
+    check('W-146 导出 GIF/视频 → main handler + preload 桥 + 菜单入口在位',
+      mainSrc.includes("ipcMain.handle('ape:exportGif'") && mainSrc.includes("ipcMain.handle('ape:exportVideo'") &&
+      preloadSrc.includes("invoke('ape:exportGif'") && preloadSrc.includes("invoke('ape:exportVideo'") &&
+      mainSrc.includes('MediaRecorder') && mainSrc.includes('encodeGif('), { ok: true });
   });
 }

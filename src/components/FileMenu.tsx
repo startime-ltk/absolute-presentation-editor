@@ -22,6 +22,10 @@ export interface FileMenuProps {
   onExportLongImage?: () => void;
   /** v3.26.8：导出 Word（.docx）。 */
   onExportDocx?: () => void;
+  /** v3.26.10：导出 GIF / 视频 / OFD。 */
+  onExportGif?: () => void;
+  onExportVideo?: () => void;
+  onExportOfd?: () => void;
   onPrint: () => void;
   onShortcutHelp?: () => void;
 }
@@ -71,6 +75,9 @@ export default function FileMenu(props: FileMenuProps) {
   ];
   if (props.onExportPdf) items.push({ k: 'export-pdf', label: '导出 PDF（一键）', fn: props.onExportPdf });
   if (props.onExportDocx) items.push({ k: 'export-docx', label: '导出 Word（.docx）', fn: props.onExportDocx });
+  if (props.onExportGif) items.push({ k: 'export-gif', label: '导出 GIF 动图', fn: props.onExportGif });
+  if (props.onExportVideo) items.push({ k: 'export-video', label: '导出视频（WebM）', fn: props.onExportVideo });
+  if (props.onExportOfd) items.push({ k: 'export-ofd', label: '导出 OFD（.ofd）', fn: props.onExportOfd });
   if (props.onExportImages) items.push({ k: 'export-images', label: '导出图片集（每页 PNG）', fn: props.onExportImages });
   if (props.onExportLongImage) items.push({ k: 'export-long-image', label: '导出长图（全部页拼一张 PNG）', fn: props.onExportLongImage });
   items.push({ k: 'print', label: '打印 / 导出 PDF', fn: props.onPrint });

@@ -21,6 +21,7 @@
     "../src/model/types.ts",
     "../src/model/factory.ts",
     "../src/model/serialize.ts",
-    "../src/utils/id.ts"
+    "../src/utils/id.ts",
+    "../src/types/gifenc.d.ts"
   ]
 }

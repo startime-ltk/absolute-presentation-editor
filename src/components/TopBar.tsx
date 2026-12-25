@@ -20,6 +20,7 @@ import {
 import { printDocHTML } from '../export/print';
 import { exportDocToPptx, pptxFileName } from '../export/pptx';
 import { docxFileName, exportDocToDocx } from '../export/docx';
+import { exportDocToOfd, ofdFileName } from '../export/ofd';
 import { importPptx } from '../import/pptx';
 import { SHAPE_LIBRARY, SHAPE_LIBRARY_EXT } from './NodeView';
 import FindReplaceDialog from './FindReplaceDialog';
@@ -740,6 +741,56 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
     }
   };
 
+  /** v3.26.10：导出 GIF（桌面壳）——逐页截帧 → gifenc 编码。 */
+  const onExportGif = async () => {
+    const bridge = window.ape;
+    if (!bridge || !bridge.exportGif) return;
+    const doc = useDocStore.getState().doc;
+    try {
+      if (fontsUsedBy(doc).length > 0) await loadFontFaceCss(fullCjk);
+      const htmls = doc.slides.map((s) => renderDocHTML({ ...doc, slides: [s] }));
+      const result = await bridge.exportGif({ htmls, w: doc.page.w, h: doc.page.h });
+      if (result) showNotice(`已导出 GIF：${result.count} 帧 → ${result.path}`);
+    } catch (err) {
+      window.alert(`GIF 导出失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  /** v3.26.10：导出视频（WebM，桌面壳）。 */
+  const onExportVideo = async () => {
+    const bridge = window.ape;
+    if (!bridge || !bridge.exportVideo) return;
+    const doc = useDocStore.getState().doc;
+    try {
+      if (fontsUsedBy(doc).length > 0) await loadFontFaceCss(fullCjk);
+      const htmls = doc.slides.map((s) => renderDocHTML({ ...doc, slides: [s] }));
+      const result = await bridge.exportVideo({ htmls, w: doc.page.w, h: doc.page.h });
+      if (result) showNotice(`已导出视频：${result.count} 帧 → ${result.path}`);
+    } catch (err) {
+      window.alert(`视频导出失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  /** v3.26.10：导出 OFD（纯前端，zip 字节 → Blob 下载）。 */
+  const onExportOfd = () => {
+    try {
+      const doc = useDocStore.getState().doc;
+      const bytes = exportDocToOfd(doc);
+      const blob = new Blob([bytes as BlobPart], { type: 'application/ofd' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = ofdFileName(doc);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showNotice(`已导出 OFD ${(bytes.length / 1024).toFixed(1)} KB`);
+    } catch (err) {
+      window.alert('导出 OFD 失败：\n\n' + (err instanceof Error ? err.message : String(err)));
+    }
+  };
+
   /**
    * 导出 PDF = 走浏览器打印（TASK-S10 第 3 节）。
    *
@@ -979,6 +1030,9 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
           onExportPdf={isDesktop() ? () => void onExportPdf() : undefined}
           onExportImages={isDesktop() ? () => void onExportImages() : undefined}
         onExportLongImage={isDesktop() ? () => void onExportLongImage() : undefined}
+        onExportGif={isDesktop() ? () => void onExportGif() : undefined}
+        onExportVideo={isDesktop() ? () => void onExportVideo() : undefined}
+        onExportOfd={() => onExportOfd()}
           onPrint={() => setPrintPanel(true)}
           onShortcutHelp={onShortcutHelp}
         />

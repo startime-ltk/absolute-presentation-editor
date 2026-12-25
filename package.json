@@ -1,7 +1,7 @@
 {
   "name": "absolute-presentation-editor",
   "private": true,
-  "version": "3.26.9",
+  "version": "3.26.10",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
+    "gifenc": "^1.0.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "zustand": "^4.5.5"
