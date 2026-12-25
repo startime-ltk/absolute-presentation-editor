@@ -886,7 +886,18 @@ function TextContent({ node, theme, editing }: { node: TextNode; theme: Theme; e
           <div style={textBoxStyle(node, theme)}>
             {node.runs.map((run, index) => (
               <span key={index} style={runStyle(run, theme)}>
-                {run.t}
+                {run.pinyin && run.pinyin.some((p) => p.length > 0)
+                  ? Array.from(run.t).map((ch, ci) =>
+                      run.pinyin![ci] ? (
+                        <ruby key={ci} data-pinyin="true">
+                          {ch}
+                          <rt style={{ fontSize: '0.45em', fontWeight: 400 }}>{run.pinyin![ci]}</rt>
+                        </ruby>
+                      ) : (
+                        ch
+                      ),
+                    )
+                  : run.t}
               </span>
             ))}
           </div>

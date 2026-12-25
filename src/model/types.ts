@@ -18,6 +18,8 @@ export interface TextRun {
   /** v3.19.0：文字描边颜色与宽度。 */
   stroke?: string;
   strokeWidth?: number;
+  /** v3.26.6：拼音指南 —— 逐字符拼音（与 t 的字符一一对应；空串 = 该字不注音）。 */
+  pinyin?: string[];
 }
 
 export interface BaseNode {
@@ -249,6 +251,21 @@ export interface Doc {
   blocks?: ReusableBlock[];
   /** v3.24.0：自定义放映（从现有页挑出的命名放映组）；可选，旧文档兼容。 */
   customShows?: CustomShow[];
+  /** v3.26.6：修订模式开关（开着时文本编辑自动记修订）。 */
+  trackChanges?: boolean;
+  /** v3.26.6：修订记录（可选，旧文档兼容）。 */
+  revisions?: Revision[];
+}
+
+/** v3.26.6：修订记录（文本替换粒度；接受 = 保留新文本，拒绝 = 回滚旧文本）。 */
+export interface Revision {
+  id: string;
+  slideId: ID;
+  nodeId: ID;
+  runIndex: number;
+  before: string;
+  after: string;
+  created?: string;
 }
 
 /** v3.24.0：自定义放映 —— 名称 + 按顺序引用的 Slide.id 列表。 */

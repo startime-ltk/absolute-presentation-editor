@@ -31,6 +31,10 @@ const api = {
   /** v3.24.0：导出图片集（每页 PNG，存到用户选的目录）。 */
   exportImages: (payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; count: number } | null> =>
     ipcRenderer.invoke('ape:exportImages', payload),
+
+  /** v3.26.6：导出长图（全部页竖向拼一张 PNG）。 */
+  exportLongImage: (payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; height: number } | null> =>
+    ipcRenderer.invoke('ape:exportLongImage', payload),
 };
 
 contextBridge.exposeInMainWorld('ape', api);

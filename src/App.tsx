@@ -11,6 +11,7 @@ import SlideSorter from './components/SlideSorter';
 import SpellcheckPanel from './components/SpellcheckPanel';
 import CommentsPanel from './components/CommentsPanel';
 import ComparePanel from './components/ComparePanel';
+import RevisionsPanel from './components/RevisionsPanel';
 import ShortcutHelpDialog from './components/ShortcutHelpDialog';
 import { flushSave, useDocStore } from './store/docStore';
 import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
@@ -74,6 +75,8 @@ export default function App() {
   const [showComments, setShowComments] = useState(false);
   /** v3.15.0：审阅对比（两页文本与结构差异）。 */
   const [showCompare, setShowCompare] = useState(false);
+  /** v3.26.6：修订面板开关。 */
+  const [showRevisions, setShowRevisions] = useState(false);
   /** 视图模式：normal（普通）/ sorter（幻灯片浏览）/ reading（阅读）。 */
   const [viewMode, setViewMode] = useState<'normal' | 'sorter' | 'reading'>('normal');
   const closeSpellcheck = useCallback(() => setShowSpellcheck(false), []);
@@ -289,6 +292,16 @@ export default function App() {
         <button
           type="button"
           className="ape-status-btn"
+          data-revisions-btn="true"
+          onClick={() => setShowRevisions((v) => !v)}
+          title="修订：记录文本改动，逐条接受/拒绝"
+        >
+          修订
+        </button>
+        <span className="ape-status-dot">·</span>
+        <button
+          type="button"
+          className="ape-status-btn"
           data-toggle-dark-ui="true"
           onClick={toggleDarkUi}
           title="切换编辑器界面暗色主题（不影响文档内容）"
@@ -324,6 +337,7 @@ export default function App() {
       {showShortcutHelp ? <ShortcutHelpDialog onClose={closeShortcutHelp} /> : null}
       {showComments ? <CommentsPanel /> : null}
       {showCompare ? <ComparePanel onClose={() => setShowCompare(false)} /> : null}
+      {showRevisions ? <RevisionsPanel onClose={() => setShowRevisions(false)} /> : null}
       {presentHTML === null ? null : <Present html={presentHTML} startIndex={presentStart} onClose={closePresent} />}
     </div>
   );

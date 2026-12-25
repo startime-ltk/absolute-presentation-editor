@@ -1653,3 +1653,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 录制放映旁白：Slide.narration（data URL，8MB 上限归一）→ renderHTML 隐藏 audio.ape-narration + runtime 翻页自动播/暂停（data-narration-index）；Present N 键/按钮 MediaRecorder 录当前页 → commitNarration 一步撤销；W-134/134b
 - 文档加密：utils/docCrypto.ts（WebCrypto PBKDF2-SHA256 120k + AES-256-GCM，APE-LOCKED-1: 前缀）；主进程 saveFile 按 docPassword 加密写盘、openFile 加密文档返回 encrypted → TopBar DocLockDialog 输密码 loadPath；「文档加密」按钮设置/清除；明文 .ape 完全兼容；W-135（node 24 type-stripping 直接 import TS 验往返+错密码）
 - e2e 530/530 全绿；tsc 0 / electron tsc 0
+
+**九十七节 · v3.26.6 功能缺口清欠 第六批（2026-12-25）**
+
+- 拼音指南：utils/pinyin.ts 常用字表（518 键）→ TextRun.pinyin 逐字数组（serialize 归一）；NodeView / renderHTML 共用 <ruby data-pinyin>字<rt>拼音</rt></ruby>；TextSection「拼音指南：注音/清除」+ 逐字修正输入；W-136
+- 修订模式：Doc.trackChanges + Doc.revisions（Revision[]）；TextEditor 退出编辑时 diff 记 before/after（不进撤销栈）；RevisionsPanel（状态栏「修订」）逐条 接受/拒绝/全部接受；W-137/137b
+- 导出长图：ipcMain 'ape:exportLongImage'（每页 capturePage → 隐藏窗 canvas 竖拼一张 PNG）；preload + adapter 类型 + FileMenu 项 + onExportLongImage；W-138
+- e2e 534/534 全绿；tsc 0 / electron tsc 0

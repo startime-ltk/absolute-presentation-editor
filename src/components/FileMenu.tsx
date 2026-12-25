@@ -18,6 +18,8 @@ export interface FileMenuProps {
   onExportStatic: () => void;
   onExportPdf?: () => void;
   onExportImages?: () => void;
+  /** v3.26.6：导出长图（桌面壳）。 */
+  onExportLongImage?: () => void;
   onPrint: () => void;
   onShortcutHelp?: () => void;
 }
@@ -67,6 +69,7 @@ export default function FileMenu(props: FileMenuProps) {
   ];
   if (props.onExportPdf) items.push({ k: 'export-pdf', label: '导出 PDF（一键）', fn: props.onExportPdf });
   if (props.onExportImages) items.push({ k: 'export-images', label: '导出图片集（每页 PNG）', fn: props.onExportImages });
+  if (props.onExportLongImage) items.push({ k: 'export-long-image', label: '导出长图（全部页拼一张 PNG）', fn: props.onExportLongImage });
   items.push({ k: 'print', label: '打印 / 导出 PDF', fn: props.onPrint });
   if (props.onShortcutHelp) items.push({ k: 'shortcut', label: '快捷键一览', hint: '?', fn: props.onShortcutHelp });
 

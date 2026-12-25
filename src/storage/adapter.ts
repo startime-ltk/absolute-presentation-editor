@@ -26,6 +26,8 @@ export interface ApeBridge {
   exportPdf(html: string): Promise<{ path: string; bytes: number } | null>;
   /** v3.24.0：导出图片集（每页 PNG）。 */
   exportImages(payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; count: number } | null>;
+  /** v3.26.6：导出长图（全部页竖向拼一张 PNG）。 */
+  exportLongImage?(payload: { htmls: string[]; w: number; h: number }): Promise<{ path: string; height: number } | null>;
 }
 
 declare global {

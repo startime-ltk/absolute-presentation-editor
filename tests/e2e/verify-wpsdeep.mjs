@@ -1881,5 +1881,58 @@ export async function runWpsDeep(c) {
     try { await dcMod.decryptApeText(encText, 'wrong'); } catch (e) { badPwText = e && e.message ? e.message : String(e); }
     check('W-135 文档加密 → AES-GCM 加解密往返 + 错密码报错',
       dcMod.isEncryptedApeText(encText) && decText === 'hello世界' && badPwText.includes('密码错误'), { len: encText.length, badPwText });
+
+    // ── v3.26.6 拼音指南 / 修订模式 / 导出长图 ───────────────────────────
+    await c.loadDoc(docOf([textNode('PY1', 100, 100, 400, 80, '绝对演示')]));
+    await sleep(250);
+    const pyC = await centerOf(c, 'PY1');
+    await c.clickAt(pyC.x, pyC.y);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-pinyin-apply="true"]').click()`);
+    await sleep(250);
+    const pyDoc = await c.getDoc();
+    const pyRun = pyDoc.slides[0].nodes[0].runs[0];
+    const pyRuby = await c.eval(`(() => { const rubies = document.querySelectorAll('[data-node-id="PY1"] ruby[data-pinyin]'); if (rubies.length === 0) return null; const rts = Array.from(rubies).map((r) => r.querySelector('rt').textContent); return { n: rubies.length, rts }; })()`);
+    const pyHtml = await c.exportHtml('[data-export="true"]');
+    check('W-136 拼音指南 → pinyin 落盘 + 编辑器 ruby/rt + 导出 HTML 含 ruby',
+      JSON.stringify(pyRun.pinyin) === JSON.stringify(['jué', 'duì', 'yǎn', 'shì']) &&
+      !!pyRuby && pyRuby.n === 4 && pyRuby.rts.join(',') === 'jué,duì,yǎn,shì' &&
+      pyHtml.includes('<ruby data-pinyin="true">'), { py: pyRun.pinyin, pyRuby });
+
+    const revDoc1 = docOf([textNode('REV1', 100, 100, 400, 80, '原文')]);
+    revDoc1.trackChanges = true;
+    await c.loadDoc(revDoc1);
+    await sleep(250);
+    const revC = await centerOf(c, 'REV1');
+    await c.dblclickAt(revC.x, revC.y);
+    await sleep(300);
+    await c.eval(`(() => { const el = document.querySelector('[data-text-editor="true"] [contenteditable]'); if (!el) return false; el.innerText = '改后文本'; el.dispatchEvent(new InputEvent('input', { bubbles: true })); return true; })()`);
+    await sleep(300);
+    await c.key('Escape', 'Escape', 27);
+    await sleep(300);
+    const revDoc2 = await c.getDoc();
+    const rev1 = (revDoc2.revisions ?? [])[0];
+    check('W-137 修订模式 → 编辑退出后记录 before/after',
+      !!rev1 && rev1.before === '原文' && rev1.after === '改后文本' && rev1.nodeId === 'REV1', rev1);
+    await c.clickSel('[data-revisions-btn="true"]');
+    await sleep(250);
+    const revPanel = await c.eval(`({ panel: !!document.querySelector('[data-revisions-panel]'), track: !!document.querySelector('[data-track-toggle="true"].seg--on'), items: document.querySelectorAll('[data-rev-item]').length })`);
+    await c.eval(`document.querySelector('[data-rev-reject]').click()`);
+    await sleep(300);
+    const revDoc3 = await c.getDoc();
+    const revText = revDoc3.slides[0].nodes[0].runs.map((r) => r.t).join('');
+    check('W-137b 修订面板 → 拒绝后文本回滚为原文 + 记录清空',
+      revPanel.panel && revPanel.items >= 1 && revText === '原文' && (revDoc3.revisions ?? []).length === 0, { revPanel, revText });
+    await c.clickSel('[data-revisions-btn="true"]');
+    await sleep(150);
+
+    const longMod = await import(new URL('../../electron/preload.ts', import.meta.url).href).catch(() => null);
+    // 长图 IPC 的端到端在桌面壳；Web e2e 验证渲染层入口链存在（FileMenu 项 + bridge 类型）
+    const longSrc = fs.readFileSync(new URL('../../electron/main.ts', import.meta.url), 'utf8');
+    const longPreload = fs.readFileSync(new URL('../../electron/preload.ts', import.meta.url), 'utf8');
+    const longTop = fs.readFileSync(new URL('../../src/components/TopBar.tsx', import.meta.url), 'utf8');
+    check('W-138 导出长图 → 主进程 handler + preload 桥 + FileMenu 入口全链在位',
+      longSrc.includes("ipcMain.handle('ape:exportLongImage'") && longSrc.includes('cv.height = h * urls.length') &&
+      longPreload.includes("invoke('ape:exportLongImage'") && longTop.includes('onExportLongImage'), { longMod: !!longMod });
   });
 }

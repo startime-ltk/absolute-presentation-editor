@@ -16,7 +16,7 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties, ClipboardEvent, FormEvent, KeyboardEvent } from 'react';
 import type { TextNode, TextRun, Theme } from '../model/types';
-import { useDocStore } from '../store/docStore';
+import { useDocStore, flushSave } from '../store/docStore';
 import { useUiStore } from '../store/uiStore';
 import { runsToText, textBoxStyle, valignToFlex } from './NodeView';
 
@@ -119,6 +119,42 @@ export default function TextEditor({ node, theme }: TextEditorProps) {
   const stopEdit = useUiStore((state) => state.stopEdit);
   const select = useUiStore((state) => state.select);
   const cardPreset = useUiStore((state) => state.cardPreset);
+
+  /* v3.26.6：修订模式 —— 进入编辑时记基线；trackChanges 开着则退出时 diff 出修订记录 */
+  const baselineRef = useRef<string[]>([]);
+  useEffect(() => {
+    baselineRef.current = node.runs.map((r) => r.t);
+    const onCommit = () => {
+      const st = useDocStore.getState();
+      if (!st.doc.trackChanges) return;
+      const slide = st.doc.slides.find((s) => s.nodes.some((n) => n.id === node.id));
+      const cur = slide?.nodes.find((n) => n.id === node.id);
+      if (!slide || !cur || cur.type !== 'text') return;
+      const revs = [...(st.doc.revisions ?? [])];
+      cur.runs.forEach((r, i) => {
+        const before = baselineRef.current[i] ?? '';
+        if (before !== r.t && (before.length > 0 || r.t.length > 0)) {
+          revs.push({
+            id: 'rev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '-' + i,
+            slideId: slide.id,
+            nodeId: node.id,
+            runIndex: i,
+            before,
+            after: r.t,
+            created: new Date().toISOString(),
+          });
+        }
+      });
+      if (revs.length !== (st.doc.revisions ?? []).length) {
+        // 记修订不是文档内容变更：不进撤销栈（同 setCurrentSlide 的口径），直接写 + 落盘
+        useDocStore.setState({ doc: { ...st.doc, revisions: revs.slice(-200) } });
+        flushSave();
+      }
+    };
+    return onCommit;
+    // 只在挂载/卸载跑：基线取进入编辑那一刻；卸载即退出编辑。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 只在挂载时写一次内容，并把光标落到末尾。之后 React 不再碰这个节点的文本。
   useEffect(() => {

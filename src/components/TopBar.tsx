@@ -699,6 +699,21 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
     }
   };
 
+  /** v3.26.6：导出长图（桌面壳）——所有页竖向拼成一张 PNG。 */
+  const onExportLongImage = async () => {
+    const bridge = window.ape;
+    if (!bridge || !bridge.exportLongImage) return;
+    const doc = useDocStore.getState().doc;
+    try {
+      if (fontsUsedBy(doc).length > 0) await loadFontFaceCss(fullCjk);
+      const htmls = doc.slides.map((s) => renderDocHTML({ ...doc, slides: [s] }));
+      const result = await bridge.exportLongImage({ htmls, w: doc.page.w, h: doc.page.h });
+      if (result) showNotice(`已导出长图：${result.height}px 高 → ${result.path}`);
+    } catch (err) {
+      window.alert(`长图导出失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   /**
    * 导出 PDF = 走浏览器打印（TASK-S10 第 3 节）。
    *
@@ -936,6 +951,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
           onExportStatic={() => void onExportStatic()}
           onExportPdf={isDesktop() ? () => void onExportPdf() : undefined}
           onExportImages={isDesktop() ? () => void onExportImages() : undefined}
+        onExportLongImage={isDesktop() ? () => void onExportLongImage() : undefined}
           onPrint={() => setPrintPanel(true)}
           onShortcutHelp={onShortcutHelp}
         />

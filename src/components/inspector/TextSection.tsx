@@ -6,6 +6,7 @@
 import type { TextNode, TextRun, Theme } from '../../model/types';
 import { NumField, resolvePanelColor } from './NumField';
 import { toSimplified, toTraditional } from '../../utils/zhConvert';
+import { pinyinForText } from '../../utils/pinyin';
 
 const ALIGN_OPTIONS: ReadonlyArray<{ value: TextNode['style']['align']; label: string }> = [
   { value: 'left', label: '左' },
@@ -134,6 +135,31 @@ export default function TextSection({ node, theme, onStyle, onRuns }: TextSectio
           转简体
         </button>
       </div>
+      <div className="field-row">
+        <span className="field-label">拼音指南</span>
+        <button type="button" className="seg" data-pinyin-apply="true" onClick={() => mapRuns((r) => ({ ...r, pinyin: pinyinForText(r.t) }))}>
+          注音
+        </button>
+        <button type="button" className="seg" data-pinyin-clear="true" onClick={() => mapRuns((r) => ({ ...r, pinyin: undefined }))}>
+          清除
+        </button>
+      </div>
+      {node.runs.some((r) => r.pinyin && r.pinyin.some((p) => p.length > 0)) ? (
+        <div className="field-row">
+          <span className="field-label">修正</span>
+          <input
+            type="text"
+            className="num-input"
+            data-pinyin-edit="true"
+            placeholder="逐字拼音，空格分隔（空位=不注音）"
+            value={(node.runs[0]?.pinyin ?? []).join(' ')}
+            onChange={(e) => {
+              const parts = e.target.value.split(/\s+/);
+              if (onRuns) onRuns(node.runs.map((r, ri) => (ri === 0 ? { ...r, pinyin: Array.from(r.t).map((_, ci) => parts[ci] ?? '') } : r)));
+            }}
+          />
+        </div>
+      ) : null}
 
       {/* v3.17.0：文本框自动适应 / 内边距 */}
       <div className="field-row" data-text-fit="true">

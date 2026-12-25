@@ -322,7 +322,19 @@ const renderText = (node: TextNode, theme: Theme): string => {
     height: '100%',
   };
   const runs = node.runs
-    .map((run) => `<span${styleAttr(runStyle(run, theme))}>${escapeHtml(run.t)}</span>`)
+    .map((run) => {
+      // v3.26.6：拼音指南 → <ruby>字<rt>拼音</rt></ruby>（与 NodeView 同一套结构）
+      const inner = run.pinyin && run.pinyin.some((p) => p.length > 0)
+        ? Array.from(run.t)
+            .map((ch, ci) =>
+              run.pinyin![ci]
+                ? `<ruby data-pinyin="true">${escapeHtml(ch)}<rt style="font-size:0.45em;font-weight:400">${escapeHtml(run.pinyin![ci])}</rt></ruby>`
+                : escapeHtml(ch),
+            )
+            .join('')
+        : escapeHtml(run.t);
+      return `<span${styleAttr(runStyle(run, theme))}>${inner}</span>`;
+    })
     .join('');
   return `<div${styleAttr(clipLayer)}><div${styleAttr(alignLayer)}><div${styleAttr(
     textBoxStyle(node, theme),

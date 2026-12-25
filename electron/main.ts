@@ -320,6 +320,71 @@ function installIpc(): void {
     return { path: dir, count };
   });
 
+  /** v3.26.6：导出长图 —— 每页渲染 PNG 后竖向拼接（隐藏窗 canvas 合成），存单张 PNG。 */
+  ipcMain.handle('ape:exportLongImage', async (_event, payload: { htmls: string[]; w: number; h: number }) => {
+    if (mainWindow === null) return null;
+    if (!payload || !Array.isArray(payload.htmls) || payload.htmls.length === 0) return null;
+    const w = Math.max(1, Math.round(payload.w || 1280));
+    const h = Math.max(1, Math.round(payload.h || 720));
+    const pngs: string[] = [];
+    const stamp = Date.now();
+    for (let i = 0; i < payload.htmls.length; i += 1) {
+      const tmp = path.join(app.getPath('temp'), `ape-long-${stamp}-${i}.html`);
+      fs.writeFileSync(tmp, payload.htmls[i], 'utf8');
+      const win = new BrowserWindow({
+        show: false,
+        width: w,
+        height: h,
+        useContentSize: true,
+        webPreferences: { offscreen: true, nodeIntegration: false, contextIsolation: true, sandbox: true },
+      });
+      try {
+        await win.loadFile(tmp);
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        const image = await win.webContents.capturePage();
+        pngs.push(image.toDataURL());
+      } finally {
+        win.destroy();
+        try { fs.unlinkSync(tmp); } catch { /* 临时文件清理失败不影响导出 */ }
+      }
+    }
+    // 合成：隐藏窗里用 canvas 把 N 张 dataURL 竖排画到一张，toDataURL 回传。
+    const stitcher = new BrowserWindow({
+      show: false,
+      webPreferences: { offscreen: true, nodeIntegration: false, contextIsolation: true, sandbox: true },
+    });
+    let dataUrl: string;
+    try {
+      await stitcher.loadURL('data:text/html,<html><body></body></html>');
+      const expr = `(async () => {
+        const urls = ${JSON.stringify(pngs)};
+        const w = ${w}, h = ${h};
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h * urls.length;
+        const g = cv.getContext('2d');
+        for (let i = 0; i < urls.length; i += 1) {
+          const img = new Image();
+          img.src = urls[i];
+          await img.decode();
+          g.drawImage(img, 0, i * h, w, h);
+        }
+        return cv.toDataURL('image/png');
+      })()`;
+      dataUrl = (await stitcher.webContents.executeJavaScript(expr, true)) as string;
+    } finally {
+      stitcher.destroy();
+    }
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: '导出长图',
+      defaultPath: path.join(app.getPath('documents'), '长图.png'),
+      filters: [{ name: 'PNG 图片', extensions: ['png'] }],
+    });
+    if (result.canceled || !result.filePath) return null;
+    const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+    fs.writeFileSync(result.filePath, Buffer.from(b64, 'base64'));
+    return { path: result.filePath, height: h * pngs.length };
+  });
+
   ipcMain.handle('ape:loadPath', async (_event, p: string, password?: string) => {
     const abs = validateApePath(p);
     const text = fs.readFileSync(abs, 'utf8');

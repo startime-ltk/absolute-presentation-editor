@@ -22,6 +22,7 @@ import type {
   MediaNode,
   Node,
   ReusableBlock,
+  Revision,
   ShapeNode,
   Slide,
   SlideComment,
@@ -180,6 +181,13 @@ const normalizeRun = (raw: unknown): TextRun => {
     run.stroke = src.stroke.trim().slice(0, 40);
     const sw = finiteNum(src.strokeWidth);
     if (sw !== undefined) run.strokeWidth = Math.max(0, Math.min(8, sw));
+  }
+  // v3.26.6：拼音指南（逐字符对齐；长度不符按字符数截断/补齐）
+  if (Array.isArray(src.pinyin) && src.pinyin.length > 0) {
+    const rawPy = src.pinyin as unknown[];
+    const chars = Array.from(run.t);
+    const py = chars.map((_, i) => (typeof rawPy[i] === 'string' ? (rawPy[i] as string).slice(0, 12) : ''));
+    if (py.some((s) => s.length > 0)) run.pinyin = py;
   }
   return run;
 };
@@ -806,6 +814,31 @@ export const normalizeDoc = (raw: unknown): Doc => {
   if (blocks !== undefined) doc.blocks = blocks;
   const customShows = normalizeCustomShows(src.customShows, new Set(doc.slides.map((s) => s.id)));
   if (customShows !== undefined) doc.customShows = customShows;
+  // v3.26.6：修订模式 + 修订记录（slideId/nodeId 必须真实存在；最多 200 条）
+  if (src.trackChanges === true) doc.trackChanges = true;
+  if (Array.isArray(src.revisions)) {
+    const revs: Revision[] = [];
+    for (const item of src.revisions.slice(0, 200)) {
+      if (!isObj(item)) continue;
+      const slideId = str(item.slideId, '');
+      const nodeId = str(item.nodeId, '');
+      const slide = doc.slides.find((s) => s.id === slideId);
+      if (!slide || !slide.nodes.some((n) => n.id === nodeId)) continue;
+      const ri = finiteNum(item.runIndex);
+      if (ri === undefined || ri < 0) continue;
+      const rev: Revision = {
+        id: str(item.id, '') || uid('rev'),
+        slideId,
+        nodeId,
+        runIndex: Math.round(ri),
+        before: str(item.before, ''),
+        after: str(item.after, ''),
+      };
+      if (typeof item.created === 'string' && item.created.length > 0) rev.created = item.created;
+      revs.push(rev);
+    }
+    if (revs.length > 0) doc.revisions = revs;
+  }
   return doc;
 };
 
