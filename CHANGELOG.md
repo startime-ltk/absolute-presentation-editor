@@ -1,3 +1,7 @@
+## v3.26.9（2026-12-25）· PPTX 兼容补齐
+
+- 导出 PPTX：切换效果（p:transition）· 隐藏幻灯片（show="0"）· 分节（p14:sectionLst）
+- e2e 541/541
 ## v3.26.8（2026-12-25）· 功能缺口清欠 第八批
 
 - 导出 Word（.docx，wordprocessingml + buildZip）

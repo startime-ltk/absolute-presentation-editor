@@ -2030,5 +2030,29 @@ export async function runWpsDeep(c) {
     const cutPix = await c.eval(`(async () => { const img = new Image(); img.src = ${JSON.stringify(cutSrc2)}; await img.decode(); const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const a = g.getImageData(1, 1, 1, 1).data; const b = g.getImageData(30, 30, 1, 1).data; return { corner: [a[0], a[1], a[2], a[3]], center: [b[0], b[1], b[2], b[3]] }; })()`);
     check('W-142 抠图（去背景）→ 四角白底变透明（alpha 0）+ 中心红色保留',
       !!cutPix && cutPix.corner[3] === 0 && cutPix.center[3] === 255 && cutPix.center[0] > 150 && cutPix.center[1] < 100, cutPix);
+
+    // ── v3.26.9 PPTX 兼容补齐 ────────────────────────────────────────────
+    const pxDoc = docOfSlides([
+      slide('PX1', [textNode('PXT1', 100, 100, 300, 60, '一')]),
+      slide('PX2', [textNode('PXT2', 100, 100, 300, 60, '二')]),
+      slide('PX3', [textNode('PXT3', 100, 100, 300, 60, '三')]),
+    ]);
+    pxDoc.slides[0].transition = 'fade';
+    pxDoc.slides[0].section = '引言';
+    pxDoc.slides[1].transition = 'slide';
+    pxDoc.slides[1].section = '引言';
+    pxDoc.slides[1].hidden = true;
+    pxDoc.slides[2].section = '正文';
+    await c.loadDoc(pxDoc);
+    await sleep(250);
+    await c.eval(`(() => { window.__pxBlob = null; if (!window.__pxPatch) { window.__pxPatch = true; const orig = URL.createObjectURL; URL.createObjectURL = function (b) { window.__pxBlob = b; return orig.call(URL, b); }; } return true; })()`);
+    await c.clickSel('[data-export-pptx="true"]');
+    let pxInfo = null;
+    for (let i = 0; i < 60 && !pxInfo; i += 1) {
+      await sleep(200);
+      pxInfo = await c.eval(`(async () => { if (!window.__pxBlob) return null; const u = new Uint8Array(await window.__pxBlob.arrayBuffer()); const s = new TextDecoder('utf-8').decode(u); return { len: u.length, fade: s.includes('<p:fade/>'), push: s.includes('<p:push'), hidden: s.includes('show="0"'), section: s.includes('p14:sectionLst'), secName: s.includes('引言') }; })()`);
+    }
+    check('W-143 PPTX 兼容补齐 → 切换 p:transition / 隐藏 show="0" / 分节 sectionLst 写进 pptx',
+      !!pxInfo && pxInfo.fade && pxInfo.push && pxInfo.hidden && pxInfo.section && pxInfo.secName, pxInfo);
   });
 }

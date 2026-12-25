@@ -879,13 +879,29 @@ const slideTimingXml = (ctx: SlideCtx): string => {
     `<p:childTnLst>${parts.join('')}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
 };
 
+/** v3.26.9：PPTX 兼容补齐 —— 切换效果映射到 p:transition / p:push / p:wipe 等原生节点。 */
+const transitionXml = (slide: Slide): string => {
+  const t = slide.transition;
+  if (!t) return '';
+  let inner = '<p:fade/>';
+  if (t === 'slide') inner = '<p:push dir="l"/>';
+  else if (t === 'wipe') inner = '<p:wipe dir="l"/>';
+  else if (t === 'zoom') inner = '<p:zoom/>';
+  else if (t === 'dissolve') inner = '<p:dissolve/>';
+  else if (t === 'split') inner = '<p:split orient="vert" dir="out"/>';
+  return `<p:transition spd="med">${inner}</p:transition>`;
+};
+
 const slideXml = (slide: Slide, doc: Doc, ctx: SlideCtx): string => {
   const bg = slide.bg
     ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${colorHex(slide.bg, doc)}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>`
     : '';
-  return xmlDecl + `<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" xmlns:p14="${NS_P14}">` +
+  // v3.26.9：隐藏幻灯片 → show="0"；切换效果 → p:transition
+  const showAttr = slide.hidden === true ? ' show="0"' : '';
+  return xmlDecl + `<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" xmlns:p14="${NS_P14}"${showAttr}>` +
     `<p:cSld name="${esc('APESLIDE:' + slide.id)}">${bg}${slideSpTree(slide, ctx)}</p:cSld>` +
     '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>' +
+    transitionXml(slide) +
     slideTimingXml(ctx) + '</p:sld>';
 };
 
@@ -940,12 +956,31 @@ const presentationXml = (doc: Doc): string => {
   const notesMasterIdLst = hasNotes
     ? `<p:notesMasterIdLst><p:notesMasterId r:id="rId${doc.slides.length + 3}"/></p:notesMasterIdLst>`
     : '';
+  // v3.26.9：分节 → p14:sectionLst（按 section 名连续分组；无节则不写）
+  let sectionLst = '';
+  if (doc.slides.some((s) => typeof s.section === 'string' && s.section.length > 0)) {
+    const groups: Array<{ name: string; ids: number[] }> = [];
+    doc.slides.forEach((s, i) => {
+      const name = typeof s.section === 'string' && s.section.length > 0 ? s.section : '默认节';
+      const last = groups[groups.length - 1];
+      if (last && last.name === name) last.ids.push(256 + i);
+      else groups.push({ name, ids: [256 + i] });
+    });
+    const xml = groups
+      .map((g, gi) =>
+        `<p14:section name="${esc(g.name)}" id="{${String(10000000 + gi).padStart(8, '0')}-0000-0000-0000-000000000000}"><p14:sldIdLst>` +
+        g.ids.map((id) => `<p14:sldId id="${id}"/>`).join('') +
+        '</p14:sldIdLst></p14:section>')
+      .join('');
+    sectionLst = `<p:extLst><p:ext uri="{521415D9-36F7-43E2-AB2F-B90AF26B5E84}"><p14:sectionLst xmlns:p14="${NS_P14}">${xml}</p14:sectionLst></p:ext></p:extLst>`;
+  }
   return xmlDecl + `<p:presentation xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" saveSubsetFonts="1">` +
     '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>' +
     notesMasterIdLst +
     `<p:sldIdLst>${sldIds}</p:sldIdLst>` +
     `<p:sldSz cx="${emu(doc.page.w)}" cy="${emu(doc.page.h)}"/>` +
-    '<p:notesSz cx="6858000" cy="9144000"/></p:presentation>';
+    '<p:notesSz cx="6858000" cy="9144000"/>' +
+    sectionLst + '</p:presentation>';
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

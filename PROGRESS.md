@@ -1673,3 +1673,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 导出 Word（.docx）：src/export/docx.ts（极简 wordprocessingml：每页文字→段落 + 分页符，buildZip）→ FileMenu「导出 Word（.docx）」；W-141
 - 抠图（去背景）：ImageSection「抠图」四边泛洪（与四角颜色相近的像素 alpha=0，tol 40）→ onPatch src；W-142
 - e2e 540/540 全绿；tsc 0 / electron tsc 0
+
+**一百节 · v3.26.9 PPTX 兼容补齐（2026-12-25）**
+
+- slide transition → p:transition（fade/push/wipe/zoom/dissolve/split）
+- slide.hidden → p:sld show="0"
+- slide.section → p14:sectionLst（presentation.xml extLst）
+- e2e 541/541 全绿；tsc 0 / electron tsc 0
