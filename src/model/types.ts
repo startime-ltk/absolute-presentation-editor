@@ -255,6 +255,17 @@ export interface Doc {
   trackChanges?: boolean;
   /** v3.26.6：修订记录（可选，旧文档兼容）。 */
   revisions?: Revision[];
+  /** v3.26.7：讲义母版（打印讲义页的 页眉 / 页脚 / 页码）。 */
+  handoutMaster?: PrintMaster;
+  /** v3.26.7：备注母版（备注页的 页眉 / 页脚 / 页码）。 */
+  notesMaster?: PrintMaster;
+}
+
+/** v3.26.7：讲义 / 备注母版设置（都是可选字符串，空 = 用默认）。 */
+export interface PrintMaster {
+  header?: string;
+  footer?: string;
+  pageNumber?: boolean;
 }
 
 /** v3.26.6：修订记录（文本替换粒度；接受 = 保留新文本，拒绝 = 回滚旧文本）。 */

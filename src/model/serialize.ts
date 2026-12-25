@@ -21,6 +21,7 @@ import type {
   LineNode,
   MediaNode,
   Node,
+  PrintMaster,
   ReusableBlock,
   Revision,
   ShapeNode,
@@ -839,6 +840,19 @@ export const normalizeDoc = (raw: unknown): Doc => {
     }
     if (revs.length > 0) doc.revisions = revs;
   }
+  // v3.26.7：讲义 / 备注母版
+  const normPrintMaster = (raw: unknown): PrintMaster | undefined => {
+    if (!isObj(raw)) return undefined;
+    const m: PrintMaster = {};
+    if (typeof raw.header === 'string' && raw.header.length > 0) m.header = raw.header.slice(0, 200);
+    if (typeof raw.footer === 'string' && raw.footer.length > 0) m.footer = raw.footer.slice(0, 200);
+    if (raw.pageNumber === true) m.pageNumber = true;
+    return Object.keys(m).length > 0 ? m : undefined;
+  };
+  const hm = normPrintMaster(src.handoutMaster);
+  if (hm !== undefined) doc.handoutMaster = hm;
+  const nm = normPrintMaster(src.notesMaster);
+  if (nm !== undefined) doc.notesMaster = nm;
   return doc;
 };
 

@@ -1660,3 +1660,10 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 修订模式：Doc.trackChanges + Doc.revisions（Revision[]）；TextEditor 退出编辑时 diff 记 before/after（不进撤销栈）；RevisionsPanel（状态栏「修订」）逐条 接受/拒绝/全部接受；W-137/137b
 - 导出长图：ipcMain 'ape:exportLongImage'（每页 capturePage → 隐藏窗 canvas 竖拼一张 PNG）；preload + adapter 类型 + FileMenu 项 + onExportLongImage；W-138
 - e2e 534/534 全绿；tsc 0 / electron tsc 0
+
+**九十八节 · v3.26.7 功能缺口清欠 第七批（2026-12-25）**
+
+- 讲义/备注母版：Doc.handoutMaster / notesMaster（PrintMaster: header/footer/pageNumber）→ renderHandoutHTML 每张讲义页 页眉/页脚/页码；renderDocHTML notesPages 页眉/页脚/页码；Inspector「更多工具→讲义/备注母版」UI；W-139/139b/139c
+- 多标签窗口：store/tabsStore.ts（DocTab 快照 + 切换/新建/关闭 + flushSave）→ DocTabs 组件嵌 TopBar .ape-tabbar 行内（不增高）；W-140
+- 布局修复：DocTabs 初版放 App 顶层 +28px 挤出 Inspector 按钮 → 移入 TopBar 行内解决 G3-7 / GAP2B-15/16 回归
+- e2e 538/538 全绿；tsc 0 / electron tsc 0

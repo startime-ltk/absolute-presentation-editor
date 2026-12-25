@@ -2275,3 +2275,13 @@ html[data-ui-theme='dark'] .thumbs-ctx-menu { background: var(--paper-2); }
 /* v3.26.5：录制旁白提示条 */
 .ape-narrate-bar { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); background: #7f1d1d; color: #fff; border-radius: 999px; padding: 6px 16px; font-size: 13px; z-index: 9998; pointer-events: none; }
 .ape-narrate-error { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); background: #3f3f46; color: #fde68a; border-radius: 6px; padding: 6px 14px; font-size: 12px; z-index: 9998; }
+
+/* v3.26.7：多标签窗口 —— 文档标签栏（嵌在 TopBar 的 ape-tabbar 行内） */
+.ape-multitabs { display: flex; align-items: center; gap: 2px; margin-left: 6px; overflow: hidden; max-width: 40vw; }
+.ape-multitab-item { display: flex; align-items: center; gap: 4px; max-width: 160px; height: 24px; padding: 0 6px; border: 1px solid #cfcac0; border-radius: 3px; font-size: 11px; color: #555; cursor: pointer; background: #f4f2ec; white-space: nowrap; }
+.ape-multitab-item--on { background: #fff; color: #111; top: 0; border-color: var(--accent); font-weight: 600; }
+.ape-multitab-title { overflow: hidden; text-overflow: ellipsis; }
+.ape-multitab-close { border: none; background: transparent; cursor: pointer; font-size: 12px; line-height: 1; padding: 0 1px; color: #888; }
+.ape-multitab-close:hover { color: #d33; }
+.ape-multitab-new { border: 1px dashed #b5b0a5; background: transparent; border-radius: 3px; font-size: 11px; height: 24px; padding: 0 6px; cursor: pointer; color: #555; }
+.ape-multitab-new:hover { border-color: var(--accent); color: var(--accent); }

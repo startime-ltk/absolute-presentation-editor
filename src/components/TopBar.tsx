@@ -25,6 +25,7 @@ import FindReplaceDialog from './FindReplaceDialog';
 import FileMenu from './FileMenu';
 import NotesPanel from './NotesPanel';
 import DocLockDialog from './DocLockDialog';
+import DocTabs from './DocTabs';
 import { isDesktop } from '../storage/adapter';
 import { setCurrentPath } from '../storage/desktop';
 import {
@@ -980,6 +981,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
         >
           <IconPlus size={15} />
         </button>
+        <DocTabs />
       </div>
       {/* APE 工具条第二层：菜单标签行（点击切换功能区显示；「开始」= 全部） */}
       <div className="ape-menubar" role="tablist" aria-label="功能区菜单">

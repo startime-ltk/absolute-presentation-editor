@@ -1934,5 +1934,68 @@ export async function runWpsDeep(c) {
     check('W-138 导出长图 → 主进程 handler + preload 桥 + FileMenu 入口全链在位',
       longSrc.includes("ipcMain.handle('ape:exportLongImage'") && longSrc.includes('cv.height = h * urls.length') &&
       longPreload.includes("invoke('ape:exportLongImage'") && longTop.includes('onExportLongImage'), { longMod: !!longMod });
+
+    // ── v3.26.7 讲义/备注母版 + 多标签窗口 ──────────────────────────────
+    const pmDoc = docOfSlides([
+      slide('PM0', [textNode('PMT0', 100, 100, 300, 60, '一页')]),
+      slide('PM1', [textNode('PMT1', 100, 100, 300, 60, '二页')]),
+    ]);
+    pmDoc.handoutMaster = { header: '讲义页眉示例', footer: '讲义页脚示例', pageNumber: true };
+    pmDoc.notesMaster = { header: '备注页眉示例', footer: '备注页脚示例', pageNumber: true };
+    await c.loadDoc(pmDoc);
+    await sleep(250);
+    const hmInput = await c.eval(`(() => { const el = document.querySelector('[data-handout-master-header-input="true"]'); if (!el) return false; const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, '讲义页眉示例2'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await sleep(250);
+    const pmAfter = await c.getDoc();
+    check('W-139 讲义/备注母版 UI → 改讲义页眉落盘 handoutMaster.header', hmInput && pmAfter.handoutMaster && pmAfter.handoutMaster.header === '讲义页眉示例2', pmAfter.handoutMaster);
+
+    await c.clickSel('[data-print-open="true"]');
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-print-handout="6"]').click()`);
+    await sleep(120);
+    await c.eval(`(() => { window.__printFrames = []; window.__printObs = new MutationObserver((muts) => { for (const mu of muts) for (const n of mu.addedNodes) { if (n && n.tagName === 'IFRAME' && n.hasAttribute('data-ape-print-frame')) { window.__printFrames.push(n); try { n.contentWindow.print = () => {}; } catch (e) {} } } }); window.__printObs.observe(document.body, { childList: true }); return true; })()`);
+    await c.eval(`document.querySelector('[data-print-start="true"]').click()`);
+    let pmHand = null;
+    for (let i = 0; i < 60 && !pmHand; i += 1) {
+      await sleep(200);
+      pmHand = await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (!f || !f.contentDocument) return null; const t = f.contentDocument.body.innerText || ''; return { hasHead: t.includes('讲义页眉示例2'), hasFoot: t.includes('讲义页脚示例'), hasPage: t.includes('1 / 1'), text: t.slice(0, 80) }; })()`);
+    }
+    check('W-139b 讲义打印 → 讲义母版 页眉/页脚/页码 出现在 handout 页', !!pmHand && pmHand.hasHead && pmHand.hasFoot && pmHand.hasPage, pmHand);
+    await sleep(300);
+    await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (f && f.contentWindow) f.contentWindow.dispatchEvent(new Event('afterprint')); return true; })()`);
+    await sleep(250);
+
+    await c.clickSel('[data-print-open="true"]');
+    await sleep(200);
+    await c.eval(`document.querySelector('[data-print-handout="0"]').click()`);
+    await sleep(120);
+    await c.eval(`document.querySelector('[data-print-notes="on"]').click()`);
+    await sleep(120);
+    await c.eval(`window.__printFrames = []`);
+    await c.eval(`document.querySelector('[data-print-start="true"]').click()`);
+    let pmNotes = null;
+    for (let i = 0; i < 60 && !pmNotes; i += 1) {
+      await sleep(200);
+      pmNotes = await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (!f || !f.contentDocument) return null; const ns = f.contentDocument.querySelectorAll('.ape-notes-page'); if (!ns.length) return null; const t = ns[0].innerText || ''; return { hasHead: t.includes('备注页眉示例'), hasFoot: t.includes('备注页脚示例') }; })()`);
+    }
+    check('W-139c 备注页打印 → 备注母版 页眉/页脚 出现在 notes page', !!pmNotes && pmNotes.hasHead && pmNotes.hasFoot, pmNotes);
+    await sleep(300);
+    await c.eval(`(() => { const f = (window.__printFrames || [])[0]; if (f && f.contentWindow) f.contentWindow.dispatchEvent(new Event('afterprint')); return true; })()`);
+    await sleep(250);
+
+    await c.loadDoc(docOf([textNode('TABC', 100, 100, 300, 60, '标签一内容')]));
+    await sleep(400);
+    const tab0 = await c.eval(`document.querySelectorAll('[data-doc-tab]').length`);
+    await c.clickSel('[data-doc-tab-new="true"]');
+    await sleep(400);
+    const tab1 = await c.eval(`document.querySelectorAll('[data-doc-tab]').length`);
+    const newTabDoc = await c.getDoc();
+    await c.eval(`document.querySelectorAll('[data-doc-tab]')[0].click()`);
+    await sleep(400);
+    const backDoc = await c.getDoc();
+    check('W-140 多标签窗口 → 新标签建空白文档，点回旧标签恢复原文档',
+      tab0 === 1 && tab1 === 2 && newTabDoc.slides[0].nodes.length === 0 &&
+      backDoc.slides[0].nodes.length > 0 && backDoc.slides[0].nodes[0].runs[0].t === '标签一内容',
+      { tab0, tab1, newNodes: newTabDoc.slides[0].nodes.length, backText: backDoc.slides[0].nodes[0]?.runs?.[0]?.t });
   });
 }

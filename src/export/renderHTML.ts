@@ -793,7 +793,16 @@ export const renderDocHTML = (doc: Doc, options: PrintOptions = DEFAULT_PRINT_OP
           .map((slide, i) => {
             const notesText = slide.notes ?? '';
             const fs = notesPageFontSize(notesText, npW, npH);
-            return `\n<section class="ape-notes-page" data-notes-page="${i}" style="page-break-before:always;break-before:page;box-sizing:border-box;width:${npW}px;height:${npH}px;padding:48px 64px;font-size:${fs}px;line-height:1.6;overflow:hidden"><div style="font-size:16px;color:#666;margin-bottom:12px">第 ${i + 1} 页 · 演讲者备注</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(notesText) || '（无备注）'}</div></section>`;
+            // v3.26.7：备注母版 —— 页眉 / 页脚 / 页码（默认页眉沿用「第 N 页 · 演讲者备注」）
+            const nm = doc.notesMaster ?? {};
+            const nHeader = nm.header && nm.header.length > 0 ? nm.header : `第 ${i + 1} 页 · 演讲者备注`;
+            const nFooter = nm.footer
+              ? `<div data-notes-master-footer="true" style="position:absolute;left:64px;bottom:20px;font-size:12px;color:#666">${escapeHtml(nm.footer)}</div>`
+              : '';
+            const nPageNo = nm.pageNumber === true
+              ? `<div data-notes-master-pagenumber="true" style="position:absolute;right:64px;bottom:20px;font-size:12px;color:#666">${i + 1} / ${doc.slides.length}</div>`
+              : '';
+            return `\n<section class="ape-notes-page" data-notes-page="${i}" style="page-break-before:always;break-before:page;box-sizing:border-box;width:${npW}px;height:${npH}px;padding:48px 64px;font-size:${fs}px;line-height:1.6;overflow:hidden"><div data-notes-master-header="true" style="font-size:16px;color:#666;margin-bottom:12px">${escapeHtml(nHeader)}</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(notesText) || '（无备注）'}</div>${nFooter}${nPageNo}</section>`;
           })
           .join('')
       : '';
@@ -957,6 +966,14 @@ export const renderHandoutHTML = (doc: Doc, perPage: 2 | 3 | 6): string => {
   const scale = Math.round(Math.min(cellW / doc.page.w, cellH / doc.page.h) * 1e6) / 1e6;
   const total = doc.slides.length;
   const pageCount = Math.max(1, Math.ceil(total / perPage));
+  // v3.26.7：讲义母版 —— 页眉 / 页脚 / 页码
+  const hm = doc.handoutMaster ?? {};
+  const hmHeader = hm.header
+    ? `<div data-handout-master-header="true" style="position:absolute;left:0;right:0;top:2px;text-align:center;font-size:11px;color:#666">${escapeHtml(hm.header)}</div>`
+    : '';
+  const hmFooter = hm.footer
+    ? `<div data-handout-master-footer="true" style="position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:11px;color:#666">${escapeHtml(hm.footer)}</div>`
+    : '';
   const pages: string[] = [];
   for (let p = 0; p < pageCount; p += 1) {
     const chunk = doc.slides.slice(p * perPage, p * perPage + perPage);
@@ -965,7 +982,10 @@ export const renderHandoutHTML = (doc: Doc, perPage: 2 | 3 | 6): string => {
       const slideHtml = renderSlide(s, doc, idx, DEFAULT_PRINT_OPTIONS, total);
       return `<div class="ape-handout-cell" style="width:${cellW}px;height:${cellH}px"><div class="ape-handout-scale" style="width:${doc.page.w}px;height:${doc.page.h}px;transform:scale(${scale})">${slideHtml}</div></div>`;
     }).join('');
-    pages.push(`<section class="ape-handout-page" data-handout-page="${p}" style="width:${AW}px;height:${AH}px;padding:${PAD}px;display:grid;grid-template-columns:repeat(${cols},${cellW}px);grid-auto-rows:${cellH}px;gap:${GAP}px;box-sizing:border-box;page-break-after:always;break-after:page;position:relative">${cells}</section>`);
+    const hmPageNo = hm.pageNumber === true
+      ? `<div data-handout-master-pagenumber="true" style="position:absolute;right:24px;bottom:2px;font-size:11px;color:#666">${p + 1} / ${pageCount}</div>`
+      : '';
+    pages.push(`<section class="ape-handout-page" data-handout-page="${p}" style="width:${AW}px;height:${AH}px;padding:${PAD}px;display:grid;grid-template-columns:repeat(${cols},${cellW}px);grid-auto-rows:${cellH}px;gap:${GAP}px;box-sizing:border-box;page-break-after:always;break-after:page;position:relative">${cells}${hmHeader}${hmFooter}${hmPageNo}</section>`);
   }
   const css = `
   html, body { margin:0; padding:0; background:#fff; }

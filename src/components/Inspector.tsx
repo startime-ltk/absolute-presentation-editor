@@ -277,6 +277,20 @@ export default function Inspector() {
     setCurrentSlide(current.id);
   };
 
+  /** v3.26.7：改讲义 / 备注母版（页眉 / 页脚 / 页码）—— 整文档替换一步撤销。 */
+  const setPrintMaster = (kind: 'handout' | 'notes', patch: { header?: string; footer?: string; pageNumber?: boolean }): void => {
+    const st = useDocStore.getState();
+    const cur = st.doc.slides.find((s) => s.id === st.currentSlideId);
+    const key = kind === 'handout' ? 'handoutMaster' : 'notesMaster';
+    const prev = { ...(st.doc[key] ?? {}) } as { header?: string; footer?: string; pageNumber?: boolean };
+    const next = { ...prev, ...patch };
+    if (next.header === '') delete next.header;
+    if (next.footer === '') delete next.footer;
+    const doc = { ...st.doc, meta: { ...st.doc.meta, modified: new Date().toISOString() }, [key]: next } as typeof st.doc;
+    replaceDoc(doc);
+    if (cur) setCurrentSlide(cur.id);
+  };
+
   /** v3.26.0：自定义放映 —— 整文档替换（一步撤销），保存后恢复当前页。 */
   const setCustomShows = (list: CustomShow[]): void => {
     const st = useDocStore.getState();
@@ -840,6 +854,34 @@ export default function Inspector() {
             <button type="button" className="anim-pane-clear" data-bg-clear="true" onClick={() => setSlideBg({ bgGradient: undefined, bgImage: undefined })}>
               清除背景
             </button>
+          </details>
+          {/* v3.26.7：讲义 / 备注母版 */}
+          <details className="anim-ext-details" data-print-master="true">
+            <summary className="insp-title">讲义 / 备注母版</summary>
+            <div className="field-row">
+              <span className="field-label">讲义页眉</span>
+              <input className="num-input" data-handout-master-header-input="true" value={docForStats.handoutMaster?.header ?? ''} onChange={(e) => setPrintMaster('handout', { header: e.target.value })} />
+            </div>
+            <div className="field-row">
+              <span className="field-label">讲义页脚</span>
+              <input className="num-input" data-handout-master-footer-input="true" value={docForStats.handoutMaster?.footer ?? ''} onChange={(e) => setPrintMaster('handout', { footer: e.target.value })} />
+            </div>
+            <label className="field">
+              <span className="field-label">讲义页码</span>
+              <input type="checkbox" data-handout-master-pagenumber-input="true" checked={docForStats.handoutMaster?.pageNumber === true} onChange={(e) => setPrintMaster('handout', { pageNumber: e.target.checked })} />
+            </label>
+            <div className="field-row">
+              <span className="field-label">备注页眉</span>
+              <input className="num-input" data-notes-master-header-input="true" value={docForStats.notesMaster?.header ?? ''} placeholder="留空=第 N 页 · 演讲者备注" onChange={(e) => setPrintMaster('notes', { header: e.target.value })} />
+            </div>
+            <div className="field-row">
+              <span className="field-label">备注页脚</span>
+              <input className="num-input" data-notes-master-footer-input="true" value={docForStats.notesMaster?.footer ?? ''} onChange={(e) => setPrintMaster('notes', { footer: e.target.value })} />
+            </div>
+            <label className="field">
+              <span className="field-label">备注页码</span>
+              <input type="checkbox" data-notes-master-pagenumber-input="true" checked={docForStats.notesMaster?.pageNumber === true} onChange={(e) => setPrintMaster('notes', { pageNumber: e.target.checked })} />
+            </label>
           </details>
           {/* v3.24.0：字体替换 */}
           <details className="insp-section anim-ext-details" data-font-replace="true">
