@@ -158,14 +158,15 @@ export const buildRuntimeScript = (cfg: DeckRuntimeConfig): string => `(function
       }
       /* v3.26.5：旁白 —— 当前页有 audio.ape-narration 就从头播，其它页一律暂停 */
       var narrs = deck.querySelectorAll('audio.ape-narration');
+      var narrKey = cur.getAttribute('data-index') || String(index);
       for (var nb = 0; nb < narrs.length; nb += 1) {
-        if (narrs[nb].getAttribute('data-narration-for') === String(index)) {
+        if (narrs[nb].getAttribute('data-narration-for') === narrKey) {
           try { narrs[nb].currentTime = 0; var np = narrs[nb].play(); if (np && np.catch) np.catch(function () {}); } catch (e) {}
         } else {
           try { narrs[nb].pause(); } catch (e) {}
         }
       }
-      document.body.setAttribute('data-narration-index', String(index));
+      document.body.setAttribute('data-narration-index', narrKey);
     }
     if (hud) hud.textContent = (index + 1) + ' / ' + slides.length;
     scheduleAuto();

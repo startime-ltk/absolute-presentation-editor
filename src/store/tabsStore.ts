@@ -6,6 +6,13 @@ import { create } from 'zustand';
 import type { Doc } from '../model/types';
 import { createDoc } from '../model/factory';
 import { flushSave, useDocStore } from './docStore';
+import { setCurrentPath } from '../storage/desktop';
+
+/** v3.26.12：切标签时清「当前文件路径」缓存（渲染层 + 主进程），防 flushSave 把新文档写回旧路径。 */
+const clearCurrentFilePath = (): void => {
+  try { setCurrentPath(null); } catch { /* noop */ }
+  try { void window.ape?.clearCurrentPath?.(); } catch { /* noop */ }
+};
 
 export interface DocTab {
   id: string;
@@ -50,6 +57,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     const id = nextTabId();
     tabs.push({ id, title: doc.meta.title, doc, currentSlideId: doc.slides[0].id });
     set({ tabs, activeId: id });
+    clearCurrentFilePath();
     useDocStore.getState().loadDocument(doc);
     flushSave();
   },
@@ -61,6 +69,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     const tabs = st.tabs.map((t) => (t.id === st.activeId ? snapCurrent(t) : t));
     const target = tabs.find((t) => t.id === id)!;
     set({ tabs, activeId: id });
+    clearCurrentFilePath();
     useDocStore.getState().loadDocument(target.doc);
     if (target.currentSlideId && target.doc.slides.some((s) => s.id === target.currentSlideId)) {
       useDocStore.getState().setCurrentSlide(target.currentSlideId);
@@ -76,7 +85,11 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     if (st.activeId === id) {
       const next = tabs[Math.min(idx, tabs.length - 1)];
       set({ tabs, activeId: next.id });
+      clearCurrentFilePath();
       useDocStore.getState().loadDocument(next.doc);
+      if (next.currentSlideId && next.doc.slides.some((s) => s.id === next.currentSlideId)) {
+        useDocStore.getState().setCurrentSlide(next.currentSlideId);
+      }
       flushSave();
     } else {
       set({ tabs });

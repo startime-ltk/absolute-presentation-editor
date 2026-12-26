@@ -20,6 +20,8 @@ export interface ApeBridge {
   loadPath(path: string, password?: string): Promise<Doc>;
   /** v3.26.5：设置/清除当前文档密码（null = 清除 → 保存时不加密）。 */
   setPassword(password: string | null): Promise<{ ok: boolean }>;
+  /** v3.26.12：清主进程当前文件路径缓存。 */
+  clearCurrentPath?(): Promise<{ ok: boolean }>;
   getRecent(): Promise<string[]>;
   getVersion(): Promise<string>;
   /** v3.12.0：一键 PDF 导出（仅桌面端）。 */

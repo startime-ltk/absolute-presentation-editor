@@ -154,6 +154,7 @@ function openRecentByPath(p: string): void {
       return;
     }
     const doc = unwrapDoc(text);
+    docPassword = null; // v3.26.12：明文文件 → 清掉上一份文档的密码，防被旧密码误加密
     currentSavePath = abs;
     addRecent(abs);
     if (mainWindow !== null) {
@@ -354,12 +355,16 @@ function installIpc(): void {
       show: false,
       webPreferences: { offscreen: true, nodeIntegration: false, contextIsolation: true, sandbox: true },
     });
+    // v3.26.12：Chromium 画布单边上限 ~32767 → 超了按比例缩到 30000 内（否则 toDataURL 返回空）
+    const lScale = Math.min(1, 30000 / Math.max(1, h * pngs.length));
+    const ow = Math.max(1, Math.round(w * lScale));
+    const oh = Math.max(1, Math.round(h * lScale));
     let dataUrl: string;
     try {
       await stitcher.loadURL('data:text/html,<html><body></body></html>');
       const expr = `(async () => {
         const urls = ${JSON.stringify(pngs)};
-        const w = ${w}, h = ${h};
+        const w = ${ow}, h = ${oh};
         const cv = document.createElement('canvas');
         cv.width = w; cv.height = h * urls.length;
         const g = cv.getContext('2d');
@@ -375,6 +380,9 @@ function installIpc(): void {
     } finally {
       stitcher.destroy();
     }
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+      throw new Error('导出长图失败：画布过大或渲染失败');
+    }
     const result = await dialog.showSaveDialog(mainWindow, {
       title: '导出长图',
       defaultPath: path.join(app.getPath('documents'), '长图.png'),
@@ -383,7 +391,7 @@ function installIpc(): void {
     if (result.canceled || !result.filePath) return null;
     const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
     fs.writeFileSync(result.filePath, Buffer.from(b64, 'base64'));
-    return { path: result.filePath, height: h * pngs.length };
+    return { path: result.filePath, height: oh * pngs.length };
   });
 
   /** v3.26.10：导出 GIF —— 每页 capturePage → nativeImage 位图 → gifenc 编码 → .gif */
@@ -536,6 +544,12 @@ function installIpc(): void {
   /** v3.26.5：设置/清除当前文档密码（null = 清除 → 保存时不加密）。 */
   ipcMain.handle('ape:setPassword', async (_event, pw: string | null) => {
     docPassword = typeof pw === 'string' && pw.length > 0 ? pw : null;
+    return { ok: true };
+  });
+
+  /** v3.26.12：清「当前文件路径」缓存 —— 多标签切换/新建时防 saveFile 写回旧文件。 */
+  ipcMain.handle('ape:clearCurrentPath', async () => {
+    currentSavePath = null;
     return { ok: true };
   });
 }

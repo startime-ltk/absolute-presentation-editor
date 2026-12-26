@@ -1694,3 +1694,11 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 新建文档（Ctrl+N / 文件菜单新建 / + 按钮 / data-ape-new）走 startNewDoc() 统一清主进程 docPassword，防「加密文档之后新建的文档被旧密码加密」
 - 文档：功能地图补 v3.25–v3.26 全量 · BACKLOG 清欠消账（f402c25）
 - e2e 544/544 全绿；tsc 0 / electron tsc 0
+
+**一百零三节 · v3.26.12 独立审查修复（2026-12-26）**
+
+- P0：tabsStore newTab/switchTo/closeTab 前清当前文件路径（渲染层 setCurrentPath(null) + 新 IPC ape:clearCurrentPath）→ 防 flushSave 把新文档写回旧 .ape 覆盖原文件
+- P0：DocLockDialog 设置/清除密码走 saveFile(doc,true) 另存框 + setCurrentPath(r.path)；取消回滚 setPassword(null) → 防覆盖上一份文件
+- P1：openRecentByPath 明文分支 docPassword=null · 修订改整段文本 before/after（防 run 下标错位丢字）+ 拒绝整段还原 · 旁白 hidden 页 data-index 匹配 · dateAuto else-if（不再与 dateText 叠）· Present 卸载停录音/关麦 · OFD ID 全文档自增 · 长图 >30000px 缩放 + dataURL 校验
+- P2：解锁成功重置 forceSaveAs · closeTab 恢复 currentSlideId
+- e2e 546/546 全绿（W-147/148 新增）；tsc 0 / electron tsc 0

@@ -20,8 +20,11 @@ export const exportDocToOfd = (doc: Doc): Uint8Array => {
   const enc = new TextEncoder();
   const entries: ZipEntry[] = [];
 
+  // v3.26.12：对象 ID 全文档唯一（原来每页从 10 起 → Page/Layer/TextObject 撞 ID）
+  let nextId = 1;
   const pages = doc.slides.map((slide, i) => {
-    let id = 10;
+    const pageId = nextId++;
+    const layerId = nextId++;
     const texts: string[] = [];
     for (const node of slide.nodes) {
       if (node.type !== 'text') continue;
@@ -34,20 +37,20 @@ export const exportDocToOfd = (doc: Doc): Uint8Array => {
       const bh = mm(t.box.h);
       const size = Math.max(1, Math.round((t.style?.size ?? 24) * 0.75 * 100) / 100);
       texts.push(
-        `<ofd:TextObject ID="${id++}" Boundary="${bx} ${by} ${bw} ${bh}" Font="1" Size="${size}"><ofd:TextCode X="0" Y="0">${esc(text)}</ofd:TextCode></ofd:TextObject>`,
+        `<ofd:TextObject ID="${nextId++}" Boundary="${bx} ${by} ${bw} ${bh}" Font="1" Size="${size}"><ofd:TextCode X="0" Y="0">${esc(text)}</ofd:TextCode></ofd:TextObject>`,
       );
     }
     const contentXml =
       xmlHead +
       `<ofd:Page xmlns:ofd="http://www.ofdspec.org/2016">` +
-      `<ofd:Content><ofd:Layer ID="${2 + i * 10}">${texts.join('')}</ofd:Layer></ofd:Content></ofd:Page>`;
+      `<ofd:Content><ofd:Layer ID="${layerId}">${texts.join('')}</ofd:Layer></ofd:Content></ofd:Page>`;
     const pageXml =
       xmlHead +
       `<ofd:Page xmlns:ofd="http://www.ofdspec.org/2016"><ofd:Area><ofd:PhysicalBox>0 0 ${wmm} ${hmm}</ofd:PhysicalBox></ofd:Area>` +
-      `<ofd:Content><ofd:Layer ID="${2 + i * 10}" BaseLoc="Content.xml"/></ofd:Content></ofd:Page>`;
+      `<ofd:Content><ofd:Layer ID="${layerId}" BaseLoc="Content.xml"/></ofd:Content></ofd:Page>`;
     entries.push({ name: `Doc_0/Pages/Page_${i + 1}/Content.xml`, data: enc.encode(contentXml) });
     entries.push({ name: `Doc_0/Pages/Page_${i + 1}/Page.xml`, data: enc.encode(pageXml) });
-    return `<ofd:Page ID="${i + 1}" BaseLoc="Pages/Page_${i + 1}/Page.xml"/>`;
+    return `<ofd:Page ID="${pageId}" BaseLoc="Pages/Page_${i + 1}/Page.xml"/>`;
   });
 
   const ofdXml =
@@ -59,7 +62,7 @@ export const exportDocToOfd = (doc: Doc): Uint8Array => {
   const documentXml =
     xmlHead +
     `<ofd:Document xmlns:ofd="http://www.ofdspec.org/2016">` +
-    `<ofd:CommonData><ofd:MaxUnitID>9999</ofd:MaxUnitID><ofd:PageArea><ofd:PhysicalBox>0 0 ${wmm} ${hmm}</ofd:PhysicalBox></ofd:PageArea></ofd:CommonData>` +
+    `<ofd:CommonData><ofd:MaxUnitID>${nextId}</ofd:MaxUnitID><ofd:PageArea><ofd:PhysicalBox>0 0 ${wmm} ${hmm}</ofd:PhysicalBox></ofd:PageArea></ofd:CommonData>` +
     `<ofd:Pages>${pages.join('')}</ofd:Pages></ofd:Document>`;
 
   entries.push({ name: 'OFD.xml', data: enc.encode(ofdXml) });

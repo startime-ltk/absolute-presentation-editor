@@ -45,7 +45,9 @@ export default function RevisionsPanel({ onClose }: RevisionsPanelProps) {
         nodes: s.nodes.map((n) => {
           if (n.id !== rev.nodeId || n.type !== 'text') return n;
           const tn = n as TextNode;
-          const runs = tn.runs.map((r, i) => (i === rev.runIndex ? { ...r, t: rev.before } : r));
+          // v3.26.12：整段文本修订 → 拒绝时整段还原（不再按 run 下标 → 多 run 塌成单 run 时不会丢字）
+          const first = tn.runs[0];
+          const runs = [{ ...(first ?? { t: '' }), t: rev.before }];
           return { ...tn, runs };
         }),
       };

@@ -568,6 +568,23 @@ export default function Present({ html, onClose, startIndex = 0 }: PresentProps)
     };
   }, []);
 
+  /* v3.26.12：组件卸载（Esc 关掉放映）时把旁白录音停掉、释放麦克风 */
+  useEffect(() => {
+    return () => {
+      try {
+        const rec = narrRecRef.current;
+        if (rec && rec.state !== 'inactive') rec.stop();
+      } catch {
+        /* noop */
+      }
+      try {
+        narrStreamRef.current?.getTracks().forEach((t) => t.stop());
+      } catch {
+        /* noop */
+      }
+    };
+  }, []);
+
   /* ── GAP3：画笔 canvas 尺寸同步 + 重绘 ─────────────────────────────────── */
   useEffect(() => {
     if (!pen) return;

@@ -2085,5 +2085,31 @@ export async function runWpsDeep(c) {
       mainSrc.includes("ipcMain.handle('ape:exportGif'") && mainSrc.includes("ipcMain.handle('ape:exportVideo'") &&
       preloadSrc.includes("invoke('ape:exportGif'") && preloadSrc.includes("invoke('ape:exportVideo'") &&
       mainSrc.includes('MediaRecorder') && mainSrc.includes('encodeGif('), { ok: true });
+
+    // ── v3.26.12 审查修复回归 ─────────────────────────────────────────────
+    const daDoc2 = docOf([textNode('DAD2', 100, 100, 300, 60, '日期')]);
+    daDoc2.master = { dateText: 'OLD-DATE', dateAuto: true };
+    await c.loadDoc(daDoc2);
+    await sleep(250);
+    const daHtml = await c.exportHtml('[data-export="true"]');
+    const daCount = (daHtml.match(/data-master-el="date"/g) || []).length;
+    check('W-147 dateAuto 优先 → 只有一个 date 元素（不再和 dateText 叠）',
+      daCount === 1 && daHtml.includes('data-date-auto="true"') && !daHtml.includes('OLD-DATE'), { daCount });
+
+    const hidNar = docOfSlides([
+      slide('HN1', [textNode('HNT1', 100, 100, 300, 60, '隐藏页')]),
+      slide('HN2', [textNode('HNT2', 100, 100, 300, 60, '旁白页')]),
+    ]);
+    hidNar.slides[0].hidden = true;
+    hidNar.slides[1].narration = 'data:audio/webm;base64,AAAA';
+    await c.loadDoc(hidNar);
+    await sleep(250);
+    await c.eval(`document.querySelector('[data-ape-present="true"]').click()`);
+    await sleep(800);
+    const hnInfo = await c.eval(`(() => { const f = document.querySelector('.ape-present-frame'); if (!f || !f.contentDocument) return null; const d = f.contentDocument; const a = d.querySelector('audio.ape-narration'); return { idx: d.body.getAttribute('data-narration-index'), has: !!a }; })()`);
+    check('W-148 隐藏页后旁白：data-narration-index 用 data-index（=1）且 narration-for 对上',
+      !!hnInfo && hnInfo.idx === '1' && hnInfo.has, hnInfo);
+    await c.eval(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(250);
   });
 }

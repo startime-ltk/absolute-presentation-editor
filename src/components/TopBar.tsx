@@ -1851,6 +1851,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
           path={lockDlg.path}
           onClose={() => setLockDlg(null)}
           onUnlocked={(doc) => {
+            forceSaveAs.current = false; // v3.26.12：解锁成功后别让下一次 Ctrl+S 弹另存框
             if (lockDlg.path) setCurrentPath(lockDlg.path);
             useDocStore.getState().loadDocument(doc);
             showNotice(`已打开 ${pathBase(lockDlg.path ?? '')}`);

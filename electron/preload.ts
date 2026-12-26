@@ -20,6 +20,9 @@ const api = {
   /** v3.26.5：设置/清除当前文档密码（null = 清除）。 */
   setPassword: (password: string | null): Promise<{ ok: boolean }> => ipcRenderer.invoke('ape:setPassword', password),
 
+  /** v3.26.12：清主进程当前文件路径（多标签切换防写回旧文件）。 */
+  clearCurrentPath: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('ape:clearCurrentPath'),
+
   getRecent: (): Promise<string[]> => ipcRenderer.invoke('ape:getRecent'),
 
   getVersion: (): Promise<string> => ipcRenderer.invoke('ape:getVersion'),

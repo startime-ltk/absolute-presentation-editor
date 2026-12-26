@@ -4,6 +4,7 @@
  */
 import { useState } from 'react';
 import { useDocStore } from '../store/docStore';
+import { setCurrentPath } from '../storage/desktop';
 import type { Doc } from '../model/types';
 
 export interface DocLockDialogProps {
@@ -35,11 +36,15 @@ export default function DocLockDialog({ mode, path, onClose, onUnlocked }: DocLo
     setBusy(true);
     try {
       await bridge.setPassword(pw);
-      const r = await bridge.saveFile(useDocStore.getState().doc, false);
+      // v3.26.12：走另存框（saveAs=true），不吃 main 的 currentSavePath ——
+      // 防「新建文档后点设置密码并保存」把上一份打开的文件覆盖。
+      const r = await bridge.saveFile(useDocStore.getState().doc, true);
       if (!r) {
+        await bridge.setPassword(null); // 取消另存 → 回滚密码，防下次保存被误加密
         setBusy(false);
         return;
       }
+      setCurrentPath(r.path);
       onClose();
     } catch (e) {
       setErr(errText(e));
@@ -53,7 +58,8 @@ export default function DocLockDialog({ mode, path, onClose, onUnlocked }: DocLo
     setBusy(true);
     try {
       await bridge.setPassword(null);
-      await bridge.saveFile(useDocStore.getState().doc, false);
+      const r = await bridge.saveFile(useDocStore.getState().doc, true);
+      if (r) setCurrentPath(r.path);
       onClose();
     } catch (e) {
       setErr(errText(e));
