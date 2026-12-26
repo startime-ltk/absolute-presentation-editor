@@ -251,6 +251,14 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
     return parts[parts.length - 1] || p;
   };
 
+  /** v3.26.11：新建文档（并清掉主进程的文档密码，防新文档被旧密码加密）。 */
+  const startNewDoc = (): void => {
+    forceSaveAs.current = true;
+    setCurrentPath(null);
+    resetDoc();
+    void window.ape?.setPassword?.(null);
+  };
+
   /** 打开 .ape 项目：系统对话框由主进程负责，渲染层只接管归一后的文档。 */
   const onOpenApe = async (): Promise<void> => {
     const bridge = window.ape;
@@ -297,9 +305,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
       const k = event.key.toLowerCase();
       if (k === 'n') {
         event.preventDefault();
-        forceSaveAs.current = true;
-        setCurrentPath(null);
-        resetDoc();
+        startNewDoc();
       } else if (k === 'o') {
         event.preventDefault();
         void onOpenApe();
@@ -1018,7 +1024,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
       {/* APE 工具条第一层：文档标签栏（文件名 + 新建 +） */}
       <div className="ape-tabbar">
         <FileMenu
-          onNew={() => { forceSaveAs.current = true; setCurrentPath(null); resetDoc(); }}
+          onNew={() => startNewDoc()}
           onOpen={() => void onOpenApe()}
           onSave={() => void onSaveApe(false)}
           onSaveAs={() => void onSaveApe(true)}
@@ -1045,19 +1051,15 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
             aria-label="关闭文档"
             role="button"
             tabIndex={0}
-            onClick={(e) => { e.stopPropagation(); forceSaveAs.current = true; setCurrentPath(null); resetDoc(); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); forceSaveAs.current = true; setCurrentPath(null); resetDoc(); } }}
+            onClick={(e) => { e.stopPropagation(); startNewDoc(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startNewDoc(); } }}
           >×</span>
         </div>
         <button
           type="button"
           className="ape-tabbar-add"
           title="新建文档 (Ctrl+N)"
-          onClick={() => {
-            forceSaveAs.current = true;
-            setCurrentPath(null);
-            resetDoc();
-          }}
+          onClick={() => startNewDoc()}
         >
           <IconPlus size={15} />
         </button>
@@ -1101,11 +1103,7 @@ export default function TopBar({ onPresent, onPresentFromCurrent, onShortcutHelp
             style={{ display: 'none' }}
             aria-hidden="true"
             tabIndex={-1}
-            onClick={() => {
-              forceSaveAs.current = true;
-              setCurrentPath(null);
-              resetDoc();
-            }}
+            onClick={() => startNewDoc()}
           />
         </div>
       ) : null}

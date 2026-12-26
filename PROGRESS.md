@@ -1688,3 +1688,9 @@ v2.10.0 的菜单标签行是静态的 → 现在点击生效：activeTab state 
 - 导出 OFD：src/export/ofd.ts（极简 OFD.zip：OFD.xml + Doc_0/Document.xml + Pages/Page_N/{Page,Content}.xml 文本对象）→ FileMenu「导出 OFD」；W-144
 - 依赖：+ gifenc@1.0.3（纯 JS GIF 编码器）
 - e2e 544/544 全绿；tsc 0 / electron tsc 0
+
+**一百零二节 · v3.26.11 小修（2026-12-26）**
+
+- 新建文档（Ctrl+N / 文件菜单新建 / + 按钮 / data-ape-new）走 startNewDoc() 统一清主进程 docPassword，防「加密文档之后新建的文档被旧密码加密」
+- 文档：功能地图补 v3.25–v3.26 全量 · BACKLOG 清欠消账（f402c25）
+- e2e 544/544 全绿；tsc 0 / electron tsc 0

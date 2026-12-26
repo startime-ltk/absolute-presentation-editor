@@ -1,3 +1,8 @@
+## v3.26.11（2026-12-26）· 小修
+
+- 新建文档时清空主进程文档密码（防旧密码误加密新文档）
+- 文档：功能地图 / BACKLOG 更新
+- e2e 544/544
 ## v3.26.10（2026-12-25）· 导出 GIF / 视频 / OFD
 
 - 导出 GIF（gifenc）· 导出视频 WebM（captureStream + MediaRecorder）· 导出 OFD（极简 OFD zip）
